@@ -1,0 +1,2207 @@
+'use strict';
+
+/*************************************************************************
+ * 1. UI RUNTIME STATE (WAKE LOCK, RESET-ARMING, DEV-MODE, RECEIPT SCAN)
+ *************************************************************************/
+let scannedReceiptItems = [];
+let armedResetAction = null;
+let armedResetTimer = null;
+let devTapCount = 0;
+let devTapTimer = null;
+let wakeLockSentinel = null;
+let activeModalRecipe = { id: null, multiplier: 1, isDoublePrep: false };
+
+/*************************************************************************
+ * 2. WAKE LOCK (KOCH-DISPLAY BLEIBT WACH)
+ *************************************************************************/
+async function requestScreenWakeLock() {
+  try {
+    if ('wakeLock' in navigator && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+      wakeLockSentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinel.addEventListener('release', () => {
+        wakeLockSentinel = null;
+      });
+    }
+  } catch (e) {
+    // Graceful fallback on unsupported browsers or low-battery mode
+  }
+}
+
+function releaseScreenWakeLock() {
+  try {
+    if (wakeLockSentinel) {
+      wakeLockSentinel.release();
+      wakeLockSentinel = null;
+    }
+  } catch (e) {}
+}
+
+/*************************************************************************
+ * 3. NAVIGATION, THEME & BOOSTER
+ *************************************************************************/
+function applyTheme() {
+  const isDark = appState.theme === 'dark';
+  document.documentElement.classList.toggle('dark', isDark);
+  const icon = document.getElementById('theme-icon');
+  if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+}
+
+function toggleTheme() {
+  appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
+  saveState();
+  applyTheme();
+}
+
+function switchTab(tab) {
+  appState.activeTab = tab;
+  clearArmedReset();
+  saveState();
+  renderApp();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function setBoosterMode(mode) {
+  if (!appState.booster) appState.booster = { mode: 'supplements', tipIndex: getDayOfYearIndex(), supplementsByDate: {} };
+  appState.booster.mode = mode;
+  saveState();
+  renderApp();
+}
+
+function nextBoosterTip() {
+  if (!appState.booster) appState.booster = { mode: 'supplements', tipIndex: getDayOfYearIndex(), supplementsByDate: {} };
+  appState.booster.tipIndex = (appState.booster.tipIndex || 0) + 1;
+  saveState();
+  renderApp();
+}
+
+function toggleSupplementCheck(suppId) {
+  if (!appState.booster) appState.booster = { mode: 'supplements', tipIndex: getDayOfYearIndex(), supplementsByDate: {} };
+  if (!appState.booster.supplementsByDate) appState.booster.supplementsByDate = {};
+  const today = getTodayDateKey();
+  if (!appState.booster.supplementsByDate[today]) appState.booster.supplementsByDate[today] = {};
+  appState.booster.supplementsByDate[today][suppId] = !appState.booster.supplementsByDate[today][suppId];
+  saveState();
+  renderApp();
+}
+
+/*************************************************************************
+ * 4. HAUPT-RENDERER (ALLE 4 TABS)
+ *************************************************************************/
+function updateBadgesAndHeader(profile, shopData) {
+  const nameEl = document.getElementById('header-profile-name');
+  const metaEl = document.getElementById('header-profile-meta');
+  if (nameEl) nameEl.textContent = profile.name;
+  if (metaEl) metaEl.textContent = profile.kcalTarget + ' kcal • ' + profile.supermarket;
+
+  const openCount = shopData.items.filter(it => !(profile.checkedShopping && profile.checkedShopping[it.key])).length;
+  const dBadge = document.getElementById('desktop-shop-badge');
+  const mBadge = document.getElementById('mobile-shop-badge');
+  if (dBadge) dBadge.textContent = String(openCount);
+  if (mBadge) {
+    mBadge.textContent = String(openCount);
+    mBadge.style.display = openCount > 0 ? 'flex' : 'none';
+  }
+}
+
+function renderApp(skipAnim) {
+  applyTheme();
+  const profile = getActiveProfile();
+  if (!profile) return;
+
+  const shopData = buildShoppingList(profile);
+  updateBadgesAndHeader(profile, shopData);
+
+  document.querySelectorAll('.tab-btn-desktop').forEach(btn => {
+    const active = btn.dataset.tab === appState.activeTab;
+    btn.className = 'tab-btn-desktop px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2 ' + (
+      active ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+    );
+  });
+  document.querySelectorAll('.tab-btn-mobile').forEach(btn => {
+    const active = btn.dataset.tab === appState.activeTab;
+    btn.className = 'tab-btn-mobile relative flex flex-col items-center justify-center gap-0.5 rounded-xl transition min-w-0 ' + (
+      active ? 'text-brand-600 dark:text-brand-400' : 'text-slate-500 dark:text-slate-400'
+    );
+  });
+
+  const container = document.getElementById('app-content');
+  if (!container) return;
+  if (appState.activeTab === 'planner') container.innerHTML = renderPlannerTab(profile, skipAnim);
+  else if (appState.activeTab === 'shopping') container.innerHTML = renderShoppingTab(profile, shopData, skipAnim);
+  else if (appState.activeTab === 'recipes') container.innerHTML = renderRecipesTab(profile, skipAnim);
+  else container.innerHTML = renderProfileTab(profile, skipAnim);
+}
+
+/*************************************************************************
+ * 5. TAB 1: PLANER (HEUTE-START, SCHNELL-TAUSCH, GEGESSEN, ALLERGIE-SCHUTZ)
+ *************************************************************************/
+function renderPlannerTab(profile, skipAnim) {
+  const dayKey = appState.selectedDay || getTodayDayKey();
+  const todayKey = getTodayDayKey();
+  const targets = getMacroTargets(profile);
+  const dayMacros = getDayMacros(profile, dayKey);
+  const pct = (v, m) => Math.min(100, Math.round((v / Math.max(1, m)) * 100));
+  const allowedCount = getAllRecipes().filter(r => isRecipeAllowed(r, profile)).length;
+
+  return `
+    <div class="space-y-4 ${skipAnim ? '' : 'animate-in'}">
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 class="text-base font-extrabold">📅 Dein Wochen-Zeitplaner</h1>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Tag wählen • Auf Zeit-Badge tippen zum Wechseln</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="toggleShowAllDays()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold min-h-[38px]">
+              ${appState.showAllDays ? '1 Tag' : 'Alle 7'}
+            </button>
+            <button onclick="regenerateWeekPlan()" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm min-h-[38px]">
+              🎲 Neu mixen
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+          ${DAYS.map(d => {
+            const mode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
+            const tm = TIME_MODES[mode] || TIME_MODES.normal;
+            const active = !appState.showAllDays && dayKey === d.key;
+            const isToday = d.key === todayKey;
+            return `
+              <div class="flex flex-col gap-1 min-w-0">
+                <button onclick="selectDay('${d.key}')" class="relative w-full py-1.5 rounded-xl text-center font-extrabold text-xs transition border ${
+                  active
+                    ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+                    : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200/70 dark:border-slate-700/70'
+                }">
+                  ${d.short}
+                  ${isToday ? `<span title="Heute" class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : 'bg-brand-500'}"></span>` : ''}
+                </button>
+                <button onclick="cycleDayMode('${d.key}')" title="${d.label}: ${tm.label}" class="w-full py-1.5 px-0.5 rounded-xl text-center border text-[10px] font-bold leading-tight transition active:scale-95 ${tm.color}">
+                  <div class="text-xs leading-none">${tm.icon}</div>
+                  <div class="truncate mt-0.5">${tm.short}</div>
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </section>
+
+      ${allowedCount === 0 ? `
+        <section class="p-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 space-y-2 text-xs">
+          <div class="font-extrabold text-red-700 dark:text-red-300 text-sm">⚠️ Keine passenden Rezepte durch aktive Filter</div>
+          <p class="text-red-700/90 dark:text-red-300/90">Deine Kombination aus Allergien, Zutaten-Blacklist und ausgeblendeten Rezepten schließt aktuell alle Rezepte aus. Zum Schutz werden keine allergenen Rezepte angezeigt.</p>
+          <button onclick="appState.activeTab='profile'; appState.profileSubTab='settings'; appState.advancedProfileOpen=true; saveState(); renderApp();" class="px-3.5 py-2 rounded-xl bg-red-600 text-white font-bold">
+            Filter &amp; Allergien anpassen →
+          </button>
+        </section>
+      ` : ''}
+
+      ${!appState.showAllDays ? renderSingleDayView(profile, dayKey, dayMacros, targets, pct, allowedCount) : renderAllDaysView(profile)}
+
+      ${renderBoosterCard(profile)}
+    </div>
+  `;
+}
+
+function renderSingleDayView(profile, dayKey, dayMacros, targets, pct, allowedCount) {
+  const dayObj = DAYS.find(d => d.key === dayKey) || DAYS[0];
+  const isToday = dayKey === getTodayDayKey();
+  const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+
+  return `
+    <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-extrabold">${dayObj.label}</h2>
+          ${isToday ? '<span class="px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-[10px] font-extrabold">Heute</span>' : ''}
+        </div>
+        <div class="flex flex-wrap gap-1">
+          ${Object.entries(TIME_MODES).map(([k, v]) => `
+            <button onclick="setDayMode('${dayKey}', '${k}')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+              mode === k ? v.color + ' ring-1 ring-current' : 'bg-slate-50 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'
+            }">${v.icon} ${v.short}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      ${mode === 'out' ? `
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-center space-y-1.5">
+          <div class="text-3xl">🍽️</div>
+          <div class="text-sm font-extrabold">Auswärts / Frei geplant</div>
+          <p class="text-xs text-slate-500">Für ${dayObj.label} wird nichts auf die Einkaufsliste gesetzt.</p>
+        </div>
+      ` : (meals.length === 0 ? `
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-center space-y-3">
+          <div class="text-3xl">📅</div>
+          <div class="text-sm font-extrabold">Noch keine Mahlzeiten für ${dayObj.label}</div>
+          <p class="text-xs text-slate-500">${allowedCount === 0 ? 'Bitte passe zuerst deine Allergien/Blacklist an.' : 'Starte mit einem Tipp deinen neuen Wochenplan.'}</p>
+          ${allowedCount > 0 ? `<button onclick="regenerateWeekPlan()" class="px-4 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shadow-sm">✨ Woche jetzt planen</button>` : ''}
+        </div>
+      ` : `
+        <div class="grid grid-cols-4 gap-2 text-center">
+          <div class="p-2 rounded-xl bg-brand-50 dark:bg-brand-950/40">
+            <div class="text-xs sm:text-sm font-extrabold text-brand-700 dark:text-brand-300">${dayMacros.kcal}</div>
+            <div class="text-[10px] text-slate-500">/${targets.kcal} kcal</div>
+            <div class="h-1 mt-1 rounded-full bg-brand-200/60 dark:bg-brand-900 overflow-hidden"><div class="h-full bg-brand-600" style="width:${pct(dayMacros.kcal, targets.kcal)}%"></div></div>
+          </div>
+          <div class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40">
+            <div class="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300">${dayMacros.protein}g</div>
+            <div class="text-[10px] text-slate-500">/${targets.protein}g P</div>
+            <div class="h-1 mt-1 rounded-full bg-emerald-200/60 dark:bg-emerald-900 overflow-hidden"><div class="h-full bg-emerald-600" style="width:${pct(dayMacros.protein, targets.protein)}%"></div></div>
+          </div>
+          <div class="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40">
+            <div class="text-xs sm:text-sm font-extrabold text-amber-700 dark:text-amber-300">${dayMacros.carbs}g</div>
+            <div class="text-[10px] text-slate-500">/${targets.carbs}g C</div>
+            <div class="h-1 mt-1 rounded-full bg-amber-200/60 dark:bg-amber-900 overflow-hidden"><div class="h-full bg-amber-500" style="width:${pct(dayMacros.carbs, targets.carbs)}%"></div></div>
+          </div>
+          <div class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40">
+            <div class="text-xs sm:text-sm font-extrabold text-indigo-700 dark:text-indigo-300">${dayMacros.fat}g</div>
+            <div class="text-[10px] text-slate-500">/${targets.fat}g F</div>
+            <div class="h-1 mt-1 rounded-full bg-indigo-200/60 dark:bg-indigo-900 overflow-hidden"><div class="h-full bg-indigo-500" style="width:${pct(dayMacros.fat, targets.fat)}%"></div></div>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          ${meals.map((m, idx) => renderMealCard(profile, dayKey, m, idx)).join('')}
+        </div>
+      `)}
+    </section>
+  `;
+}
+
+function renderMealCard(profile, dayKey, meal, idx) {
+  const r = getRecipeById(meal.recipeId);
+  if (!r) return '';
+  const sc = getScaledRecipeMacros(r, meal.multiplier);
+  const isFav = (profile.favorites || []).includes(r.id);
+  const canPrep = dayKey !== 'sun';
+  const eaten = !!meal.eaten;
+  const cookMult = meal.isDoublePrep ? (meal.multiplier * 2) : meal.multiplier;
+
+  return `
+    <article class="p-3.5 rounded-2xl border transition space-y-2.5 ${
+      eaten
+        ? 'border-emerald-300/80 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 opacity-80'
+        : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40'
+    }">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0 flex-1 cursor-pointer" onclick="openRecipeModal('${r.id}', ${cookMult}, ${!!meal.isDoublePrep})">
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            <span class="text-brand-600 dark:text-brand-400">${escHtml(meal.slotLabel)}</span>
+            <span>•</span>
+            <span>⏱️ ${r.prepMinutes} Min</span>
+            <span>•</span>
+            <span>${String(meal.multiplier).replace('.', ',')}×</span>
+            ${meal.isDoublePrep ? '<span class="px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">🍱 2× Prep kochen</span>' : ''}
+            ${meal.fromPrevDayPrep ? '<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">♻️ Vortag-Prep</span>' : ''}
+          </div>
+          <h3 class="text-sm sm:text-base font-extrabold leading-snug mt-0.5 break-words ${eaten ? 'line-through text-slate-400' : 'text-slate-900 dark:text-white'}">${escHtml(r.name)}</h3>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            <strong>${sc.kcal} kcal</strong> • ${sc.protein}g P • ${sc.carbs}g C • ${sc.fat}g F
+          </div>
+        </div>
+        <button onclick="openRecipeModal('${r.id}', ${cookMult}, ${!!meal.isDoublePrep})" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold shrink-0 min-h-[40px]">
+          📖 Kochen
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
+        <button onclick="toggleMealEaten('${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
+          eaten ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
+        }">${eaten ? '✅ Gegessen' : '○ Gegessen'}</button>
+        <button onclick="swapMeal('${dayKey}', ${idx}, false)" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold min-h-[34px]">🔄 Tauschen</button>
+        ${r.timeBucket !== 'quick' ? `<button onclick="swapMeal('${dayKey}', ${idx}, true)" class="px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] font-bold min-h-[34px]">⚡ &lt;10m</button>` : ''}
+        ${canPrep ? `
+          <button onclick="toggleMealPrep('${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
+            meal.isDoublePrep ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
+          }">🍱 ${meal.isDoublePrep ? '2× aktiv' : '2× Prep'}</button>
+        ` : ''}
+        <button onclick="toggleFavorite('${r.id}')" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
+          isFav ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
+        }">${isFav ? '⭐' : '☆'}</button>
+        <button onclick="blockRecipe('${r.id}', '${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-500 hover:text-red-600 min-h-[34px]" title="Nie wieder vorschlagen">🚫</button>
+      </div>
+    </article>
+  `;
+}
+
+function renderAllDaysView(profile) {
+  const todayKey = getTodayDayKey();
+  return `
+    <div class="space-y-3">
+      ${DAYS.map(d => {
+        const mode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
+        const tm = TIME_MODES[mode] || TIME_MODES.normal;
+        const meals = (profile.weekPlan && profile.weekPlan[d.key]) || [];
+        const macros = getDayMacros(profile, d.key);
+        return `
+          <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border ${d.key === todayKey ? 'border-brand-400 dark:border-brand-700' : 'border-slate-200/80 dark:border-slate-800'} shadow-sm space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <button onclick="selectDay('${d.key}')" class="text-sm font-extrabold hover:text-brand-600 flex items-center gap-1.5">
+                ${d.label} ${d.key === todayKey ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300">Heute</span>' : ''}
+              </button>
+              <div class="flex items-center gap-2 text-[11px]">
+                ${mode !== 'out' && meals.length ? `<span class="font-bold text-slate-500">${macros.kcal} kcal • ${macros.protein}g P</span>` : ''}
+                <span class="px-2 py-0.5 rounded-lg font-bold border ${tm.color}">${tm.icon} ${tm.short}</span>
+              </div>
+            </div>
+            ${mode === 'out'
+              ? `<div class="text-xs text-slate-400">🍽️ Auswärts / Frei</div>`
+              : (!meals.length
+                  ? `<div class="text-xs text-slate-400">Noch nicht geplant</div>`
+                  : `<div class="divide-y divide-slate-100 dark:divide-slate-800">
+                      ${meals.map(m => {
+                        const r = getRecipeById(m.recipeId);
+                        if (!r) return '';
+                        const cookMult = m.isDoublePrep ? (m.multiplier * 2) : m.multiplier;
+                        return `
+                          <div onclick="openRecipeModal('${r.id}', ${cookMult}, ${!!m.isDoublePrep})" class="py-1.5 flex items-center justify-between gap-2 cursor-pointer text-xs">
+                            <span class="truncate ${m.eaten ? 'line-through text-slate-400' : ''}"><strong class="text-brand-600 dark:text-brand-400">${escHtml(m.slotLabel)}:</strong> ${escHtml(r.name)}</span>
+                            <span class="text-slate-400 shrink-0">${r.prepMinutes}m</span>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>`)
+            }
+          </section>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderBoosterCard(profile) {
+  const b = appState.booster || { mode: 'supplements', tipIndex: getDayOfYearIndex(), supplementsByDate: {} };
+  const mode = b.mode || 'supplements';
+  const today = getTodayDateKey();
+  const todaySupp = (b.supplementsByDate && b.supplementsByDate[today]) || {};
+  const streak = computeSupplementStreak();
+  const funFact = BOOSTER_FUN_FACTS[(b.tipIndex || 0) % BOOSTER_FUN_FACTS.length];
+  const nutTip = BOOSTER_NUTRITION_TIPS[(b.tipIndex || 0) % BOOSTER_NUTRITION_TIPS.length];
+
+  return `
+    <section class="rounded-2xl p-4 bg-gradient-to-br from-brand-50 via-teal-50/80 to-emerald-50 dark:from-brand-950/60 dark:via-slate-900 dark:to-teal-950/50 border border-brand-200/80 dark:border-brand-800/60 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1 bg-white/80 dark:bg-slate-900/80 p-1 rounded-xl border border-brand-200/60 dark:border-slate-700/80">
+          <button onclick="setBoosterMode('supplements')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${mode === 'supplements' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}">💊 Check</button>
+          <button onclick="setBoosterMode('funfact')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${mode === 'funfact' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}">🌱 Fun-Fact</button>
+          <button onclick="setBoosterMode('tip')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${mode === 'tip' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}">🧠 Tipp</button>
+        </div>
+        <div>
+          ${mode === 'supplements'
+            ? `<span class="text-[11px] font-extrabold px-2.5 py-1 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">🔥 ${streak} ${streak === 1 ? 'Tag' : 'Tage'} Streak</span>`
+            : `<button onclick="nextBoosterTip()" class="text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-slate-800 border border-brand-200 dark:border-slate-700 text-brand-700 dark:text-brand-300">Nächster Tipp →</button>`
+          }
+        </div>
+      </div>
+
+      ${mode === 'supplements' ? `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+          ${SUPPLEMENTS_CONFIG.map(s => {
+            const done = !!todaySupp[s.id];
+            return `
+              <button onclick="toggleSupplementCheck('${s.id}')" class="flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition min-h-[44px] ${
+                done
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                  : 'bg-white/85 dark:bg-slate-900/80 border-brand-200/60 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+              }">
+                <span class="text-base leading-none">${done ? '✅' : s.icon}</span>
+                <span class="text-xs font-bold leading-tight">${escHtml(s.label)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
+
+      ${mode === 'funfact' ? `
+        <div class="flex items-start gap-3">
+          <span class="text-2xl shrink-0">🌱</span>
+          <div class="text-xs leading-relaxed">
+            <div class="font-extrabold text-brand-900 dark:text-brand-200">${escHtml(funFact.title)}</div>
+            <p class="text-brand-800/90 dark:text-brand-300/90 mt-0.5">${escHtml(funFact.text)}</p>
+          </div>
+        </div>
+      ` : ''}
+
+      ${mode === 'tip' ? `
+        <div class="flex items-start gap-3">
+          <span class="text-2xl shrink-0">🧬</span>
+          <div class="text-xs leading-relaxed">
+            <div class="font-extrabold text-brand-900 dark:text-brand-200">${escHtml(nutTip.title)}</div>
+            <p class="text-brand-800/90 dark:text-brand-300/90 mt-0.5">${escHtml(nutTip.text)}</p>
+          </div>
+        </div>
+      ` : ''}
+    </section>
+  `;
+}
+
+function setDayMode(dayKey, mode) {
+  const profile = getActiveProfile();
+  profile.dayModes[dayKey] = mode;
+  const pool = getAllRecipes();
+  if (mode === 'out') {
+    profile.weekPlan[dayKey] = [];
+  } else {
+    const slots = getMealSlotsForCount(profile.mealsCount);
+    const kcalTarget = Math.max(1200, Number(profile.kcalTarget) || 2500);
+    const dayUsed = new Set();
+    const built = [];
+    slots.forEach(slot => {
+      const rec = pickBestRecipe(pool, profile, slot.category, mode, new Set(), dayUsed, false);
+      if (!rec) return;
+      dayUsed.add(rec.id);
+      built.push({
+        slotLabel: slot.slotLabel,
+        category: slot.category,
+        share: slot.share,
+        recipeId: rec.id,
+        multiplier: calcPortionMultiplier(rec, kcalTarget * slot.share),
+        isDoublePrep: false,
+        fromPrevDayPrep: false,
+        eaten: false
+      });
+    });
+    profile.weekPlan[dayKey] = built;
+  }
+  syncMealPrepAfterDayChange(profile, dayKey);
+  saveState();
+  renderApp(true);
+}
+
+function cycleDayMode(dayKey) {
+  const order = ['normal', 'quick', 'long', 'out'];
+  const profile = getActiveProfile();
+  const cur = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+  const next = order[(order.indexOf(cur) + 1) % order.length];
+  setDayMode(dayKey, next);
+  showToast(DAYS.find(d => d.key === dayKey).label + ': ' + TIME_MODES[next].icon + ' ' + TIME_MODES[next].label, 'info');
+}
+
+function selectDay(dayKey) {
+  appState.selectedDay = dayKey;
+  appState.showAllDays = false;
+  saveState();
+  renderApp(true);
+}
+
+function toggleShowAllDays() {
+  appState.showAllDays = !appState.showAllDays;
+  saveState();
+  renderApp(true);
+}
+
+function regenerateWeekPlan() {
+  const profile = getActiveProfile();
+  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false);
+  profile.checkedShopping = {};
+  saveState();
+  renderApp(true);
+  showToast('✨ Neuer Wochenplan erstellt!', 'success');
+}
+
+function swapMeal(dayKey, mealIdx, forceQuick) {
+  const profile = getActiveProfile();
+  const newRec = swapMealOnProfile(profile, dayKey, mealIdx, undefined, !!forceQuick);
+  if (newRec) {
+    saveState();
+    renderApp(true);
+    showToast((forceQuick ? '⚡ Schnell-Tausch: ' : '🔄 Getauscht: ') + newRec.name, 'info');
+  } else {
+    showToast('Kein alternatives Rezept mit aktuellen Filtern gefunden.', 'info');
+  }
+}
+
+function toggleMealEaten(dayKey, mealIdx) {
+  const profile = getActiveProfile();
+  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  if (!meals[mealIdx]) return;
+  meals[mealIdx].eaten = !meals[mealIdx].eaten;
+  saveState();
+  renderApp(true);
+}
+
+function toggleMealPrep(dayKey, mealIdx) {
+  const profile = getActiveProfile();
+  const res = toggleMealPrepOnProfile(profile, dayKey, mealIdx);
+  if (!res.ok) {
+    showToast(res.reason, 'info');
+    return;
+  }
+  saveState();
+  renderApp(true);
+  showToast(res.active ? ('🍱 2× Portion! Übernommen für ' + res.nextDayLabel) : 'Meal-Prep deaktiviert.', 'success');
+}
+
+function toggleFavorite(recipeId) {
+  const profile = getActiveProfile();
+  const idx = profile.favorites.indexOf(recipeId);
+  if (idx >= 0) {
+    profile.favorites.splice(idx, 1);
+    showToast('Aus Favoriten entfernt.', 'info');
+  } else {
+    profile.favorites.push(recipeId);
+    showToast('⭐ Als Favorit markiert!', 'success');
+  }
+  saveState();
+  if (appState.activeTab === 'recipes' && appState.recipeSubTab === 'db') {
+    refreshRecipeDbGrid();
+  } else {
+    renderApp(true);
+  }
+}
+
+function blockRecipe(recipeId, dayKey, mealIdx) {
+  const profile = getActiveProfile();
+  if (!profile.blacklistedRecipes.includes(recipeId)) {
+    profile.blacklistedRecipes.push(recipeId);
+  }
+  if (dayKey !== undefined && mealIdx !== undefined) {
+    const swapped = swapMealOnProfile(profile, dayKey, mealIdx, undefined, false);
+    if (!swapped && profile.weekPlan[dayKey]) {
+      profile.weekPlan[dayKey].splice(mealIdx, 1);
+    }
+  }
+  saveState();
+  renderApp(true);
+  showToast('🚫 Rezept ausgeblendet.', 'info');
+}
+
+function unblockRecipe(recipeId) {
+  const profile = getActiveProfile();
+  profile.blacklistedRecipes = profile.blacklistedRecipes.filter(id => id !== recipeId);
+  saveState();
+  if (appState.activeTab === 'recipes' && appState.recipeSubTab === 'db') {
+    refreshRecipeDbGrid();
+  } else {
+    renderApp(true);
+  }
+  showToast('Rezept wieder freigegeben.', 'success');
+}
+
+/*************************************************************************
+ * 6. TAB 2: EINKAUFSLISTE (REWE-KOMFORT, DATA-ATTRIBUTES, KEIN FLACKERN)
+ *************************************************************************/
+function renderShoppingTab(profile, shopData, skipAnim) {
+  const checkedMap = profile.checkedShopping || {};
+  const total = shopData.items.length;
+  const checkedItems = shopData.items.filter(it => checkedMap[it.key]);
+  const doneCount = checkedItems.length;
+  const progressPct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+  const hideChecked = !!appState.shopHideChecked;
+
+  return `
+    <div class="space-y-4 ${skipAnim ? '' : 'animate-in'}">
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 class="text-base font-extrabold">🛒 Einkaufsliste (${escHtml(profile.supermarket)})</h1>
+            <p class="text-xs text-slate-500">${doneCount}/${total} im Wagen • ${shopData.deducted.length} im Vorrat</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="toggleShopHideChecked()" class="px-3 py-2 rounded-xl text-xs font-bold border min-h-[38px] ${
+              hideChecked ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+            }">${hideChecked ? '👁️ Alle' : '✓ Offene'}</button>
+            <button onclick="copyShoppingListWhatsApp()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm min-h-[38px]">
+              📲 WhatsApp
+            </button>
+          </div>
+        </div>
+
+        ${total > 0 ? `
+          <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div class="h-full bg-brand-600 transition-all duration-300" style="width:${progressPct}%"></div>
+          </div>
+        ` : ''}
+
+        <form onsubmit="addCustomShopItem(event)" class="flex gap-2">
+          <input id="custom-shop-input" type="text" required placeholder="Eigenen Artikel hinzufügen (z. B. Hafermilch, Ben's Reis)..."
+            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0">+ Dazu</button>
+        </form>
+      </section>
+
+      ${total === 0 ? `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
+          <div class="text-3xl">🎉</div>
+          <div class="text-sm font-extrabold">Nichts einzukaufen!</div>
+          <p class="text-xs text-slate-500">Alle Tage stehen auf "Auswärts", der Plan ist leer oder alles ist im Vorrat.</p>
+        </div>
+      ` : `
+        ${DEPARTMENTS.map(dept => {
+          const list = (shopData.byDept[dept] || []).filter(it => !checkedMap[it.key]);
+          if (!list.length) return '';
+          return `
+            <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-1">
+              <h2 class="text-xs font-extrabold uppercase tracking-wider text-brand-700 dark:text-brand-400 pb-1.5 border-b border-slate-100 dark:border-slate-800">${escHtml(dept)} (${list.length})</h2>
+              <div class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${list.map(it => renderShopItemRow(it, false)).join('')}
+              </div>
+            </section>
+          `;
+        }).join('')}
+
+        ${(!hideChecked && doneCount > 0) ? `
+          <details open class="bg-white/80 dark:bg-slate-900/70 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <summary class="text-xs font-extrabold uppercase tracking-wider text-slate-500 cursor-pointer select-none">
+              ✅ Im Wagen (${doneCount})
+            </summary>
+            <div class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
+              ${checkedItems.map(it => renderShopItemRow(it, true)).join('')}
+            </div>
+          </details>
+        ` : ''}
+
+        ${doneCount > 0 ? `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button onclick="finishShoppingTrip()" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm min-h-[44px]">
+              ✅ Einkauf abschließen &amp; Vorrat updaten
+            </button>
+            <button onclick="clearCheckedShopping()" class="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 min-h-[44px]">
+              🔄 Alle ${doneCount} Häkchen zurücksetzen
+            </button>
+          </div>
+        ` : ''}
+      `}
+
+      ${shopData.deducted.length ? `
+        <details class="bg-emerald-50/70 dark:bg-emerald-950/30 rounded-2xl p-3.5 border border-emerald-200/70 dark:border-emerald-900/50 text-xs">
+          <summary class="font-extrabold text-emerald-800 dark:text-emerald-300 cursor-pointer">
+            ✅ ${shopData.deducted.length} Zutaten bereits im Vorratsschrank (abgezogen)
+          </summary>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            ${shopData.deducted.map(d => `<span class="px-2 py-1 rounded-lg bg-white/80 dark:bg-slate-900/70 text-[11px] font-semibold">${escHtml(d.name)} (${escHtml(d.displayAmount)})</span>`).join('')}
+          </div>
+        </details>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderShopItemRow(it, checked) {
+  return `
+    <div class="py-2 flex items-center justify-between gap-2 min-h-[48px]">
+      <button type="button" data-shop-key="${escHtml(it.key)}" onclick="toggleShopItemByEl(this)" class="flex items-center gap-3 flex-1 min-w-0 text-left py-1 select-none">
+        <span class="w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 text-xs font-extrabold transition ${
+          checked ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 dark:border-slate-600'
+        }">${checked ? '✓' : ''}</span>
+        <div class="min-w-0">
+          <div class="text-sm font-bold break-words ${checked ? 'line-through text-slate-400' : ''}">${escHtml(it.name)}</div>
+          ${(it.packHint || it.pantryWarning) ? `
+            <div class="text-[11px] text-slate-400 flex flex-wrap gap-1.5">
+              ${it.packHint ? `<span>${escHtml(it.packHint)}</span>` : ''}
+              ${it.pantryWarning ? `<span class="text-amber-600 dark:text-amber-400 font-bold">• ${escHtml(it.pantryWarning)}</span>` : ''}
+            </div>
+          ` : ''}
+        </div>
+      </button>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 ${checked ? 'text-slate-400' : ''}">${escHtml(it.displayAmount)}</span>
+        ${it.isCustom ? `<button type="button" data-custom-id="${escHtml(it.customId)}" onclick="deleteCustomShopItemByEl(this)" class="p-2 text-slate-400 hover:text-red-500 text-xs">✕</button>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function toggleShopItemByEl(el) {
+  const key = el.getAttribute('data-shop-key');
+  if (!key) return;
+  const profile = getActiveProfile();
+  if (!profile.checkedShopping) profile.checkedShopping = {};
+  profile.checkedShopping[key] = !profile.checkedShopping[key];
+  saveState();
+  renderApp(true);
+}
+
+function toggleShopHideChecked() {
+  appState.shopHideChecked = !appState.shopHideChecked;
+  saveState();
+  renderApp(true);
+}
+
+function clearCheckedShopping() {
+  const profile = getActiveProfile();
+  profile.checkedShopping = {};
+  saveState();
+  renderApp(true);
+  showToast('Häkchen zurückgesetzt.', 'info');
+}
+
+function finishShoppingTrip() {
+  const profile = getActiveProfile();
+  const checkedMap = profile.checkedShopping || {};
+  const shopData = buildShoppingList(profile);
+  let restocked = 0;
+
+  shopData.items.forEach(it => {
+    if (!checkedMap[it.key]) return;
+    const match = findPantryMatch(it.name, appState.pantry);
+    if (match && match.status !== 'have') {
+      match.status = 'have';
+      restocked++;
+    }
+    if (it.isCustom) {
+      profile.customShoppingItems = profile.customShoppingItems.filter(c => c.id !== it.customId);
+    }
+  });
+
+  profile.checkedShopping = {};
+  saveState();
+  renderApp(true);
+  showToast(restocked > 0 ? ('🎉 Einkauf fertig! ' + restocked + ' Vorrats-Artikel wieder auf "Da".') : '🎉 Einkauf abgeschlossen & Liste aufgeräumt!', 'success');
+}
+
+function addCustomShopItem(e) {
+  e.preventDefault();
+  const input = document.getElementById('custom-shop-input');
+  const val = (input && input.value || '').trim();
+  if (!val) return;
+  const profile = getActiveProfile();
+  profile.customShoppingItems.unshift({ id: String(Date.now()), name: val, amount: '1×', dept: 'Gewürze & Sonstiges' });
+  saveState();
+  renderApp(true);
+  showToast('🛒 "' + val + '" hinzugefügt.', 'success');
+}
+
+function deleteCustomShopItemByEl(el) {
+  const customId = el.getAttribute('data-custom-id');
+  if (!customId) return;
+  const profile = getActiveProfile();
+  profile.customShoppingItems = profile.customShoppingItems.filter(c => c.id !== customId);
+  saveState();
+  renderApp(true);
+}
+
+function copyShoppingListWhatsApp() {
+  const profile = getActiveProfile();
+  const shopData = buildShoppingList(profile);
+  const checkedMap = profile.checkedShopping || {};
+  const lines = ['🛒 *Einkaufsliste (' + profile.supermarket + ')*', ''];
+  DEPARTMENTS.forEach(dept => {
+    const open = (shopData.byDept[dept] || []).filter(it => !checkedMap[it.key]);
+    if (!open.length) return;
+    lines.push('*' + dept + ':*');
+    open.forEach(it => {
+      lines.push('☐ ' + it.name + ' – ' + it.displayAmount + (it.packHint ? ' (' + it.packHint + ')' : ''));
+    });
+    lines.push('');
+  });
+  copyTextToClipboard(lines.join('\n').trim(), 'Einkaufsliste für WhatsApp kopiert! 📲');
+}
+
+/*************************************************************************
+ * 7. TAB 3: REZEPTE & KI (SUCHFELD-FIX OHNE FOKUSVERLUST)
+ *************************************************************************/
+function renderRecipesTab(profile, skipAnim) {
+  const sub = appState.recipeSubTab || 'db';
+  return `
+    <div class="space-y-4 ${skipAnim ? '' : 'animate-in'}">
+      <div class="grid grid-cols-3 gap-1.5 bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <button onclick="setRecipeSubTab('db')" class="py-2.5 rounded-xl text-xs font-extrabold transition ${sub === 'db' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}">📖 Datenbank (${getAllRecipes().length})</button>
+        <button onclick="setRecipeSubTab('ai')" class="py-2.5 rounded-xl text-xs font-extrabold transition ${sub === 'ai' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}">✨ KI Smart-Chef</button>
+        <button onclick="setRecipeSubTab('custom')" class="py-2.5 rounded-xl text-xs font-extrabold transition ${sub === 'custom' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}">➕ Eigenes</button>
+      </div>
+
+      ${sub === 'db' ? renderRecipeDatabaseView(profile) : ''}
+      ${sub === 'ai' ? renderAISmartChefView(profile) : ''}
+      ${sub === 'custom' ? renderCustomRecipeFormView() : ''}
+    </div>
+  `;
+}
+
+function setRecipeSubTab(sub) {
+  appState.recipeSubTab = sub;
+  saveState();
+  renderApp(true);
+}
+
+function updateRecipeSearch(val) {
+  if (!appState.recipeFilter) appState.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false };
+  appState.recipeFilter.search = val;
+  refreshRecipeDbGrid();
+}
+
+function updateRecipeFilter(field, val) {
+  if (!appState.recipeFilter) appState.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false };
+  appState.recipeFilter[field] = val;
+  if (field === 'favOnly') {
+    renderApp(true);
+  } else {
+    refreshRecipeDbGrid();
+  }
+}
+
+function buildRecipeGridHtml(profile) {
+  const f = appState.recipeFilter || { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false };
+  const all = getAllRecipes();
+  const q = (f.search || '').trim().toLowerCase();
+  const filtered = all.filter(r => {
+    if (q && !r.name.toLowerCase().includes(q) && !(r.ingredients || []).some(i => i.name.toLowerCase().includes(q))) return false;
+    if (f.category !== 'all' && r.category !== f.category) return false;
+    if (f.cuisine !== 'all' && !(r.cuisine || []).includes(f.cuisine)) return false;
+    if (f.time !== 'all' && r.timeBucket !== f.time) return false;
+    if (f.favOnly && !(profile.favorites || []).includes(r.id)) return false;
+    return true;
+  });
+
+  if (!filtered.length) {
+    return `<div class="col-span-full bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 text-center text-xs text-slate-500">Keine Rezepte für diese Suche gefunden.</div>`;
+  }
+
+  return filtered.map(r => {
+    const isFav = (profile.favorites || []).includes(r.id);
+    const isBlocked = (profile.blacklistedRecipes || []).includes(r.id);
+    return `
+      <article class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-2.5">
+        <div class="cursor-pointer" onclick="openRecipeModal('${r.id}', 1, false)">
+          <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400 font-bold">
+            <span>⏱️ ${r.prepMinutes} Min • ${(r.cuisine || []).slice(0, 2).join(', ')}</span>
+            ${r.isAI ? '<span class="text-purple-600">✨ KI</span>' : (r.isCustom ? '<span class="text-brand-600">👤 Eigen</span>' : '')}
+          </div>
+          <h3 class="text-sm font-extrabold mt-0.5 leading-snug break-words">${escHtml(r.name)}</h3>
+          <div class="text-[11px] text-slate-500 mt-1">
+            <strong>${r.kcal} kcal</strong> • ${r.protein}g P • ${r.carbs}g C • ${r.fat}g F
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <button onclick="openRecipeModal('${r.id}', 1, false)" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">📖 Details</button>
+          <div class="flex items-center gap-1">
+            <button onclick="toggleFavorite('${r.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">${isFav ? '⭐' : '☆'}</button>
+            ${isBlocked ? `<button onclick="unblockRecipe('${r.id}')" class="px-2.5 py-1.5 rounded-xl bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 text-[11px] font-bold">Freigeben</button>` : ''}
+            ${r.isCustom ? `<button onclick="deleteCustomRecipe('${r.id}')" class="px-2.5 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 text-xs font-bold" title="Eigenes Rezept löschen">🗑️</button>` : ''}
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function refreshRecipeDbGrid() {
+  const grid = document.getElementById('recipe-db-grid');
+  if (grid) {
+    grid.innerHTML = buildRecipeGridHtml(getActiveProfile());
+  }
+}
+
+function renderRecipeDatabaseView(profile) {
+  const f = appState.recipeFilter || { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false };
+  return `
+    <div class="space-y-3">
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
+        <input id="recipe-search-input" type="search" value="${escHtml(f.search || '')}" oninput="updateRecipeSearch(this.value)" placeholder="🔍 Rezept oder Zutat suchen (z. B. Tofu, Erdnuss, Pasta)..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <select onchange="updateRecipeFilter('category', this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+            <option value="all" ${f.category === 'all' ? 'selected' : ''}>Alle Kategorien</option>
+            <option value="breakfast" ${f.category === 'breakfast' ? 'selected' : ''}>🌅 Frühstück</option>
+            <option value="main" ${f.category === 'main' ? 'selected' : ''}>🍲 Hauptgericht</option>
+            <option value="snack" ${f.category === 'snack' ? 'selected' : ''}>🥤 Shake &amp; Snack</option>
+          </select>
+          <select onchange="updateRecipeFilter('cuisine', this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+            <option value="all" ${f.cuisine === 'all' ? 'selected' : ''}>Alle Küchen</option>
+            ${CUISINES.map(c => `<option value="${c}" ${f.cuisine === c ? 'selected' : ''}>${c}</option>`).join('')}
+          </select>
+          <select onchange="updateRecipeFilter('time', this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+            <option value="all" ${f.time === 'all' ? 'selected' : ''}>Alle Zeiten</option>
+            <option value="quick" ${f.time === 'quick' ? 'selected' : ''}>⚡ &lt;10 Min</option>
+            <option value="normal" ${f.time === 'normal' ? 'selected' : ''}>🍳 15–25 Min</option>
+            <option value="long" ${f.time === 'long' ? 'selected' : ''}>👨‍🍳 30+ Min</option>
+          </select>
+          <button onclick="updateRecipeFilter('favOnly', ${!f.favOnly})" class="px-3 py-2 rounded-xl border text-xs font-bold ${
+            f.favOnly ? 'bg-amber-100 dark:bg-amber-900/40 border-amber-400 text-amber-800 dark:text-amber-300' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+          }">⭐ Nur Favoriten</button>
+        </div>
+      </section>
+
+      <div id="recipe-db-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        ${buildRecipeGridHtml(profile)}
+      </div>
+    </div>
+  `;
+}
+
+function renderAISmartChefView(profile) {
+  const hasKey = !!(appState.apiKey && appState.apiKey.trim());
+  return `
+    <div class="space-y-4">
+      ${!hasKey ? `
+        <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-xs space-y-2">
+          <div class="font-extrabold text-amber-900 dark:text-amber-200">🔑 Optionaler Gemini API-Key für KI-Features</div>
+          <p class="text-amber-800 dark:text-amber-300">Die gesamte App funktioniert 100 % offline. Für die 3 KI-Funktionen kannst du deinen kostenlosen Gemini API-Key hinterlegen.</p>
+          <button onclick="appState.activeTab='profile'; appState.profileSubTab='settings'; appState.advancedProfileOpen=true; saveState(); renderApp();" class="px-3.5 py-2 rounded-xl bg-amber-600 text-white font-bold">API-Key jetzt eintragen →</button>
+        </div>
+      ` : ''}
+
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <h2 class="text-sm font-extrabold">✨ 1. KI-Rezept-Wunsch</h2>
+        <form onsubmit="runAIWish(event)" class="space-y-2">
+          <input id="ai-wish-input" type="text" required placeholder="z. B. Was Cremiges mit Erdnuss, unter 15 Min, viel Protein"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <button type="submit" id="ai-wish-btn" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold">✨ Rezept generieren &amp; speichern</button>
+        </form>
+      </section>
+
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <h2 class="text-sm font-extrabold">♻️ 2. Resteverwertung</h2>
+        <form onsubmit="runAILeftovers(event)" class="space-y-2">
+          <input id="ai-leftover-input" type="text" required placeholder="z. B. halbe Zucchini, Räuchertofu, Kichererbsen"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <button type="submit" id="ai-leftover-btn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">♻️ Reste-Rezept zaubern</button>
+        </form>
+      </section>
+
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <h2 class="text-sm font-extrabold">📋 3. Rezept-Import per Text (Blog / Instagram)</h2>
+        <form onsubmit="runAIImport(event)" class="space-y-2">
+          <textarea id="ai-import-input" rows="4" required placeholder="Kopiere einfach einen beliebigen Rezepttext hier rein..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
+          <button type="submit" id="ai-import-btn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">📥 Automatisch strukturieren &amp; importieren</button>
+        </form>
+      </section>
+    </div>
+  `;
+}
+
+async function handleAIGeneration(btnId, prompt, sys) {
+  const btn = document.getElementById(btnId);
+  const origTxt = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ KI kocht...'; }
+  try {
+    const rec = await callGeminiRecipeAPI(prompt, sys);
+    appState.customRecipes.unshift(rec);
+    saveState();
+    showToast('✨ "' + rec.name + '" gespeichert!', 'success');
+    appState.recipeSubTab = 'db';
+    renderApp();
+    openRecipeModal(rec.id, 1, false);
+  } catch (err) {
+    showToast('KI-Fehler: ' + err.message, 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+  }
+}
+
+function runAIWish(e) {
+  e.preventDefault();
+  const val = (document.getElementById('ai-wish-input').value || '').trim();
+  if (!val) return;
+  handleAIGeneration('ai-wish-btn', 'Erstelle ein 100% veganes, alltagstaugliches Rezept für diesen Wunsch: ' + val,
+    'Du bist ein veganer Koch und Ernährungsberater. Antworte strikt im vorgegebenen JSON-Schema auf Deutsch mit realistischen Supermarkt-Zutaten (Abteilungen: ' + DEPARTMENTS.join(', ') + ').');
+}
+
+function runAILeftovers(e) {
+  e.preventDefault();
+  const val = (document.getElementById('ai-leftover-input').value || '').trim();
+  if (!val) return;
+  handleAIGeneration('ai-leftover-btn', 'Erstelle ein leckeres 100% veganes Resteverwertungs-Rezept mit diesen Zutaten: ' + val,
+    'Du bist ein veganer Koch für schnelle Resteverwertung. Antworte strikt im vorgegebenen JSON-Schema auf Deutsch.');
+}
+
+function runAIImport(e) {
+  e.preventDefault();
+  const val = (document.getElementById('ai-import-input').value || '').trim();
+  if (!val) return;
+  handleAIGeneration('ai-import-btn', 'Wandle diesen Rezepttext in ein 100% veganes, strukturiertes Rezept mit geschätzten Makros und Einkaufszutaten um:\n' + val,
+    'Extrahiere Zutaten, Mengen, Schritte und schätze realistische Makros (kcal, protein, carbs, fat) pro Portion. Antworte strikt im vorgegebenen JSON-Schema auf Deutsch.');
+}
+
+function renderCustomRecipeFormView() {
+  return `
+    <form onsubmit="saveCustomRecipe(event)" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+      <h2 class="text-base font-extrabold">➕ Eigenes Lieblingsrezept anlegen</h2>
+      <div>
+        <label class="text-xs font-bold text-slate-500">Rezeptname *</label>
+        <input id="cr-name" type="text" required placeholder="z. B. Mein Turbo-Tofu-Curry" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div>
+          <label class="text-xs font-bold text-slate-500">Kategorie</label>
+          <select id="cr-cat" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+            <option value="main">Hauptgericht</option>
+            <option value="breakfast">Frühstück</option>
+            <option value="snack">Snack / Shake</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-500">Zeit (Min)</label>
+          <input id="cr-time" type="number" min="1" max="180" value="20" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-500">Küche</label>
+          <select id="cr-cuisine" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+            ${CUISINES.map(c => `<option value="${c}">${c}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-4 gap-2">
+        <div><label class="text-[11px] font-bold text-slate-500">kcal</label><input id="cr-kcal" type="number" min="50" value="750" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" /></div>
+        <div><label class="text-[11px] font-bold text-slate-500">Protein (g)</label><input id="cr-prot" type="number" min="0" value="38" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" /></div>
+        <div><label class="text-[11px] font-bold text-slate-500">Carbs (g)</label><input id="cr-carbs" type="number" min="0" value="85" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" /></div>
+        <div><label class="text-[11px] font-bold text-slate-500">Fett (g)</label><input id="cr-fat" type="number" min="0" value="24" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" /></div>
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-500">Zutaten (je Zeile: Menge Einheit Name, z. B. "200 g Tofu") *</label>
+        <textarea id="cr-ings" rows="4" required placeholder="200 g Tofu&#10;100 g Basmatireis&#10;150 ml Kokosmilch" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-500">Zubereitung (je Zeile ein Schritt) *</label>
+        <textarea id="cr-steps" rows="3" required placeholder="Reis kochen.&#10;Tofu anbraten und mit Kokosmilch ablöschen." class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
+      </div>
+      <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm">💾 Rezept speichern</button>
+    </form>
+  `;
+}
+
+function saveCustomRecipe(e) {
+  e.preventDefault();
+  const name = (document.getElementById('cr-name').value || '').trim();
+  const category = document.getElementById('cr-cat').value || 'main';
+  const prepMinutes = Math.max(1, parseInt(document.getElementById('cr-time').value, 10) || 20);
+  const cuisine = [document.getElementById('cr-cuisine').value || 'Herzhaft'];
+  const kcal = Math.max(50, parseInt(document.getElementById('cr-kcal').value, 10) || 650);
+  const protein = Math.max(0, parseInt(document.getElementById('cr-prot').value, 10) || 30);
+  const carbs = Math.max(0, parseInt(document.getElementById('cr-carbs').value, 10) || 70);
+  const fat = Math.max(0, parseInt(document.getElementById('cr-fat').value, 10) || 20);
+
+  const ingLines = (document.getElementById('cr-ings').value || '').split('\n').map(l => l.trim()).filter(Boolean);
+  const ingredients = ingLines.map(line => {
+    const m = line.match(/^([\d.,]+)\s*([a-zA-ZäöüÄÖÜß]+)?\s+(.+)$/);
+    if (m) {
+      return { name: m[3].trim(), amount: parseFloat(m[1].replace(',', '.')) || 1, unit: m[2] || 'Stk', dept: 'Trockenware & Konserven' };
+    }
+    return { name: line, amount: 1, unit: 'Stk', dept: 'Trockenware & Konserven' };
+  });
+  const steps = (document.getElementById('cr-steps').value || '').split('\n').map(l => l.trim()).filter(Boolean);
+
+  if (!name || !ingredients.length) return;
+  const rec = normalizeImportedRecipe({
+    id: 'custom_' + Date.now(),
+    name, category, prepMinutes, cuisine, kcal, protein, carbs, fat, ingredients, steps, isCustom: true
+  }, 0);
+  appState.customRecipes.unshift(rec);
+  appState.recipeSubTab = 'db';
+  saveState();
+  renderApp();
+  showToast('✅ "' + name + '" gespeichert!', 'success');
+}
+
+function deleteCustomRecipe(id) {
+  appState.customRecipes = appState.customRecipes.filter(r => r.id !== id);
+  repairAllProfilePlans(false);
+  saveState();
+  renderApp(true);
+  showToast('Eigenes Rezept gelöscht & Plan aktualisiert.', 'info');
+}
+
+/*************************************************************************
+ * 8. TAB 4: PROFIL, VORRAT, 2-KLICK-RESET & VERSTECKTER ENTWICKLER-MODUS
+ *************************************************************************/
+function renderProfileTab(profile, skipAnim) {
+  const sub = appState.profileSubTab || 'settings';
+  return `
+    <div class="space-y-4 ${skipAnim ? '' : 'animate-in'}">
+      <div class="grid grid-cols-3 gap-1.5 bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <button onclick="setProfileSubTab('settings')" class="py-2.5 rounded-xl text-xs font-extrabold transition ${sub === 'settings' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}">⚙️ Einstellungen</button>
+        <button onclick="setProfileSubTab('pantry')" class="py-2.5 rounded-xl text-xs font-extrabold transition ${sub === 'pantry' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}">🥫 Vorrat (${appState.pantry.length})</button>
+        <button onclick="setProfileSubTab('system')" class="py-2.5 rounded-xl text-xs font-extrabold transition ${sub === 'system' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}">👥 Profile &amp; System</button>
+      </div>
+
+      ${sub === 'settings' ? renderProfileSettingsView(profile) : ''}
+      ${sub === 'pantry' ? renderPantryView() : ''}
+      ${sub === 'system' ? renderProfilesAndSystemView(profile) : ''}
+    </div>
+  `;
+}
+
+function setProfileSubTab(sub) {
+  appState.profileSubTab = sub;
+  clearArmedReset();
+  saveState();
+  renderApp(true);
+}
+
+function toggleAdvancedProfile() {
+  appState.advancedProfileOpen = !appState.advancedProfileOpen;
+  saveState();
+  renderApp(true);
+}
+
+function previewKcalSlider(val) {
+  const el = document.getElementById('kcal-live-label');
+  if (el) el.textContent = val + ' kcal';
+}
+
+function updateProfileField(field, value, rebuildPlan) {
+  const profile = getActiveProfile();
+  profile[field] = value;
+  if (rebuildPlan) {
+    profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false);
+  }
+  saveState();
+  renderApp(true);
+}
+
+function toggleProfileArrayItem(field, item, rebuildOnChange) {
+  const profile = getActiveProfile();
+  if (!Array.isArray(profile[field])) profile[field] = [];
+  const idx = profile[field].indexOf(item);
+  if (idx >= 0) profile[field].splice(idx, 1);
+  else profile[field].push(item);
+
+  if (rebuildOnChange) {
+    profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false);
+  }
+  saveState();
+  renderApp(true);
+}
+
+function updateBlacklistIngredients(raw) {
+  const profile = getActiveProfile();
+  profile.blacklistIngredients = String(raw || '').split(',').map(s => s.trim()).filter(Boolean);
+  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false);
+  saveState();
+  renderApp(true);
+  showToast('Blacklist gespeichert & Wochenplan angepasst.', 'info');
+}
+
+function updateApiKey(val) {
+  appState.apiKey = String(val || '').trim();
+  saveState();
+  showToast('API-Key gespeichert.', 'success');
+}
+
+function setPantryStatus(id, status) {
+  const item = appState.pantry.find(p => p.id === id);
+  if (!item) return;
+  item.status = status;
+  saveState();
+  renderApp(true);
+}
+
+function renderProfileSettingsView(profile) {
+  const targets = getMacroTargets(profile);
+  return `
+    <div class="space-y-4">
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <h2 class="text-base font-extrabold">⚡ Schnell-Setup (${escHtml(profile.name)})</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-slate-500">Kalorienziel: <strong id="kcal-live-label" class="text-brand-600">${profile.kcalTarget} kcal</strong></label>
+            <input type="range" min="1200" max="4800" step="50" value="${profile.kcalTarget}" oninput="previewKcalSlider(this.value)" onchange="updateProfileField('kcalTarget', parseInt(this.value, 10), true)" class="w-full accent-brand-600 mt-1" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-500">Mahlzeiten pro Tag: <strong class="text-brand-600">${profile.mealsCount}</strong></label>
+            <div class="grid grid-cols-5 gap-1 mt-1">
+              ${[2, 3, 4, 5, 6].map(n => `
+                <button onclick="updateProfileField('mealsCount', ${n}, true)" class="py-2 rounded-xl text-xs font-extrabold border ${
+                  profile.mealsCount === n ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+                }">${n}</button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-slate-500">Supermarkt</label>
+            <select onchange="updateProfileField('supermarket', this.value, false)" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+              ${SUPERMARKETS.map(s => `<option value="${s}" ${profile.supermarket === s ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-500">Ziel</label>
+            <select onchange="updateProfileField('goal', this.value, false)" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+              ${GOALS.map(g => `<option value="${g.id}" ${profile.goal === g.id ? 'selected' : ''}>${g.icon} ${g.label}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-slate-500">Essgewohnheit</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-1">
+            ${DIETS.map(d => `
+              <button onclick="updateProfileField('diet', '${d.id}', false)" class="py-2 rounded-xl text-xs font-bold border ${
+                profile.diet === d.id ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+              }">${d.label}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-slate-500">Lieblingsküchen &amp; Geschmack</label>
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            ${CUISINES.map(c => {
+              const active = (profile.cuisines || []).includes(c);
+              return `<button onclick="toggleProfileArrayItem('cuisines', '${c}', false)" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                active ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }">${c}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      </section>
+
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <button onclick="toggleAdvancedProfile()" class="w-full flex items-center justify-between text-left">
+          <span class="text-sm font-extrabold">🔧 Erweiterte Einstellungen (Protein, Allergien, Geräte, KI-Key)</span>
+          <span class="text-xs font-bold text-brand-600 shrink-0">${appState.advancedProfileOpen ? '▲ Zu' : '▼ Auf'}</span>
+        </button>
+
+        ${appState.advancedProfileOpen ? `
+          <div class="space-y-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div>
+              <label class="text-xs font-bold text-slate-500">Profilname</label>
+              <input type="text" value="${escHtml(profile.name)}" onchange="updateProfileField('name', this.value, false)" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-500">Protein-Ziel: <strong class="text-emerald-600">${targets.protein} g/Tag</strong></label>
+                <div class="flex gap-1">
+                  <button onclick="updateProfileField('proteinMode', 'g', false)" class="px-2 py-1 rounded-lg text-[11px] font-bold ${profile.proteinMode === 'g' ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">g direkt</button>
+                  <button onclick="updateProfileField('proteinMode', 'perKg', false)" class="px-2 py-1 rounded-lg text-[11px] font-bold ${profile.proteinMode === 'perKg' ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}">g / kg</button>
+                </div>
+              </div>
+              ${profile.proteinMode === 'g' ? `
+                <input type="number" min="40" max="320" value="${profile.proteinGrams}" onchange="updateProfileField('proteinGrams', parseInt(this.value, 10) || 130, true)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+              ` : `
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-[11px] text-slate-400">Gewicht (kg)</label>
+                    <input type="number" min="35" max="200" value="${profile.bodyWeight}" onchange="updateProfileField('bodyWeight', parseInt(this.value, 10) || 75, true)" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+                  </div>
+                  <div>
+                    <label class="text-[11px] text-slate-400">Faktor (g/kg)</label>
+                    <input type="number" step="0.1" min="0.8" max="3.0" value="${profile.proteinPerKg}" onchange="updateProfileField('proteinPerKg', parseFloat(this.value) || 1.8, true)" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+                  </div>
+                </div>
+              `}
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-500">Carbs/Fett-Verteilung (${profile.carbFatRatio}% / ${100 - profile.carbFatRatio}%)</label>
+              <input type="range" min="30" max="80" step="5" value="${profile.carbFatRatio}" onchange="updateProfileField('carbFatRatio', parseInt(this.value, 10), false)" class="w-full accent-brand-600 mt-1" />
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-500">Allergien / Unverträglichkeiten (werden strikt ausgeschlossen)</label>
+              <div class="flex flex-wrap gap-1.5 mt-1">
+                ${ALLERGENS.map(a => {
+                  const active = (profile.allergies || []).includes(a);
+                  return `<button onclick="toggleProfileArrayItem('allergies', '${a}', true)" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                    active ? 'bg-red-600 text-white border-red-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+                  }">${a}</button>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-500">"Mag ich nicht"-Zutaten (kommagetrennt)</label>
+              <input type="text" value="${escHtml((profile.blacklistIngredients || []).join(', '))}" onchange="updateBlacklistIngredients(this.value)" placeholder="z. B. Pilze, Oliven, Koriander"
+                class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-500">Vorhandene Küchengeräte</label>
+              <div class="flex flex-wrap gap-1.5 mt-1">
+                ${EQUIPMENT_LIST.map(eq => {
+                  const active = (profile.equipment || []).includes(eq);
+                  return `<button onclick="toggleProfileArrayItem('equipment', '${eq}', false)" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                    active ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+                  }">${eq}</button>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-slate-500">🔑 Gemini API-Key (optional für KI Smart-Chef &amp; Kassenbon-Scanner)</label>
+              <input type="password" value="${escHtml(appState.apiKey || '')}" onchange="updateApiKey(this.value)" placeholder="AIza..."
+                class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono" />
+            </div>
+          </div>
+        ` : ''}
+      </section>
+
+      <div class="pt-2 text-center">
+        <button type="button" onclick="handleVersionTap()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 px-3 py-1.5 rounded-lg select-none">
+          ${escHtml(APP_VERSION)}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderPantryView() {
+  return `
+    <div class="space-y-4">
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold">🥫 Intelligenter Vorratsschrank</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">"Da" wird automatisch abgezogen. "Knapp" &amp; "Leer" landen auf der Einkaufsliste.</p>
+          </div>
+          <button onclick="openReceiptScannerModal()" class="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold shadow-sm transition shrink-0">
+            📸 Kassenbon scannen
+          </button>
+        </div>
+        <form onsubmit="addPantryItem(event)" class="flex gap-2">
+          <input id="pantry-add-input" type="text" required placeholder="Vorratszutat hinzufügen (z. B. Mandelmus, Reis)..."
+            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0">+ Neu</button>
+        </form>
+      </section>
+
+      ${appState.pantry.length === 0 ? `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
+          <div class="text-3xl">🥫</div>
+          <div class="text-sm font-extrabold">Dein Vorratsschrank ist leer</div>
+          <p class="text-xs text-slate-500">Füge oben Zutaten hinzu oder scanne deinen letzten Kassenbon.</p>
+        </div>
+      ` : `
+        <section class="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm divide-y divide-slate-100 dark:divide-slate-800">
+          ${appState.pantry.map(p => `
+            <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-bold">${escHtml(p.name)}</div>
+                <div class="text-[11px] text-slate-400">${escHtml(p.dept)}</div>
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="setPantryStatus('${p.id}', 'have')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'have' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">✅ Da</button>
+                <button onclick="setPantryStatus('${p.id}', 'low')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'low' ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">⚠️ Knapp</button>
+                <button onclick="setPantryStatus('${p.id}', 'empty')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'empty' ? 'bg-red-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">❌ Leer</button>
+                <button onclick="deletePantryItem('${p.id}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs" title="Entfernen">✕</button>
+              </div>
+            </div>
+          `).join('')}
+        </section>
+      `}
+    </div>
+  `;
+}
+
+function addPantryItem(e) {
+  e.preventDefault();
+  const el = document.getElementById('pantry-add-input');
+  const name = (el && el.value || '').trim();
+  if (!name) return;
+  appState.pantry.unshift({ id: 'p_' + Date.now(), name, dept: 'Trockenware & Konserven', status: 'have' });
+  saveState();
+  renderApp(true);
+  showToast('🥫 "' + name + '" zum Vorrat hinzugefügt.', 'success');
+}
+
+function deletePantryItem(id) {
+  appState.pantry = appState.pantry.filter(p => p.id !== id);
+  saveState();
+  renderApp(true);
+}
+
+function renderProfilesAndSystemView(profile) {
+  const report = appState.lastIntegrationReport;
+  const devOpen = !!appState.devModeUnlocked;
+
+  return `
+    <div class="space-y-4">
+      <!-- Profile verwalten -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-extrabold">👥 Profile (für dich &amp; Freunde)</h2>
+          <button onclick="openNewProfileModal()" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0">+ Neues Profil</button>
+        </div>
+        <div class="space-y-2">
+          ${appState.profiles.map(p => {
+            const active = p.id === profile.id;
+            return `
+              <div class="p-3 rounded-xl border flex items-center justify-between gap-2 ${active ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30' : 'border-slate-200 dark:border-slate-800'}">
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold truncate">${escHtml(p.name)}</div>
+                  <div class="text-[11px] text-slate-500 truncate">${p.kcalTarget} kcal • ${p.mealsCount} Mahlzeiten • ${escHtml(p.supermarket)}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${active
+                    ? `<span class="px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold">Aktiv</span>`
+                    : `<button onclick="switchProfile('${p.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">Wechseln</button>`
+                  }
+                  ${appState.profiles.length > 1 ? `<button onclick="deleteProfile('${p.id}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs" title="Löschen">🗑️</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </section>
+
+      <!-- Komplettes Backup -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <h2 class="text-base font-extrabold">💾 Backup &amp; Übertragen</h2>
+        <p class="text-xs text-slate-500">Sichere deine Profile, Vorräte und eigenen Rezepte oder übertrage sie auf ein anderes Gerät.</p>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="exportDataJSON()" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">📤 Backup speichern</button>
+          <button onclick="copyDataJSON()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">📋 Kopieren</button>
+          <label class="px-4 py-2.5 rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 text-xs font-bold cursor-pointer">
+            📥 Backup laden
+            <input type="file" accept=".json,application/json" onchange="importDataJSON(event)" class="hidden" />
+          </label>
+        </div>
+      </section>
+
+      <!-- 2-Klick-Reset-Zentrale (ohne DOM-Zerstörung, ohne window.confirm) -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-red-200/80 dark:border-red-900/60 shadow-sm space-y-3">
+        <div>
+          <h2 class="text-base font-extrabold text-red-700 dark:text-red-400">🛡️ Zurücksetzen (2-Klick-Schutz)</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">1. Tipp entsichert den Button rot (5 Sek.) • 2. Tipp führt direkt aus.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button type="button" id="reset-btn-pantry" onclick="handleTwoClickReset('pantry', this)" class="px-3 py-3 rounded-xl text-xs font-bold transition min-h-[46px] bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+            🥫 Vorrat leeren
+          </button>
+          <button type="button" id="reset-btn-weekplan" onclick="handleTwoClickReset('weekplan', this)" class="px-3 py-3 rounded-xl text-xs font-bold transition min-h-[46px] bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+            📅 Wochenplan leeren
+          </button>
+          <button type="button" id="reset-btn-factory" onclick="handleTwoClickReset('factory', this)" class="px-3 py-3 rounded-xl text-xs font-bold transition min-h-[46px] bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900">
+            🗑️ Werkseinstellungen
+          </button>
+        </div>
+      </section>
+
+      <!-- Versteckter Entwickler-Modus (erst nach 5× Tippen auf Versionsnummer sichtbar) -->
+      ${devOpen ? `
+        <section class="bg-slate-900 text-slate-100 rounded-2xl p-4 border border-slate-700 shadow-lg space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-extrabold text-emerald-400">🛠️ Entwickler-Modus</h2>
+              <p class="text-[11px] text-slate-400">Rezept-Quelle: ${escHtml(appState.externalRecipesSource || 'Basis-Fallback')} (${getAllRecipes().length} aktiv)</p>
+            </div>
+            <button onclick="lockDevMode()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Ausblenden</button>
+          </div>
+
+          ${lastRecipesDiagnostic ? `
+            <div class="p-2.5 rounded-xl bg-red-950/60 border border-red-800 text-red-200 text-[11px] font-mono break-words">
+              <div class="font-sans font-bold mb-0.5">⚠️ recipes.json Diagnose:</div>
+              ${escHtml(lastRecipesDiagnostic)}
+            </div>
+          ` : `
+            <div class="p-2.5 rounded-xl bg-emerald-950/50 border border-emerald-800 text-emerald-300 text-[11px]">
+              ✅ Keine Diagnose-Fehler • PWA Storage: ${pwaStatus.storageReady ? 'OK' : 'Nein'} • Manifest: ${pwaStatus.manifestReady ? 'OK' : 'Nein'}
+            </div>
+          `}
+
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportRecipesJSON()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">📤 recipes.json Export</button>
+            <label class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold cursor-pointer">
+              📥 Rezepte-JSON Import
+              <input type="file" accept=".json,application/json" onchange="importRecipesJSON(event)" class="hidden" />
+            </label>
+            <button onclick="runFullIntegrationTests()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold">
+              ▶️ Integration-Tests starten
+            </button>
+          </div>
+
+          ${report ? `
+            <div class="space-y-2 pt-2 border-t border-slate-800">
+              <div class="flex items-center justify-between text-xs font-extrabold ${report.allPassed ? 'text-emerald-400' : 'text-red-400'}">
+                <span>${report.allPassed ? '✅ ALLE TESTS BESTANDEN' : '❌ FEHLER GEFUNDEN'} (${report.passed}/${report.total})</span>
+                <span class="text-[11px] text-slate-400">${report.durationMs} ms</span>
+              </div>
+              ${report.suites.map(s => `
+                <div class="p-2.5 rounded-xl border text-xs space-y-1 ${s.ok ? 'bg-emerald-950/30 border-emerald-800/60' : 'bg-red-950/40 border-red-800'}">
+                  <div class="font-bold flex items-center justify-between gap-2">
+                    <span>${s.ok ? '✅' : '❌'} ${escHtml(s.title)}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-300">${escHtml(s.detail)}</div>
+                  ${s.failures && s.failures.length ? `<div class="text-[11px] text-red-300 font-mono">${s.failures.map(f => '• ' + escHtml(f)).join('<br/>')}</div>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </section>
+      ` : ''}
+
+      <!-- Dezente Versionszeile (5× Tippen schaltet Entwickler-Modus frei) -->
+      <div class="pt-2 text-center">
+        <button type="button" onclick="handleVersionTap()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 px-3 py-1.5 rounded-lg select-none">
+          ${escHtml(APP_VERSION)}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+/*************************************************************************
+ * 9. 2-KLICK-RESET (DIREKTES DOM-UPDATE, KEINE DOM-ZERSTÖRUNG) & DEV-TAP
+ *************************************************************************/
+const RESET_BTN_META = {
+  pantry: {
+    id: 'reset-btn-pantry',
+    idleText: '🥫 Vorrat leeren',
+    armedText: '⚠️ Nochmal tippen: Vorrat leeren',
+    idleClass: 'px-3 py-3 rounded-xl text-xs font-bold transition min-h-[46px] bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60'
+  },
+  weekplan: {
+    id: 'reset-btn-weekplan',
+    idleText: '📅 Wochenplan leeren',
+    armedText: '⚠️ Nochmal tippen: Plan leeren',
+    idleClass: 'px-3 py-3 rounded-xl text-xs font-bold transition min-h-[46px] bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
+  },
+  factory: {
+    id: 'reset-btn-factory',
+    idleText: '🗑️ Werkseinstellungen',
+    armedText: '⚠️ Nochmal tippen: Alles löschen',
+    idleClass: 'px-3 py-3 rounded-xl text-xs font-bold transition min-h-[46px] bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900'
+  }
+};
+
+function clearArmedReset() {
+  if (armedResetTimer) {
+    clearTimeout(armedResetTimer);
+    armedResetTimer = null;
+  }
+  if (armedResetAction && RESET_BTN_META[armedResetAction]) {
+    const meta = RESET_BTN_META[armedResetAction];
+    const btn = document.getElementById(meta.id);
+    if (btn) {
+      btn.className = meta.idleClass;
+      btn.textContent = meta.idleText;
+    }
+  }
+  armedResetAction = null;
+}
+
+function handleTwoClickReset(actionType, btnEl) {
+  const meta = RESET_BTN_META[actionType];
+  if (!meta) return;
+
+  // 1. Klick: Button direkt im DOM rot entsichern (kein renderApp -> kein Touch-Verlust!)
+  if (armedResetAction !== actionType) {
+    clearArmedReset();
+    armedResetAction = actionType;
+    const targetBtn = btnEl || document.getElementById(meta.id);
+    if (targetBtn) {
+      targetBtn.className = 'px-3 py-3 rounded-xl text-xs font-extrabold transition min-h-[46px] bg-red-600 text-white ring-2 ring-red-400 shadow-md';
+      targetBtn.textContent = meta.armedText;
+    }
+    showToast('Nochmal auf den roten Button tippen zum Bestätigen (5 Sek.)', 'info');
+    armedResetTimer = setTimeout(() => {
+      clearArmedReset();
+    }, 5000);
+    return;
+  }
+
+  // 2. Klick: Aktion sicher ausführen
+  clearArmedReset();
+
+  if (actionType === 'pantry') {
+    appState.pantry = [];
+    saveState();
+    renderApp(true);
+    showToast('🥫 Vorratsschrank komplett geleert.', 'success');
+  } else if (actionType === 'weekplan') {
+    const profile = getActiveProfile();
+    DAYS.forEach(d => {
+      profile.weekPlan[d.key] = [];
+    });
+    profile.checkedShopping = {};
+    saveState();
+    renderApp(true);
+    showToast('📅 Wochenplan & Einkaufs-Häkchen komplett geleert.', 'success');
+  } else if (actionType === 'factory') {
+    try {
+      const keysToRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k === STORAGE_KEY || k === EXTERNAL_RECIPES_CACHE_KEY || k.indexOf('prepflow') === 0)) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+    showToast('✨ Werkseinstellungen werden geladen...', 'success');
+    setTimeout(() => {
+      window.location.reload();
+    }, 250);
+  }
+}
+
+function handleVersionTap() {
+  devTapCount++;
+  if (devTapTimer) clearTimeout(devTapTimer);
+  devTapTimer = setTimeout(() => {
+    devTapCount = 0;
+  }, 2500);
+
+  if (devTapCount >= 5) {
+    devTapCount = 0;
+    appState.devModeUnlocked = true;
+    appState.profileSubTab = 'system';
+    saveState();
+    renderApp(true);
+    showToast('🛠️ Entwickler-Modus freigeschaltet!', 'info');
+  }
+}
+
+function lockDevMode() {
+  appState.devModeUnlocked = false;
+  saveState();
+  renderApp(true);
+  showToast('Entwickler-Modus ausgeblendet.', 'info');
+}
+
+/*************************************************************************
+ * 10. PROFILE, BACKUP, JSON IMPORT & KASSENBON-SCANNER
+ *************************************************************************/
+function switchProfile(profileId) {
+  appState.activeProfileId = profileId;
+  saveState();
+  closeModal();
+  renderApp();
+  showToast('Profil gewechselt!', 'success');
+}
+
+function deleteProfile(profileId) {
+  if (appState.profiles.length <= 1) return;
+  appState.profiles = appState.profiles.filter(p => p.id !== profileId);
+  if (appState.activeProfileId === profileId) {
+    appState.activeProfileId = appState.profiles[0].id;
+  }
+  saveState();
+  renderApp(true);
+  showToast('Profil gelöscht.', 'info');
+}
+
+function applyPresetToNewProfileForm(presetId) {
+  const p = PROFILE_PRESETS.find(x => x.id === presetId);
+  if (!p) return;
+  const nameEl = document.getElementById('np-name');
+  const kcalEl = document.getElementById('np-kcal');
+  const mealsEl = document.getElementById('np-meals');
+  const dietEl = document.getElementById('np-diet');
+  const marketEl = document.getElementById('np-market');
+  if (nameEl) nameEl.value = p.label + ' – ' + p.kcalTarget + ' kcal – ' + (marketEl ? marketEl.value : 'REWE');
+  if (kcalEl) kcalEl.value = p.kcalTarget;
+  if (mealsEl) mealsEl.value = p.mealsCount;
+  if (dietEl) dietEl.value = p.diet;
+}
+
+function openNewProfileModal() {
+  openModal(`
+    <form onsubmit="createNewProfile(event)" class="p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-extrabold">👤 Neues Profil (in 10 Sek. fertig)</h2>
+        <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-bold text-slate-500">Schnell-Vorlage wählen (optional):</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          ${PROFILE_PRESETS.map(pr => `
+            <button type="button" onclick="applyPresetToNewProfileForm('${pr.id}')" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-500 text-left transition">
+              <div class="text-base leading-none">${pr.icon}</div>
+              <div class="text-[11px] font-extrabold mt-1 leading-tight">${escHtml(pr.label)}</div>
+              <div class="text-[10px] text-slate-400">${pr.kcalTarget} kcal</div>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-bold text-slate-500">Profilname *</label>
+          <input id="np-name" type="text" required placeholder="z. B. Alex – 2200 kcal – REWE" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-bold text-slate-500">Kalorienziel</label>
+            <input id="np-kcal" type="number" min="1200" max="4800" value="2200" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-500">Mahlzeiten / Tag</label>
+            <select id="np-meals" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+              ${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${n} Mahlzeiten</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-bold text-slate-500">Supermarkt</label>
+            <select id="np-market" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+              ${SUPERMARKETS.map(s => `<option value="${s}">${s}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-500">Essgewohnheit</label>
+            <select id="np-diet" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+              ${DIETS.map(d => `<option value="${d.id}">${d.label}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </div>
+      <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm">Profil erstellen &amp; loslegen</button>
+    </form>
+  `);
+}
+
+function createNewProfile(e) {
+  e.preventDefault();
+  const name = (document.getElementById('np-name').value || '').trim();
+  const kcal = Math.max(1200, Math.min(4800, parseInt(document.getElementById('np-kcal').value, 10) || 2200));
+  const meals = Math.max(2, Math.min(6, parseInt(document.getElementById('np-meals').value, 10) || 3));
+  const market = document.getElementById('np-market').value || 'REWE';
+  const diet = document.getElementById('np-diet').value || 'omnivor';
+  if (!name) return;
+
+  const newProf = {
+    id: 'prof_' + Date.now(),
+    name,
+    kcalTarget: kcal,
+    proteinMode: 'g',
+    proteinGrams: Math.round(kcal * 0.052),
+    bodyWeight: 75,
+    proteinPerKg: 1.8,
+    carbFatRatio: 65,
+    goal: 'halten',
+    diet: diet,
+    allergies: [],
+    blacklistIngredients: [],
+    cuisines: ['Asiatisch', 'Mediterran', 'Bowls', 'Pasta', 'Herzhaft'],
+    mealsCount: meals,
+    equipment: ['Herd', 'Ofen', 'Mixer'],
+    budget: 'normal',
+    supermarket: market,
+    dayModes: { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'normal', sat: 'long', sun: 'normal' },
+    favorites: [],
+    blacklistedRecipes: [],
+    weekPlan: {},
+    checkedShopping: {},
+    customShoppingItems: []
+  };
+  newProf.weekPlan = buildWeekPlanForProfile(newProf, getAllRecipes());
+  appState.profiles.push(newProf);
+  appState.activeProfileId = newProf.id;
+  appState.activeTab = 'planner';
+  saveState();
+  closeModal();
+  renderApp();
+  showToast('👤 Profil "' + name + '" bereit!', 'success');
+}
+
+function exportDataJSON() {
+  const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'prepflow-backup-' + getTodayDateKey() + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Backup heruntergeladen!', 'success');
+}
+
+function copyDataJSON() {
+  copyTextToClipboard(JSON.stringify(appState), 'Backup-JSON kopiert! 📋');
+}
+
+function importDataJSON(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const parsed = JSON.parse(String(ev.target.result || '').replace(/^\uFEFF/, ''));
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.profiles) || !parsed.profiles.length) {
+        throw new Error('Ungültiges Backup-Format.');
+      }
+      appState = sanitizeState(parsed);
+      saveState();
+      renderApp();
+      showToast('Backup geprüft & importiert! 🎉', 'success');
+    } catch (err) {
+      showToast('Import fehlgeschlagen: ' + err.message, 'error');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function exportRecipesJSON() {
+  const all = getAllRecipes();
+  const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'recipes.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('recipes.json (' + all.length + ' Rezepte) heruntergeladen!', 'success');
+}
+
+function importRecipesJSON(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const rawText = String(ev.target.result || '');
+    const res = parseAndValidateRecipesPayload(rawText, { isCustom: true });
+    if (!res.ok) {
+      lastRecipesDiagnostic = 'JSON-Import fehlgeschlagen: ' + res.error;
+      renderApp(true);
+      showToast('Import fehlgeschlagen: ' + res.error, 'error');
+      return;
+    }
+    lastRecipesDiagnostic = null;
+    const existingIds = new Set(getAllRecipes().map(r => r.id));
+    let addedCount = 0;
+    res.validRecipes.forEach(r => {
+      if (!existingIds.has(r.id)) {
+        appState.customRecipes.unshift(r);
+        existingIds.add(r.id);
+        addedCount++;
+      }
+    });
+    appState.externalRecipesSource = 'JSON-Import (' + getAllRecipes().length + ' Rezepte)';
+    repairAllProfilePlans(true);
+    saveState();
+    renderApp(true);
+    showToast('📚 ' + addedCount + ' neue Rezepte importiert!', 'success');
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function openReceiptScannerModal() {
+  const hasKey = !!(appState.apiKey && appState.apiKey.trim());
+  if (!hasKey) {
+    openModal(`
+      <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold">📸 Kassenbon-Scanner (KI)</h2>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
+        </div>
+        <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-xs leading-relaxed text-amber-900 dark:text-amber-200 space-y-1.5">
+          <div class="font-extrabold text-sm">🔑 Gemini API-Key benötigt</div>
+          <p>Für die automatische Bilderkennung von Kassenbons hinterlege bitte deinen Gemini API-Key in den erweiterten Einstellungen. Der Rest der App läuft 100 % offline ohne Key.</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Abbrechen</button>
+          <button onclick="closeModal(); appState.profileSubTab='settings'; appState.advancedProfileOpen=true; saveState(); renderApp();" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold">Zu den API-Einstellungen →</button>
+        </div>
+      </div>
+    `);
+    return;
+  }
+
+  scannedReceiptItems = [];
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-extrabold">📸 Kassenbon / Einkauf scannen</h2>
+        <button onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Fotografiere deinen Kassenbon. Die KI erkennt alle Lebensmittel und ignoriert Pfand, Preise &amp; Non-Food.</p>
+
+      <label class="block w-full p-6 rounded-2xl border-2 border-dashed border-brand-400 dark:border-brand-700 bg-brand-50/50 dark:bg-brand-950/30 text-center cursor-pointer hover:bg-brand-50 transition">
+        <div class="text-3xl mb-1">🧾</div>
+        <div class="text-sm font-extrabold text-brand-700 dark:text-brand-300">Foto aufnehmen oder Bild wählen</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">JPG, PNG oder Handy-Kamera</div>
+        <input type="file" accept="image/*" capture="environment" onchange="handleReceiptImageSelect(event)" class="hidden" />
+      </label>
+
+      <div id="receipt-scan-status" class="hidden text-center py-4 space-y-2">
+        <div class="text-2xl animate-pulse">✨</div>
+        <div class="text-xs font-bold text-slate-600 dark:text-slate-300">KI liest deinen Kassenbon aus...</div>
+      </div>
+
+      <div id="receipt-scan-results" class="hidden space-y-3"></div>
+    </div>
+  `);
+}
+
+function compressImageToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Datei konnte nicht gelesen werden.'));
+    reader.onload = function(ev) {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Ungültiges Bildformat.'));
+      img.onload = function() {
+        const maxDim = 1400;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        resolve({ base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleReceiptImageSelect(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById('receipt-scan-status');
+  const resultsEl = document.getElementById('receipt-scan-results');
+  if (statusEl) statusEl.classList.remove('hidden');
+  if (resultsEl) resultsEl.classList.add('hidden');
+
+  try {
+    const { base64, mimeType } = await compressImageToBase64(file);
+    const items = await callGeminiReceiptScannerAPI(base64, mimeType);
+    scannedReceiptItems = items.map((it, idx) => ({
+      idx: idx,
+      name: String(it.name || '').trim(),
+      dept: DEPARTMENTS.includes(it.dept) ? it.dept : 'Trockenware & Konserven',
+      selected: true
+    })).filter(it => it.name);
+
+    if (statusEl) statusEl.classList.add('hidden');
+    if (!resultsEl) return;
+    resultsEl.classList.remove('hidden');
+
+    if (!scannedReceiptItems.length) {
+      resultsEl.innerHTML = '<div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs text-center text-slate-500">Keine Lebensmittel erkannt. Versuch es bitte mit besserem Licht.</div>';
+      return;
+    }
+
+    resultsEl.innerHTML = `
+      <div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">✅ ${scannedReceiptItems.length} Lebensmittel erkannt – abhaken &amp; übernehmen:</div>
+      <div class="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 px-3">
+        ${scannedReceiptItems.map(it => `
+          <label class="flex items-center justify-between gap-2 py-2.5 cursor-pointer select-none">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input type="checkbox" checked onchange="scannedReceiptItems[${it.idx}].selected=this.checked" class="w-4 h-4 rounded accent-brand-600 shrink-0" />
+              <span class="text-sm font-bold truncate">${escHtml(it.name)}</span>
+            </div>
+            <span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 shrink-0">${escHtml(it.dept)}</span>
+          </label>
+        `).join('')}
+      </div>
+      <button onclick="applyScannedPantryItems()" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+        🥫 Ausgewählte in Vorrat übernehmen
+      </button>
+    `;
+  } catch (err) {
+    if (statusEl) statusEl.classList.add('hidden');
+    if (resultsEl) {
+      resultsEl.classList.remove('hidden');
+      resultsEl.innerHTML = '<div class="p-3 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-xs font-bold">Fehler beim Scannen: ' + escHtml(err.message) + '</div>';
+    }
+  }
+}
+
+function applyScannedPantryItems() {
+  const chosen = scannedReceiptItems.filter(it => it.selected);
+  if (!chosen.length) return showToast('Bitte mindestens einen Artikel auswählen.', 'info');
+  let added = 0;
+  let updated = 0;
+  chosen.forEach(it => {
+    const existing = findPantryMatch(it.name, appState.pantry);
+    if (existing) {
+      existing.status = 'have';
+      updated++;
+    } else {
+      appState.pantry.unshift({
+        id: 'p_scan_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        name: it.name,
+        dept: it.dept,
+        status: 'have'
+      });
+      added++;
+    }
+  });
+  saveState();
+  closeModal();
+  renderApp(true);
+  showToast('🥫 Vorrat aktualisiert: ' + added + ' neu, ' + updated + ' auf "Da" gesetzt!', 'success');
+}
+
+/*************************************************************************
+ * 11. MODALS (KOCHANSICHT MIT PORTIONS-SCALER & WAKE LOCK, PROFIL-SWITCHER)
+ *************************************************************************/
+function openModal(html) {
+  const bd = document.getElementById('modal-backdrop');
+  const panel = document.getElementById('modal-panel');
+  if (!bd || !panel) return;
+  panel.innerHTML = html;
+  bd.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  const bd = document.getElementById('modal-backdrop');
+  if (bd) bd.classList.add('hidden');
+  document.body.style.overflow = '';
+  releaseScreenWakeLock();
+}
+
+function closeModalOnBackdrop(e) {
+  if (e.target && e.target.id === 'modal-backdrop') closeModal();
+}
+
+function renderRecipeModalContent() {
+  const r = getRecipeById(activeModalRecipe.id);
+  if (!r) return;
+  const m = activeModalRecipe.multiplier;
+  const sc = getScaledRecipeMacros(r, m);
+  const ings = getScaledIngredients(r, m);
+
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-brand-600 dark:text-brand-400">⏱️ ${r.prepMinutes} Min • ${(r.cuisine || []).join(', ')}</div>
+          <h2 class="text-lg font-extrabold leading-snug mt-0.5 break-words">${escHtml(r.name)}</h2>
+        </div>
+        <button onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
+      </div>
+
+      ${activeModalRecipe.isDoublePrep ? `
+        <div class="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200 text-xs font-bold">
+          🍱 2× Meal-Prep aktiv: Die Zutaten unten sind die Gesamtmenge für heute + morgen!
+        </div>
+      ` : ''}
+
+      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+        <span class="text-xs font-bold text-slate-600 dark:text-slate-300">Portionsgröße anpassen:</span>
+        <div class="flex items-center gap-2">
+          <button onclick="adjustModalMultiplier(-0.25)" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-extrabold text-sm">−</button>
+          <span class="text-sm font-extrabold min-w-[44px] text-center">${String(m).replace('.', ',')}×</span>
+          <button onclick="adjustModalMultiplier(0.25)" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-extrabold text-sm">+</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-4 gap-2 text-center">
+        <div class="p-2 rounded-xl bg-brand-50 dark:bg-brand-950/50"><div class="text-sm font-extrabold text-brand-700 dark:text-brand-300">${sc.kcal}</div><div class="text-[10px] text-slate-500">kcal</div></div>
+        <div class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50"><div class="text-sm font-extrabold text-emerald-700 dark:text-emerald-300">${sc.protein}g</div><div class="text-[10px] text-slate-500">Protein</div></div>
+        <div class="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/50"><div class="text-sm font-extrabold text-amber-700 dark:text-amber-300">${sc.carbs}g</div><div class="text-[10px] text-slate-500">Carbs</div></div>
+        <div class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50"><div class="text-sm font-extrabold text-indigo-700 dark:text-indigo-300">${sc.fat}g</div><div class="text-[10px] text-slate-500">Fett</div></div>
+      </div>
+
+      <div class="space-y-1.5">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Zutaten (${String(m).replace('.', ',')}× Portion)</h3>
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 px-3">
+          ${ings.map(ing => `
+            <div class="py-2 flex justify-between gap-2 text-sm">
+              <span class="font-medium break-words">${escHtml(ing.name)}</span>
+              <span class="font-extrabold shrink-0">${escHtml(ing.displayAmount)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Zubereitung (zum Abhaken tippen)</h3>
+        <div class="space-y-1.5">
+          ${r.steps.map((step, i) => `
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 cursor-pointer select-none">
+              <input type="checkbox" class="mt-0.5 w-4 h-4 rounded accent-brand-600 shrink-0" />
+              <span class="text-xs sm:text-sm leading-relaxed"><strong>${i + 1}.</strong> ${escHtml(step)}</span>
+            </label>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `);
+}
+
+function openRecipeModal(recipeId, multiplier, isDoublePrep) {
+  activeModalRecipe = {
+    id: recipeId,
+    multiplier: Math.max(0.25, Number(multiplier) || 1),
+    isDoublePrep: !!isDoublePrep
+  };
+  renderRecipeModalContent();
+  requestScreenWakeLock();
+}
+
+function adjustModalMultiplier(delta) {
+  const next = Math.round((activeModalRecipe.multiplier + delta) * 4) / 4;
+  activeModalRecipe.multiplier = Math.max(0.5, Math.min(6, next));
+  renderRecipeModalContent();
+}
+
+function openProfileSwitcherModal() {
+  const active = getActiveProfile();
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-extrabold">👤 Profil wechseln</h2>
+        <button onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
+      </div>
+      <div class="space-y-2">
+        ${appState.profiles.map(p => `
+          <button onclick="switchProfile('${p.id}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition ${
+            p.id === active.id ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/40' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
+          }">
+            <div class="min-w-0">
+              <div class="text-sm font-extrabold truncate">${escHtml(p.name)}</div>
+              <div class="text-[11px] text-slate-500 truncate">${p.kcalTarget} kcal • ${p.mealsCount} Mahlzeiten • ${escHtml(p.supermarket)}</div>
+            </div>
+            ${p.id === active.id ? '<span class="text-brand-600 font-bold text-xs shrink-0">✓ Aktiv</span>' : ''}
+          </button>
+        `).join('')}
+      </div>
+      <button onclick="openNewProfileModal()" class="w-full py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold">+ Neues Profil anlegen</button>
+    </div>
+  `);
+}
+
+/*************************************************************************
+ * 12. UTILITIES (CLIPBOARD, TOASTS) & APP-START
+ *************************************************************************/
+function copyTextToClipboard(text, successMsg) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast(successMsg, 'success');
+  } catch (e) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'success')).catch(() => showToast('Kopieren fehlgeschlagen.', 'error'));
+    } else {
+      showToast('Kopieren fehlgeschlagen.', 'error');
+    }
+  }
+}
+
+function showToast(msg, type) {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const colors = {
+    success: 'bg-emerald-600 text-white',
+    error: 'bg-red-600 text-white',
+    info: 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+  };
+  const el = document.createElement('div');
+  el.className = 'px-4 py-2.5 rounded-2xl text-xs font-bold shadow-lg text-center pointer-events-auto animate-in ' + (colors[type] || colors.info);
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 0.25s';
+    setTimeout(() => el.remove(), 260);
+  }, 2800);
+}
+
+window.addEventListener('DOMContentLoaded', function() {
+  try {
+    initPWA();
+    renderApp();
+    loadExternalRecipes();
+  } catch (err) {
+    showFatalError('Startfehler: ' + (err && err.message ? err.message : String(err)));
+  }
+});

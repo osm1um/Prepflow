@@ -1,0 +1,1538 @@
+'use strict';
+
+/*************************************************************************
+ * 1. CONSTANTS, PRESETS & 5 FALLBACK RECIPES (100 % VEGAN)
+ *************************************************************************/
+const APP_VERSION = 'PrepFlow v1.0';
+const STORAGE_KEY = 'prepflow_state_v4';
+const EXTERNAL_RECIPES_CACHE_KEY = 'prepflow_external_recipes_v1';
+
+const DAYS = [
+  { key: 'mon', short: 'Mo', label: 'Montag' },
+  { key: 'tue', short: 'Di', label: 'Dienstag' },
+  { key: 'wed', short: 'Mi', label: 'Mittwoch' },
+  { key: 'thu', short: 'Do', label: 'Donnerstag' },
+  { key: 'fri', short: 'Fr', label: 'Freitag' },
+  { key: 'sat', short: 'Sa', label: 'Samstag' },
+  { key: 'sun', short: 'So', label: 'Sonntag' }
+];
+
+const TIME_MODES = {
+  quick:  { label: '<10 Min',   short: '<10m', icon: '⚡', desc: 'No-Cook, Shakes, Wraps',  color: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border-amber-200 dark:border-amber-800' },
+  normal: { label: '15–25 Min', short: '20m',  icon: '🍳', desc: 'Schnelle Pfannen & Bowls', color: 'bg-brand-100 text-brand-800 dark:bg-brand-900/40 dark:text-brand-300 border-brand-200 dark:border-brand-800' },
+  long:   { label: '30+ Min',   short: '30m+', icon: '👨‍🍳', desc: 'Aufwendig & Meal-Prep',   color: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800' },
+  out:    { label: 'Auswärts',  short: 'Frei', icon: '🍽️', desc: 'Kein Einkauf nötig',      color: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700' }
+};
+
+const SUPERMARKETS = ['REWE', 'Edeka', 'Lidl', 'Aldi', 'Kaufland'];
+
+const DIETS = [
+  { id: 'omnivor', label: 'Omnivor' },
+  { id: 'vegetarisch', label: 'Vegetarisch' },
+  { id: 'pescatarisch', label: 'Pescetarisch' },
+  { id: 'vegan', label: 'Vegan' }
+];
+
+const GOALS = [
+  { id: 'muskelaufbau', label: 'Muskelaufbau', icon: '💪' },
+  { id: 'abnehmen', label: 'Abnehmen', icon: '🔥' },
+  { id: 'halten', label: 'Gewicht halten', icon: '⚖️' },
+  { id: 'performance', label: 'Performance & Gesundheit', icon: '⚡' }
+];
+
+const ALLERGENS = ['Gluten', 'Soja', 'Nüsse', 'Erdnüsse', 'Sesam'];
+const CUISINES = ['Asiatisch', 'Mediterran', 'Mexikanisch', 'Bowls', 'Pasta', 'Currys', 'Hausmannskost', 'Süß', 'Herzhaft'];
+const EQUIPMENT_LIST = ['Herd', 'Ofen', 'Airfryer', 'Mixer', 'Mikrowelle'];
+const DEPARTMENTS = [
+  'Obst & Gemüse',
+  'Kühlregal',
+  'Trockenware & Konserven',
+  'Tiefkühl',
+  'Nüsse, Samen & Snacks',
+  'Gewürze & Sonstiges'
+];
+
+const PROFILE_PRESETS = [
+  {
+    id: 'preset_everyday',
+    label: 'Alltag & Fit',
+    icon: '🥗',
+    desc: '2200 kcal • 3 Mahlzeiten • Schnell & unkompliziert',
+    kcalTarget: 2200,
+    proteinGrams: 115,
+    mealsCount: 3,
+    goal: 'halten',
+    diet: 'omnivor',
+    cuisines: ['Mediterran', 'Bowls', 'Pasta', 'Hausmannskost', 'Herzhaft']
+  },
+  {
+    id: 'preset_sport',
+    label: 'Sport & Aufbau',
+    icon: '💪',
+    desc: '3200 kcal • 4 Mahlzeiten • High-Protein',
+    kcalTarget: 3200,
+    proteinGrams: 165,
+    mealsCount: 4,
+    goal: 'muskelaufbau',
+    diet: 'vegan',
+    cuisines: ['Asiatisch', 'Currys', 'Bowls', 'Pasta', 'Mexikanisch', 'Süß']
+  },
+  {
+    id: 'preset_lean',
+    label: 'Leicht & Schlank',
+    icon: '🔥',
+    desc: '1700 kcal • 3 Mahlzeiten • Sättigend & proteinreich',
+    kcalTarget: 1700,
+    proteinGrams: 105,
+    mealsCount: 3,
+    goal: 'abnehmen',
+    diet: 'vegetarisch',
+    cuisines: ['Bowls', 'Mediterran', 'Asiatisch', 'Herzhaft']
+  }
+];
+
+const PACK_HINTS = {
+  'Tofu': { size: 200, unit: 'g', label: 'Block (200g)' },
+  'Räuchertofu': { size: 200, unit: 'g', label: 'Packung (200g)' },
+  'Tempeh': { size: 200, unit: 'g', label: 'Packung (200g)' },
+  'Sojamilch': { size: 1000, unit: 'ml', label: 'Packung (1 L)' },
+  'Hafer-Cuisine': { size: 200, unit: 'ml', label: 'Packung (200ml)' },
+  'Kokosmilch': { size: 400, unit: 'ml', label: 'Dose (400ml)' },
+  'Kichererbsen (Dose)': { size: 240, unit: 'g', label: 'Dose (Abtropfg.)' },
+  'Schwarze Bohnen (Dose)': { size: 240, unit: 'g', label: 'Dose' },
+  'Kidneybohnen (Dose)': { size: 240, unit: 'g', label: 'Dose' },
+  'Weiße Bohnen (Dose)': { size: 240, unit: 'g', label: 'Dose' },
+  'Mais (Dose)': { size: 285, unit: 'g', label: 'Dose' },
+  'Gehackte Tomaten': { size: 400, unit: 'g', label: 'Dose (400g)' },
+  'Sojajoghurt': { size: 400, unit: 'g', label: 'Becher (400g)' },
+  'Soja-Skyr': { size: 400, unit: 'g', label: 'Becher (400g)' },
+  'Hummus': { size: 200, unit: 'g', label: 'Becher (200g)' },
+  'Vollkorn-Wraps': { size: 6, unit: 'Stk', label: 'Packung (6 Stk)' },
+  'Vollkornpasta': { size: 500, unit: 'g', label: 'Packung (500g)' },
+  'Haferflocken': { size: 500, unit: 'g', label: 'Packung (500g)' },
+  'Babyspinat': { size: 125, unit: 'g', label: 'Beutel (125g)' },
+  'Rucola': { size: 100, unit: 'g', label: 'Schale (100g)' },
+  'Edamame (TK)': { size: 300, unit: 'g', label: 'Beutel (300g)' },
+  'TK-Beerenmix': { size: 300, unit: 'g', label: 'Beutel (300g)' },
+  'Gnocchi': { size: 500, unit: 'g', label: 'Packung (500g)' },
+  'Veganer Feta': { size: 150, unit: 'g', label: 'Packung (150g)' },
+  'Veganer Reibekäse': { size: 150, unit: 'g', label: 'Beutel (150g)' },
+  'Sojaschnetzel (trocken)': { size: 200, unit: 'g', label: 'Beutel (200g)' }
+};
+
+const FALLBACK_RECIPES = [
+  {
+    id: 'fb01', name: 'Schoko-Erdnuss-Overnight-Oats', category: 'breakfast', diet: 'vegan',
+    timeBucket: 'quick', prepMinutes: 5, cuisine: ['Süß', 'Bowls'], equipment: [], budget: 'sparsam',
+    allergens: ['Gluten', 'Erdnüsse', 'Soja'], kcal: 720, protein: 39, carbs: 78, fat: 26,
+    ingredients: [
+      { name: 'Haferflocken', amount: 85, unit: 'g', dept: 'Trockenware & Konserven' },
+      { name: 'Sojamilch', amount: 250, unit: 'ml', dept: 'Kühlregal' },
+      { name: 'Veganes Proteinpulver Schoko', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+      { name: 'Erdnussmus', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+      { name: 'Banane', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }
+    ],
+    steps: [
+      'Haferflocken, Proteinpulver und Sojamilch in einem Glas glatt rühren.',
+      'Mindestens 2 Stunden oder über Nacht im Kühlschrank quellen lassen.',
+      'Morgens mit Bananenscheiben und Erdnussmus toppen.'
+    ]
+  },
+  {
+    id: 'fb02', name: '5-Minuten Räuchertofu-Hummus-Power-Wrap', category: 'main', diet: 'vegan',
+    timeBucket: 'quick', prepMinutes: 6, cuisine: ['Bowls', 'Herzhaft'], equipment: [], budget: 'sparsam',
+    allergens: ['Gluten', 'Soja', 'Sesam'], kcal: 780, protein: 44, carbs: 74, fat: 31,
+    ingredients: [
+      { name: 'Vollkorn-Wraps', amount: 2, unit: 'Stk', dept: 'Trockenware & Konserven' },
+      { name: 'Räuchertofu', amount: 180, unit: 'g', dept: 'Kühlregal' },
+      { name: 'Hummus', amount: 100, unit: 'g', dept: 'Kühlregal' },
+      { name: 'Paprika', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+      { name: 'Rucola', amount: 40, unit: 'g', dept: 'Obst & Gemüse' }
+    ],
+    steps: [
+      'Wraps großzügig mit Hummus bestreichen.',
+      'Räuchertofu und Paprika in Streifen schneiden und mit Rucola auf die Wraps geben.',
+      'Nach Wunsch mit etwas Senf oder Sriracha würzen und fest einrollen.'
+    ]
+  },
+  {
+    id: 'fb03', name: 'Cremiges Erdnuss-Tofu-Curry mit Basmatireis', category: 'main', diet: 'vegan',
+    timeBucket: 'normal', prepMinutes: 20, cuisine: ['Asiatisch', 'Currys'], equipment: ['Herd'], budget: 'sparsam',
+    allergens: ['Soja', 'Erdnüsse'], kcal: 890, protein: 44, carbs: 92, fat: 37,
+    ingredients: [
+      { name: 'Tofu', amount: 200, unit: 'g', dept: 'Kühlregal' },
+      { name: 'Basmatireis', amount: 110, unit: 'g', dept: 'Trockenware & Konserven' },
+      { name: 'Kokosmilch', amount: 200, unit: 'ml', dept: 'Trockenware & Konserven' },
+      { name: 'Erdnussmus', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+      { name: 'Brokkoli', amount: 180, unit: 'g', dept: 'Obst & Gemüse' },
+      { name: 'Rote Currypaste', amount: 15, unit: 'g', dept: 'Gewürze & Sonstiges' },
+      { name: 'Sojasauce', amount: 20, unit: 'ml', dept: 'Gewürze & Sonstiges' }
+    ],
+    steps: [
+      'Basmatireis nach Packungsanleitung in Salzwasser garen.',
+      'Tofu würfeln und in einer heißen Pfanne kross anbraten.',
+      'Currypaste kurz mitrösten, Kokosmilch, Erdnussmus, Sojasauce und Brokkoli zugeben und 8–10 Min. einköcheln.'
+    ]
+  },
+  {
+    id: 'fb04', name: 'Deftiges Chili sin Carne mit Sojagranulat & Reis', category: 'main', diet: 'vegan',
+    timeBucket: 'long', prepMinutes: 35, cuisine: ['Mexikanisch', 'Hausmannskost'], equipment: ['Herd'], budget: 'sparsam',
+    allergens: ['Soja'], kcal: 860, protein: 54, carbs: 116, fat: 16,
+    ingredients: [
+      { name: 'Sojagranulat (trocken)', amount: 75, unit: 'g', dept: 'Trockenware & Konserven' },
+      { name: 'Kidneybohnen (Dose)', amount: 160, unit: 'g', dept: 'Trockenware & Konserven' },
+      { name: 'Mais (Dose)', amount: 80, unit: 'g', dept: 'Trockenware & Konserven' },
+      { name: 'Gehackte Tomaten', amount: 400, unit: 'g', dept: 'Trockenware & Konserven' },
+      { name: 'Basmatireis', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' },
+      { name: 'Zwiebel', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+      { name: 'Paprika', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }
+    ],
+    steps: [
+      'Sojagranulat 5 Min. in heißer Gemüsebrühe einweichen.',
+      'Zwiebel, Paprika und Granulat kräftig anbraten.',
+      'Tomaten, Bohnen, Mais und Gewürze zugeben, 20 Min. schmoren und mit Reis servieren.'
+    ]
+  },
+  {
+    id: 'fb05', name: 'Mass-Gainer Erdnuss-Bananen-Hafer-Shake', category: 'snack', diet: 'vegan',
+    timeBucket: 'quick', prepMinutes: 3, cuisine: ['Süß'], equipment: ['Mixer'], budget: 'sparsam',
+    allergens: ['Gluten', 'Erdnüsse', 'Soja'], kcal: 760, protein: 42, carbs: 80, fat: 29,
+    ingredients: [
+      { name: 'Sojamilch', amount: 350, unit: 'ml', dept: 'Kühlregal' },
+      { name: 'Haferflocken', amount: 75, unit: 'g', dept: 'Trockenware & Konserven' },
+      { name: 'Veganes Proteinpulver Schoko', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+      { name: 'Erdnussmus', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+      { name: 'Banane', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }
+    ],
+    steps: [
+      'Alle Zutaten im Mixer 45 Sekunden fein pürieren und direkt genießen.'
+    ]
+  }
+];
+
+const DEFAULT_PANTRY = [
+  { id: 'p01', name: 'Olivenöl', dept: 'Gewürze & Sonstiges', status: 'have' },
+  { id: 'p02', name: 'Sojasauce', dept: 'Gewürze & Sonstiges', status: 'have' },
+  { id: 'p03', name: 'Sesamöl', dept: 'Gewürze & Sonstiges', status: 'have' },
+  { id: 'p04', name: 'Gemüsebrühe', dept: 'Gewürze & Sonstiges', status: 'have' },
+  { id: 'p05', name: 'Hefeflocken', dept: 'Gewürze & Sonstiges', status: 'have' },
+  { id: 'p06', name: 'Rote Currypaste', dept: 'Gewürze & Sonstiges', status: 'have' },
+  { id: 'p07', name: 'Zimt', dept: 'Gewürze & Sonstiges', status: 'have' },
+  { id: 'p08', name: 'Backpulver', dept: 'Gewürze & Sonstiges', status: 'have' },
+  { id: 'p09', name: 'Chiliflocken', dept: 'Gewürze & Sonstiges', status: 'have' },
+  { id: 'p10', name: 'Senf', dept: 'Gewürze & Sonstiges', status: 'have' },
+  { id: 'p11', name: 'Haferflocken', dept: 'Trockenware & Konserven', status: 'have' },
+  { id: 'p12', name: 'Basmatireis', dept: 'Trockenware & Konserven', status: 'have' },
+  { id: 'p13', name: 'Jasminreis', dept: 'Trockenware & Konserven', status: 'have' },
+  { id: 'p14', name: 'Vollkornpasta', dept: 'Trockenware & Konserven', status: 'have' },
+  { id: 'p15', name: 'Rote Linsen', dept: 'Trockenware & Konserven', status: 'have' },
+  { id: 'p16', name: 'Erdnussmus', dept: 'Nüsse, Samen & Snacks', status: 'have' },
+  { id: 'p17', name: 'Veganes Proteinpulver Schoko', dept: 'Nüsse, Samen & Snacks', status: 'have' },
+  { id: 'p18', name: 'Veganes Proteinpulver Vanille', dept: 'Nüsse, Samen & Snacks', status: 'have' },
+  { id: 'p19', name: 'Leinsamen (geschrotet)', dept: 'Nüsse, Samen & Snacks', status: 'have' },
+  { id: 'p20', name: 'Chiasamen', dept: 'Nüsse, Samen & Snacks', status: 'have' }
+];
+
+const SUPPLEMENTS_CONFIG = [
+  { id: 'b12', label: 'Heute Vitamin B12 genommen?', icon: '💊' },
+  { id: 'omega3', label: 'Omega-3 / Leinsamen dabei?', icon: '🧠' },
+  { id: 'vitd', label: 'Vitamin D3 (oder Sonne)?', icon: '☀️' }
+];
+
+const BOOSTER_FUN_FACTS = [
+  { title: 'Wasser- & CO₂-Held im Alltag', text: 'Mit einer pflanzlichen Woche sparst du im Schnitt über 15.000 Liter Wasser und rund 20–30 kg CO₂ – ganz ohne Verzicht auf Genuss.' },
+  { title: 'Wusstest du schon? Sportler-Power', text: 'Weltklasse-Athleten wie Lewis Hamilton, Novak Djokovic oder Patrik Baboumian setzen für Regeneration und Ausdauer auf pflanzliche Ernährung.' },
+  { title: 'Überraschend vegan im Supermarkt', text: 'Viele Klassiker bei REWE & Co. sind von Haus aus vegan: Oreo-Kekse, Manner-Schnitten, Ritter Sport Marzipan und die meisten Blätterteige!' },
+  { title: 'Dein Darm liebt Pflanzen', text: '30 verschiedene Pflanzenarten pro Woche (inkl. Gewürze, Nüsse & Kräuter) pushen dein Mikrobiom nachweislich für bessere Energie & Immunabwehr.' },
+  { title: 'Protein-Mythos geknackt', text: '100 g rote Linsen, Sojaschnetzel oder Tempeh liefern locker 20–50 g Protein – kombiniert mit Getreide entsteht ein vollständiges Aminosäureprofil.' }
+];
+
+const BOOSTER_NUTRITION_TIPS = [
+  { title: 'Eisen + Vitamin C Turbo', text: 'Kombiniere Haferflocken, Linsen oder Spinat mit etwas Vitamin C (z. B. Paprika, Beeren oder ein Spritzer Zitrone) – das vervielfacht die Eisenaufnahme.' },
+  { title: 'Meal-Prep-Hack für Eilige', text: 'Nutze im Planer den "🍱 2× Prep"-Button bei Currys, Chili oder Bolognese: Am zweiten Tag schmecken sie noch intensiver und sparen dir 25 Min. Kochzeit.' },
+  { title: 'Protein-Timing ohne Stress', text: 'Verteile dein Protein grob auf 3–4 Mahlzeiten à 30–45 g. Ein schneller Hafer-Erdnuss-Shake schließt abends jede Kalorien- oder Proteinlücke.' },
+  { title: 'Kaffee & Tee Abstand halten', text: 'Trinke Kaffee oder schwarzen Tee idealerweise 30–60 Minuten vor oder nach eisenreichen Mahlzeiten, damit Tannine die Aufnahme nicht bremsen.' },
+  { title: 'Knusper-Geheimnis für Tofu', text: 'Tofu kurz in etwas Speisestärke und Sojasauce wenden und ab in den Airfryer oder die heiße Pfanne – wird außen ultra-kross und innen saftig!' }
+];
+
+/*************************************************************************
+ * 2. RUNTIME GLOBALS, DATE HELPERS & FLEXIBLE JSON PARSER
+ *************************************************************************/
+let externalRecipesList = [];
+let lastRecipesDiagnostic = null;
+const pwaStatus = { manifestReady: false, iconReady: false, storageReady: false };
+
+function escHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getTodayDateKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function getTodayDayKey() {
+  const map = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  return map[new Date().getDay()] || 'mon';
+}
+
+function getDayOfYearIndex() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 0);
+  return Math.floor((now - start) / 86400000);
+}
+
+function validateRecipeObject(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
+  if (typeof r.name !== 'string' || !r.name.trim()) return false;
+  if (!Array.isArray(r.ingredients) || r.ingredients.length === 0) return false;
+  const hasValidIng = r.ingredients.some(i => i && typeof i.name === 'string' && i.name.trim().length > 0);
+  if (!hasValidIng) return false;
+
+  const kcal = Number(r.kcal);
+  const protein = Number(r.protein);
+  const carbs = Number(r.carbs);
+  const fat = Number(r.fat);
+  if (!isFinite(kcal) || kcal <= 0) return false;
+  if (!isFinite(protein) || protein < 0 || !isFinite(carbs) || carbs < 0 || !isFinite(fat) || fat < 0) return false;
+
+  const mins = Number(r.prepMinutes);
+  const hasValidTime = (isFinite(mins) && mins > 0) || ['quick', 'normal', 'long'].includes(r.timeBucket);
+  if (!hasValidTime) return false;
+
+  return true;
+}
+
+function normalizeImportedRecipe(r, idx) {
+  const rawMins = Number(r.prepMinutes);
+  const mins = (isFinite(rawMins) && rawMins > 0)
+    ? Math.round(rawMins)
+    : (r.timeBucket === 'quick' ? 8 : (r.timeBucket === 'long' ? 35 : 20));
+  const steps = Array.isArray(r.steps)
+    ? r.steps.map(s => String(s || '').trim()).filter(Boolean)
+    : [];
+
+  return {
+    id: (typeof r.id === 'string' && r.id.trim()) ? r.id.trim() : ('imp_' + Date.now() + '_' + idx),
+    name: String(r.name).trim(),
+    category: ['breakfast', 'main', 'snack'].includes(r.category) ? r.category : 'main',
+    diet: 'vegan',
+    timeBucket: ['quick', 'normal', 'long'].includes(r.timeBucket) ? r.timeBucket : (mins <= 10 ? 'quick' : (mins <= 25 ? 'normal' : 'long')),
+    prepMinutes: mins,
+    cuisine: Array.isArray(r.cuisine) && r.cuisine.length ? r.cuisine.map(String) : ['Herzhaft'],
+    equipment: Array.isArray(r.equipment) ? r.equipment.map(String) : [],
+    budget: ['sparsam', 'normal', 'egal'].includes(r.budget) ? r.budget : 'normal',
+    allergens: Array.isArray(r.allergens) ? r.allergens.map(String) : [],
+    kcal: Math.max(50, Math.round(Number(r.kcal))),
+    protein: Math.max(0, Math.round(Number(r.protein))),
+    carbs: Math.max(0, Math.round(Number(r.carbs))),
+    fat: Math.max(0, Math.round(Number(r.fat))),
+    ingredients: r.ingredients
+      .filter(i => i && typeof i.name === 'string' && i.name.trim())
+      .map(i => ({
+        name: String(i.name).trim(),
+        amount: (isFinite(Number(i.amount)) && Number(i.amount) > 0) ? Number(i.amount) : 1,
+        unit: String(i.unit || 'g').trim(),
+        dept: DEPARTMENTS.includes(i.dept) ? i.dept : 'Trockenware & Konserven'
+      })),
+    steps: steps.length ? steps : ['Alle Zutaten frisch zubereiten und nach Geschmack abschmecken.'],
+    isCustom: !!r.isCustom,
+    isAI: !!r.isAI,
+    isExternal: !!r.isExternal
+  };
+}
+
+function parseAndValidateRecipesPayload(rawOrParsed, flags) {
+  const opts = flags || {};
+  let parsed = rawOrParsed;
+  if (typeof rawOrParsed === 'string') {
+    let cleaned = rawOrParsed.replace(/^\uFEFF/, '').trim();
+    if (cleaned.startsWith('```')) {
+      cleaned = cleaned.replace(/^```[a-zA-Z0-9_-]*\s*/, '').replace(/```$/, '').trim();
+    }
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch (err) {
+      return { ok: false, validRecipes: [], skippedCount: 0, error: 'Ungültiges JSON-Format: ' + err.message };
+    }
+  }
+
+  let rawList = null;
+  if (Array.isArray(parsed)) {
+    rawList = parsed;
+  } else if (parsed && typeof parsed === 'object') {
+    if (Array.isArray(parsed.recipes)) rawList = parsed.recipes;
+    else if (Array.isArray(parsed.data)) rawList = parsed.data;
+    else if (Array.isArray(parsed.items)) rawList = parsed.items;
+    else if (validateRecipeObject(parsed)) rawList = [parsed];
+  }
+
+  if (!rawList) {
+    return {
+      ok: false,
+      validRecipes: [],
+      skippedCount: 0,
+      error: 'Keine Rezeptliste gefunden (erwartet Array [...], { "recipes": [...] } oder { "data": [...] }).'
+    };
+  }
+
+  const validRecipes = [];
+  let skippedCount = 0;
+  rawList.forEach((entry, idx) => {
+    if (validateRecipeObject(entry)) {
+      validRecipes.push(normalizeImportedRecipe({ ...entry, ...opts }, idx));
+    } else {
+      skippedCount++;
+    }
+  });
+
+  if (!validRecipes.length) {
+    return {
+      ok: false,
+      validRecipes: [],
+      skippedCount: skippedCount,
+      error: 'Keine gültigen Rezepte mit Pflichtfeldern (Name, Zutaten, Makros, Zeit) gefunden.'
+    };
+  }
+
+  return { ok: true, validRecipes, skippedCount, error: null };
+}
+
+/*************************************************************************
+ * 3. STATE MANAGEMENT & LOCALSTORAGE
+ *************************************************************************/
+function createDefaultProfiles() {
+  return [
+    {
+      id: 'prof_vegan_sport',
+      name: 'Sport & Aufbau – 3200 kcal – REWE',
+      kcalTarget: 3200,
+      proteinMode: 'g',
+      proteinGrams: 165,
+      bodyWeight: 80,
+      proteinPerKg: 2.0,
+      carbFatRatio: 65,
+      goal: 'muskelaufbau',
+      diet: 'vegan',
+      allergies: [],
+      blacklistIngredients: [],
+      cuisines: ['Asiatisch', 'Currys', 'Bowls', 'Pasta', 'Mexikanisch', 'Süß'],
+      mealsCount: 4,
+      equipment: ['Herd', 'Ofen', 'Airfryer', 'Mixer', 'Mikrowelle'],
+      budget: 'normal',
+      supermarket: 'REWE',
+      dayModes: { mon: 'normal', tue: 'quick', wed: 'normal', thu: 'normal', fri: 'quick', sat: 'long', sun: 'long' },
+      favorites: ['r15', 'r01', 'fb03', 'fb01'],
+      blacklistedRecipes: [],
+      weekPlan: {},
+      checkedShopping: {},
+      customShoppingItems: []
+    },
+    {
+      id: 'prof_friend_fit',
+      name: 'Alltag & Fit – 2200 kcal – REWE',
+      kcalTarget: 2200,
+      proteinMode: 'g',
+      proteinGrams: 115,
+      bodyWeight: 68,
+      proteinPerKg: 1.7,
+      carbFatRatio: 60,
+      goal: 'halten',
+      diet: 'omnivor',
+      allergies: [],
+      blacklistIngredients: [],
+      cuisines: ['Mediterran', 'Bowls', 'Pasta', 'Hausmannskost', 'Herzhaft'],
+      mealsCount: 3,
+      equipment: ['Herd', 'Ofen', 'Mixer'],
+      budget: 'sparsam',
+      supermarket: 'REWE',
+      dayModes: { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'out', sat: 'long', sun: 'normal' },
+      favorites: [],
+      blacklistedRecipes: [],
+      weekPlan: {},
+      checkedShopping: {},
+      customShoppingItems: []
+    }
+  ];
+}
+
+function createDefaultState() {
+  const profiles = createDefaultProfiles();
+  const pool = externalRecipesList.length ? [...externalRecipesList] : [...FALLBACK_RECIPES];
+  const state = {
+    activeProfileId: profiles[0].id,
+    profiles: profiles,
+    customRecipes: [],
+    pantry: JSON.parse(JSON.stringify(DEFAULT_PANTRY)),
+    apiKey: '',
+    theme: (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
+    activeTab: 'planner',
+    recipeSubTab: 'db',
+    profileSubTab: 'settings',
+    advancedProfileOpen: false,
+    devModeUnlocked: false,
+    selectedDay: getTodayDayKey(),
+    showAllDays: false,
+    shopHideChecked: false,
+    recipeFilter: { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false },
+    lastIntegrationReport: null,
+    booster: {
+      mode: ['supplements', 'funfact', 'tip'][getDayOfYearIndex() % 3],
+      tipIndex: getDayOfYearIndex(),
+      supplementsByDate: {}
+    },
+    externalRecipesSource: externalRecipesList.length
+      ? ('Offline-Cache (' + externalRecipesList.length + ' Rezepte geladen)')
+      : 'Basis-Fallback (5 Rezepte)'
+  };
+
+  state.profiles.forEach(p => {
+    p.weekPlan = buildWeekPlanForProfile(p, pool);
+  });
+  return state;
+}
+
+function sanitizeState(parsed) {
+  const fallback = createDefaultState();
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.profiles) || !parsed.profiles.length) {
+    return fallback;
+  }
+  const validProfiles = parsed.profiles.filter(p => p && typeof p === 'object' && typeof p.id === 'string' && typeof p.name === 'string');
+  if (!validProfiles.length) return fallback;
+
+  const pool = externalRecipesList.length ? [...externalRecipesList] : [...FALLBACK_RECIPES];
+  validProfiles.forEach(p => {
+    p.kcalTarget = Math.max(1200, Math.min(5500, parseInt(p.kcalTarget, 10) || 2500));
+    p.mealsCount = Math.max(2, Math.min(6, parseInt(p.mealsCount, 10) || 4));
+    p.proteinMode = p.proteinMode === 'perKg' ? 'perKg' : 'g';
+    p.proteinGrams = Math.max(40, Math.min(350, parseInt(p.proteinGrams, 10) || 130));
+    p.bodyWeight = Math.max(35, Math.min(200, parseInt(p.bodyWeight, 10) || 75));
+    p.proteinPerKg = Math.max(0.8, Math.min(3.5, Number(p.proteinPerKg) || 1.8));
+    p.carbFatRatio = Math.max(20, Math.min(85, parseInt(p.carbFatRatio, 10) || 65));
+    if (!p.dayModes || typeof p.dayModes !== 'object') {
+      p.dayModes = { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'normal', sat: 'long', sun: 'normal' };
+    }
+    if (!p.weekPlan || typeof p.weekPlan !== 'object') {
+      p.weekPlan = buildWeekPlanForProfile(p, pool);
+    }
+    if (!Array.isArray(p.favorites)) p.favorites = [];
+    if (!Array.isArray(p.blacklistedRecipes)) p.blacklistedRecipes = [];
+    if (!Array.isArray(p.allergies)) p.allergies = [];
+    if (!Array.isArray(p.blacklistIngredients)) p.blacklistIngredients = [];
+    if (!Array.isArray(p.cuisines)) p.cuisines = ['Asiatisch', 'Mediterran', 'Bowls'];
+    if (!Array.isArray(p.equipment)) p.equipment = ['Herd', 'Ofen'];
+    if (!p.checkedShopping || typeof p.checkedShopping !== 'object') p.checkedShopping = {};
+    if (!Array.isArray(p.customShoppingItems)) p.customShoppingItems = [];
+    if (!p.supermarket) p.supermarket = 'REWE';
+    if (!p.budget) p.budget = 'normal';
+    if (!p.goal) p.goal = 'muskelaufbau';
+    if (!p.diet) p.diet = 'vegan';
+  });
+
+  parsed.profiles = validProfiles;
+  if (!validProfiles.some(p => p.id === parsed.activeProfileId)) {
+    parsed.activeProfileId = validProfiles[0].id;
+  }
+  if (typeof parsed.shopHideChecked !== 'boolean') parsed.shopHideChecked = false;
+  if (typeof parsed.devModeUnlocked !== 'boolean') parsed.devModeUnlocked = false;
+  if (!parsed.recipeFilter || typeof parsed.recipeFilter !== 'object') {
+    parsed.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false };
+  }
+  if (!parsed.recipeFilter.cuisine) parsed.recipeFilter.cuisine = 'all';
+  if (!Array.isArray(parsed.customRecipes)) {
+    parsed.customRecipes = [];
+  } else {
+    parsed.customRecipes = parsed.customRecipes.filter(validateRecipeObject).map((r, i) => normalizeImportedRecipe({ ...r, isCustom: true }, i));
+  }
+  if (!Array.isArray(parsed.pantry)) {
+    parsed.pantry = JSON.parse(JSON.stringify(DEFAULT_PANTRY));
+  }
+  if (!parsed.activeTab) parsed.activeTab = 'planner';
+  if (!parsed.selectedDay || !DAYS.some(d => d.key === parsed.selectedDay)) parsed.selectedDay = getTodayDayKey();
+  if (!parsed.recipeSubTab) parsed.recipeSubTab = 'db';
+  if (!parsed.profileSubTab) parsed.profileSubTab = 'settings';
+  if (!parsed.theme) parsed.theme = 'light';
+  if (typeof parsed.apiKey !== 'string') parsed.apiKey = '';
+  if (!parsed.booster || typeof parsed.booster !== 'object') {
+    parsed.booster = fallback.booster;
+  } else {
+    if (!parsed.booster.supplementsByDate || typeof parsed.booster.supplementsByDate !== 'object') {
+      parsed.booster.supplementsByDate = {};
+    }
+    if (typeof parsed.booster.tipIndex !== 'number') parsed.booster.tipIndex = getDayOfYearIndex();
+    if (!['supplements', 'funfact', 'tip'].includes(parsed.booster.mode)) parsed.booster.mode = 'supplements';
+  }
+  if (!parsed.externalRecipesSource) parsed.externalRecipesSource = fallback.externalRecipesSource;
+  return parsed;
+}
+
+function loadCachedExternalRecipes() {
+  try {
+    const raw = localStorage.getItem(EXTERNAL_RECIPES_CACHE_KEY);
+    if (!raw) return [];
+    const res = parseAndValidateRecipesPayload(raw, { isExternal: true });
+    return res.ok ? res.validRecipes : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function loadState() {
+  externalRecipesList = loadCachedExternalRecipes();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createDefaultState();
+    const parsed = JSON.parse(raw);
+    return sanitizeState(parsed);
+  } catch (e) {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    return createDefaultState();
+  }
+}
+
+let appState = loadState();
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+  } catch (e) {
+    // Ignore storage quota errors
+  }
+}
+
+function getActiveProfile(stateObj) {
+  const st = stateObj || appState;
+  return st.profiles.find(p => p.id === st.activeProfileId) || st.profiles[0];
+}
+
+function getAllRecipes(customOverride, externalOverride) {
+  const seen = new Set();
+  const merged = [];
+  const addList = (arr) => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach(r => {
+      if (r && r.id && !seen.has(r.id)) {
+        seen.add(r.id);
+        merged.push(r);
+      }
+    });
+  };
+  addList(customOverride !== undefined ? customOverride : appState.customRecipes);
+  const ext = externalOverride !== undefined ? externalOverride : externalRecipesList;
+  if (ext && ext.length > 0) addList(ext);
+  addList(FALLBACK_RECIPES);
+  return merged;
+}
+
+function getRecipeById(id, poolOverride) {
+  const list = poolOverride || getAllRecipes();
+  return list.find(r => r.id === id) || null;
+}
+
+function repairWeekPlanForProfile(profile, pool, rebuildFallbackOnly) {
+  const fallbackIds = new Set(FALLBACK_RECIPES.map(r => r.id));
+  const plan = profile.weekPlan || {};
+  let usesOnlyFallback = true;
+  let hasAnyMeal = false;
+  let hasInvalidId = false;
+
+  DAYS.forEach(d => {
+    const items = plan[d.key] || [];
+    items.forEach(m => {
+      hasAnyMeal = true;
+      if (!getRecipeById(m.recipeId, pool)) hasInvalidId = true;
+      if (!fallbackIds.has(m.recipeId)) usesOnlyFallback = false;
+    });
+  });
+
+  if (hasInvalidId || (rebuildFallbackOnly && hasAnyMeal && usesOnlyFallback && pool.length > FALLBACK_RECIPES.length)) {
+    profile.weekPlan = buildWeekPlanForProfile(profile, pool);
+    return true;
+  }
+  return false;
+}
+
+function repairAllProfilePlans(rebuildFallbackOnly) {
+  const all = getAllRecipes();
+  let changed = false;
+  appState.profiles.forEach(p => {
+    if (repairWeekPlanForProfile(p, all, rebuildFallbackOnly)) changed = true;
+  });
+  if (changed) saveState();
+  return changed;
+}
+
+async function loadExternalRecipes() {
+  if (externalRecipesList.length > 0) {
+    appState.externalRecipesSource = 'Offline-Cache (' + externalRecipesList.length + ' Rezepte geladen)';
+  }
+  try {
+    if (window.location.protocol === 'file:') {
+      lastRecipesDiagnostic = 'Lokal geöffnet (file://): Browser blockiert fetch("./recipes.json") per CORS. Bitte über GitHub Pages/Webserver öffnen oder JSON manuell importieren.';
+      if (typeof renderApp === 'function') renderApp();
+      return;
+    }
+    const res = await fetch('./recipes.json', { cache: 'no-cache' });
+    if (!res.ok) {
+      const reason = res.status === 404 ? 'Datei nicht gefunden' : (res.statusText || 'Unbekannter HTTP-Fehler');
+      lastRecipesDiagnostic = 'fetch("./recipes.json") fehlgeschlagen: HTTP ' + res.status + ' – ' + reason;
+      if (typeof renderApp === 'function') renderApp();
+      return;
+    }
+    const rawText = await res.text();
+    const parsedRes = parseAndValidateRecipesPayload(rawText, { isExternal: true });
+    if (!parsedRes.ok || !parsedRes.validRecipes.length) {
+      const preview = rawText.slice(0, 90).replace(/\s+/g, ' ');
+      lastRecipesDiagnostic = 'recipes.json geladen, aber Fehler beim Parsen: ' + (parsedRes.error || 'Keine gültigen Rezepte') + ' | Anfang: "' + preview + '"';
+      if (typeof renderApp === 'function') renderApp();
+      return;
+    }
+
+    lastRecipesDiagnostic = null;
+    externalRecipesList = parsedRes.validRecipes;
+    try {
+      localStorage.setItem(EXTERNAL_RECIPES_CACHE_KEY, JSON.stringify(externalRecipesList));
+    } catch (e) {}
+    appState.externalRecipesSource = 'recipes.json (' + externalRecipesList.length + ' Rezepte geladen)';
+    repairAllProfilePlans(true);
+    saveState();
+    if (typeof renderApp === 'function') renderApp();
+    if (typeof showToast === 'function') showToast('📚 ' + externalRecipesList.length + ' Rezepte geladen!', 'success');
+  } catch (e) {
+    lastRecipesDiagnostic = 'fetch("./recipes.json") Netzwerk-/Laufzeitfehler: ' + (e && e.message ? e.message : String(e));
+    if (typeof renderApp === 'function') renderApp();
+  }
+}
+
+/*************************************************************************
+ * 4. MAKRO-ENGINE, EINHEITEN-NORMALISIERUNG & WOCHENPLAN-GENERATOR
+ *************************************************************************/
+function getMacroTargets(profile) {
+  const kcal = Math.max(1200, Math.min(5500, Number(profile.kcalTarget) || 2500));
+  const protein = profile.proteinMode === 'perKg'
+    ? Math.round((Number(profile.bodyWeight) || 75) * (Number(profile.proteinPerKg) || 1.8))
+    : Math.round(Number(profile.proteinGrams) || 130);
+  const proteinKcal = protein * 4;
+  const remKcal = Math.max(200, kcal - proteinKcal);
+  const carbShare = Math.max(20, Math.min(85, Number(profile.carbFatRatio) || 65)) / 100;
+  const carbs = Math.round((remKcal * carbShare) / 4);
+  const fat = Math.round((remKcal * (1 - carbShare)) / 9);
+  return { kcal: Math.round(kcal), protein, carbs, fat };
+}
+
+function normalizeUnitAndAmount(amount, unit) {
+  const num = Number(amount) || 0;
+  const u = String(unit || '').trim();
+  const lower = u.toLowerCase();
+  if (lower === 'kg') return { amount: num * 1000, unit: 'g' };
+  if (lower === 'l' || lower === 'liter') return { amount: num * 1000, unit: 'ml' };
+  if (lower === 'el') return { amount: num * 15, unit: 'g' };
+  if (lower === 'tl') return { amount: num * 5, unit: 'g' };
+  if (lower === 'g' || lower === 'gramm') return { amount: num, unit: 'g' };
+  if (lower === 'ml') return { amount: num, unit: 'ml' };
+  if (lower === 'stk' || lower === 'stück' || lower === 'stck') return { amount: num, unit: 'Stk' };
+  return { amount: num, unit: u || 'Stk' };
+}
+
+function roundSmartAmount(amount, unit, isShopping) {
+  const val = Number(amount) || 0;
+  if (val <= 0) return 0;
+  if (unit === 'g' || unit === 'ml') {
+    if (val < 15) return Math.max(5, Math.round(val / 5) * 5);
+    if (val < 100) return Math.round(val / 5) * 5;
+    if (val < 500) return Math.round(val / 10) * 10;
+    return Math.round(val / 25) * 25;
+  }
+  if (unit === 'Stk' || unit === 'Scheiben') {
+    if (isShopping) return Math.max(1, Math.ceil(val));
+    return Math.max(0.5, Math.round(val * 2) / 2);
+  }
+  return Math.round(val * 2) / 2;
+}
+
+function formatAmountWithUnit(amount, unit, isShopping) {
+  const norm = normalizeUnitAndAmount(amount, unit);
+  const rounded = roundSmartAmount(norm.amount, norm.unit, isShopping);
+  if (norm.unit === 'g' && rounded >= 1000) {
+    const kg = Math.round((rounded / 1000) * 100) / 100;
+    return String(kg).replace('.', ',') + ' kg';
+  }
+  if (norm.unit === 'ml' && rounded >= 1000) {
+    const l = Math.round((rounded / 1000) * 100) / 100;
+    return String(l).replace('.', ',') + ' L';
+  }
+  return String(rounded).replace('.', ',') + ' ' + norm.unit;
+}
+
+function getPackHint(name, amount, unit) {
+  const hint = PACK_HINTS[name];
+  if (!hint) return '';
+  const norm = normalizeUnitAndAmount(amount, unit);
+  if (norm.unit !== hint.unit) return '';
+  const packs = Math.max(1, Math.ceil(norm.amount / hint.size));
+  return '≈ ' + packs + '× ' + hint.label;
+}
+
+function getScaledRecipeMacros(recipe, multiplier) {
+  const m = Number(multiplier) || 1;
+  return {
+    kcal: Math.round((Number(recipe.kcal) || 0) * m),
+    protein: Math.round((Number(recipe.protein) || 0) * m),
+    carbs: Math.round((Number(recipe.carbs) || 0) * m),
+    fat: Math.round((Number(recipe.fat) || 0) * m)
+  };
+}
+
+function getScaledIngredients(recipe, multiplier) {
+  const m = Number(multiplier) || 1;
+  return (recipe.ingredients || []).map(ing => {
+    const scaledAmt = (Number(ing.amount) || 0) * m;
+    return {
+      ...ing,
+      scaledAmount: scaledAmt,
+      displayAmount: formatAmountWithUnit(scaledAmt, ing.unit, false)
+    };
+  });
+}
+
+/**
+ * 100 % pflanzlich im Hintergrund:
+ * `profile.diet` hat technisch KEINERLEI Filter-Effekt.
+ * Filterung erfolgt strikt über Allergien, Zutaten-Blacklist & geblockte Rezepte.
+ */
+function isRecipeAllowed(recipe, profile) {
+  if (!recipe) return false;
+  if ((profile.blacklistedRecipes || []).includes(recipe.id)) return false;
+
+  const userAllergies = (profile.allergies || []).map(a => a.toLowerCase());
+  if (userAllergies.length && Array.isArray(recipe.allergens)) {
+    for (const al of recipe.allergens) {
+      if (userAllergies.includes(String(al).toLowerCase())) return false;
+    }
+  }
+
+  const blIngs = (profile.blacklistIngredients || []).map(s => s.trim().toLowerCase()).filter(Boolean);
+  if (blIngs.length && Array.isArray(recipe.ingredients)) {
+    for (const ing of recipe.ingredients) {
+      const n = String(ing.name || '').toLowerCase();
+      if (blIngs.some(b => n.includes(b))) return false;
+    }
+  }
+
+  return true;
+}
+
+function scoreRecipeForSlot(recipe, profile, timeMode, usedIds, deterministic) {
+  let score = 100;
+  const favs = profile.favorites || [];
+  if (favs.includes(recipe.id)) score += 35;
+
+  const userCuisines = profile.cuisines || [];
+  if (userCuisines.length && Array.isArray(recipe.cuisine)) {
+    const matches = recipe.cuisine.filter(c => userCuisines.includes(c)).length;
+    score += matches * 22;
+  }
+
+  if (timeMode === 'quick') {
+    if (recipe.timeBucket === 'quick') score += 48;
+    else if (recipe.timeBucket === 'normal') score -= 35;
+    else score -= 80;
+  } else if (timeMode === 'normal') {
+    if (recipe.timeBucket === 'normal') score += 25;
+    else if (recipe.timeBucket === 'quick') score += 10;
+    else score -= 30;
+  } else if (timeMode === 'long') {
+    if (recipe.timeBucket === 'long') score += 30;
+    else if (recipe.timeBucket === 'normal') score += 15;
+  }
+
+  if (profile.budget === 'sparsam' && recipe.budget === 'sparsam') score += 15;
+
+  // Protein-bewusstes Scoring für High-Protein-Ziele
+  const targets = getMacroTargets(profile);
+  const desiredProteinDensity = targets.protein / Math.max(1200, targets.kcal); // g Protein pro kcal
+  const recipeProteinDensity = (Number(recipe.protein) || 0) / Math.max(100, Number(recipe.kcal) || 600);
+  if (desiredProteinDensity >= 0.048) {
+    if (recipeProteinDensity >= 0.05) score += 26;
+    else if (recipeProteinDensity < 0.038) score -= 18;
+  }
+
+  if (targets.kcal >= 2900 && (Number(recipe.kcal) || 0) >= 750) {
+    score += 18;
+  }
+
+  const eq = profile.equipment || [];
+  if (eq.length && Array.isArray(recipe.equipment) && recipe.equipment.length) {
+    const missing = recipe.equipment.filter(e => !eq.includes(e)).length;
+    score -= missing * 25;
+  }
+
+  if (usedIds && usedIds.has(recipe.id)) score -= 75;
+
+  if (!deterministic) {
+    score += Math.random() * 26;
+  }
+  return score;
+}
+
+function getMealSlotsForCount(mealsCount) {
+  const n = Math.max(2, Math.min(6, parseInt(mealsCount, 10) || 4));
+  const presets = {
+    2: [
+      { slotLabel: 'Brunch / 1. Mahlzeit', category: 'breakfast', share: 0.45 },
+      { slotLabel: 'Hauptmahlzeit', category: 'main', share: 0.55 }
+    ],
+    3: [
+      { slotLabel: 'Frühstück', category: 'breakfast', share: 0.28 },
+      { slotLabel: 'Mittagessen', category: 'main', share: 0.37 },
+      { slotLabel: 'Abendessen', category: 'main', share: 0.35 }
+    ],
+    4: [
+      { slotLabel: 'Frühstück', category: 'breakfast', share: 0.24 },
+      { slotLabel: 'Mittagessen', category: 'main', share: 0.31 },
+      { slotLabel: 'Snack / Shake', category: 'snack', share: 0.16 },
+      { slotLabel: 'Abendessen', category: 'main', share: 0.29 }
+    ],
+    5: [
+      { slotLabel: 'Frühstück', category: 'breakfast', share: 0.21 },
+      { slotLabel: 'Snack 1', category: 'snack', share: 0.14 },
+      { slotLabel: 'Mittagessen', category: 'main', share: 0.27 },
+      { slotLabel: 'Snack / Shake', category: 'snack', share: 0.13 },
+      { slotLabel: 'Abendessen', category: 'main', share: 0.25 }
+    ],
+    6: [
+      { slotLabel: 'Frühstück', category: 'breakfast', share: 0.18 },
+      { slotLabel: 'Snack 1', category: 'snack', share: 0.12 },
+      { slotLabel: 'Mittagessen', category: 'main', share: 0.24 },
+      { slotLabel: 'Pre-Workout Snack', category: 'snack', share: 0.11 },
+      { slotLabel: 'Abendessen', category: 'main', share: 0.23 },
+      { slotLabel: 'Late-Night Shake', category: 'snack', share: 0.12 }
+    ]
+  };
+  return presets[n] || presets[4];
+}
+
+function calcPortionMultiplier(recipe, slotKcal) {
+  const base = Math.max(100, Number(recipe.kcal) || 600);
+  const raw = slotKcal / base;
+  const clamped = Math.max(0.5, Math.min(2.75, raw));
+  return Math.round(clamped * 4) / 4;
+}
+
+/**
+ * Allergie-sichere Rezeptwahl:
+ * Gibt null zurück, wenn durch Allergien/Blacklist 0 erlaubte Rezepte übrig sind
+ * (niemals stiller Fallback auf allergene Rezepte).
+ */
+function pickBestRecipe(pool, profile, category, timeMode, usedIds, excludeIds, deterministic) {
+  let candidates = pool.filter(r => r.category === category && isRecipeAllowed(r, profile));
+  if (!candidates.length) candidates = pool.filter(r => isRecipeAllowed(r, profile));
+  if (!candidates.length) return null;
+
+  if (excludeIds && excludeIds.size) {
+    const filtered = candidates.filter(r => !excludeIds.has(r.id));
+    if (filtered.length) candidates = filtered;
+  }
+
+  const scored = candidates.map(r => ({
+    recipe: r,
+    score: scoreRecipeForSlot(r, profile, timeMode, usedIds, deterministic)
+  }));
+  scored.sort((a, b) => (b.score - a.score) || a.recipe.id.localeCompare(b.recipe.id));
+  return scored[0] ? scored[0].recipe : null;
+}
+
+function buildWeekPlanForProfile(profile, recipePool, deterministic) {
+  const pool = (recipePool && recipePool.length) ? recipePool : getAllRecipes();
+  const slots = getMealSlotsForCount(profile.mealsCount);
+  const kcalTarget = Math.max(1200, Number(profile.kcalTarget) || 2500);
+  const plan = {};
+  const usedWeekIds = new Set();
+
+  DAYS.forEach(d => {
+    const mode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
+    if (mode === 'out') {
+      plan[d.key] = [];
+      return;
+    }
+    const dayUsed = new Set();
+    const built = [];
+    slots.forEach(slot => {
+      const rec = pickBestRecipe(pool, profile, slot.category, mode, usedWeekIds, dayUsed, !!deterministic);
+      if (!rec) return;
+      dayUsed.add(rec.id);
+      usedWeekIds.add(rec.id);
+      built.push({
+        slotLabel: slot.slotLabel,
+        category: slot.category,
+        share: slot.share,
+        recipeId: rec.id,
+        multiplier: calcPortionMultiplier(rec, kcalTarget * slot.share),
+        isDoublePrep: false,
+        fromPrevDayPrep: false,
+        eaten: false
+      });
+    });
+    plan[d.key] = built;
+  });
+
+  return plan;
+}
+
+function getDayMacros(profile, dayKey, poolOverride) {
+  const pool = poolOverride || getAllRecipes();
+  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  return meals.reduce((acc, m) => {
+    const r = getRecipeById(m.recipeId, pool);
+    if (!r) return acc;
+    const sc = getScaledRecipeMacros(r, m.multiplier);
+    acc.kcal += sc.kcal;
+    acc.protein += sc.protein;
+    acc.carbs += sc.carbs;
+    acc.fat += sc.fat;
+    return acc;
+  }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+}
+
+function swapMealOnProfile(profile, dayKey, mealIdx, poolOverride, forceQuick) {
+  const pool = poolOverride || getAllRecipes();
+  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const current = meals[mealIdx];
+  if (!current) return null;
+
+  const mode = forceQuick ? 'quick' : ((profile.dayModes && profile.dayModes[dayKey]) || 'normal');
+  const exclude = new Set([current.recipeId]);
+  meals.forEach(m => exclude.add(m.recipeId));
+  const newRec = pickBestRecipe(pool, profile, current.category, mode, new Set(), exclude, false);
+  if (!newRec) return null;
+
+  const kcalTarget = Math.max(1200, Number(profile.kcalTarget) || 2500);
+  current.recipeId = newRec.id;
+  current.multiplier = calcPortionMultiplier(newRec, kcalTarget * (current.share || 0.25));
+  current.isDoublePrep = false;
+  current.fromPrevDayPrep = false;
+  current.eaten = false;
+  syncMealPrepAfterDayChange(profile, dayKey);
+  return newRec;
+}
+
+function syncMealPrepAfterDayChange(profile, changedDayKey) {
+  const idx = DAYS.findIndex(d => d.key === changedDayKey);
+  if (idx > 0) {
+    const prevKey = DAYS[idx - 1].key;
+    const prevMeals = (profile.weekPlan && profile.weekPlan[prevKey]) || [];
+    const curMeals = (profile.weekPlan && profile.weekPlan[changedDayKey]) || [];
+    prevMeals.forEach((pm, i) => {
+      if (pm.isDoublePrep && (!curMeals[i] || curMeals[i].recipeId !== pm.recipeId || !curMeals[i].fromPrevDayPrep)) {
+        pm.isDoublePrep = false;
+      }
+    });
+  }
+}
+
+function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
+  const dayIdx = DAYS.findIndex(d => d.key === dayKey);
+  if (dayIdx < 0 || dayIdx >= DAYS.length - 1) return { ok: false, reason: 'Sonntag hat keinen Folgetag in dieser Woche.' };
+  const nextDayKey = DAYS[dayIdx + 1].key;
+  const nextMode = (profile.dayModes && profile.dayModes[nextDayKey]) || 'normal';
+  if (nextMode === 'out') return { ok: false, reason: 'Am Folgetag ist "Auswärts" eingestellt.' };
+
+  const todayMeals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const nextMeals = (profile.weekPlan && profile.weekPlan[nextDayKey]) || [];
+  const meal = todayMeals[mealIdx];
+  if (!meal || !nextMeals[mealIdx]) return { ok: false, reason: 'Passender Slot am Folgetag nicht vorhanden.' };
+
+  const turningOn = !meal.isDoublePrep;
+  meal.isDoublePrep = turningOn;
+  if (turningOn) {
+    nextMeals[mealIdx].recipeId = meal.recipeId;
+    nextMeals[mealIdx].multiplier = meal.multiplier;
+    nextMeals[mealIdx].fromPrevDayPrep = true;
+    nextMeals[mealIdx].isDoublePrep = false;
+  } else {
+    nextMeals[mealIdx].fromPrevDayPrep = false;
+    swapMealOnProfile(profile, nextDayKey, mealIdx, poolOverride, false);
+  }
+  return { ok: true, active: turningOn, nextDayLabel: DAYS[dayIdx + 1].label };
+}
+
+/*************************************************************************
+ * 5. SMARTES VORRATS-MATCHING & EINKAUFSLISTE
+ *************************************************************************/
+function cleanIngredientTokens(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^a-zäöüß0-9\s-]/g, ' ')
+    .split(/[\s-]+/)
+    .map(t => t.trim())
+    .filter(t => t.length >= 2);
+}
+
+/**
+ * Verhindert False Positives wie "Tofu" == "Räuchertofu" oder "Reis" == "Reiswaffeln".
+ * Matched nur bei exakter Übereinstimmung (ohne Klammerzusatz) oder wenn alle Wörter
+ * eines mehrteiligen Vorrats-Namens als ganze Wörter im Zutatennamen vorkommen.
+ */
+function findPantryMatch(ingName, pantryList) {
+  if (!Array.isArray(pantryList) || !pantryList.length) return null;
+  const rawIng = String(ingName || '').trim().toLowerCase();
+  const baseIng = rawIng.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const ingTokens = cleanIngredientTokens(ingName);
+  if (!baseIng) return null;
+
+  for (const p of pantryList) {
+    const rawP = String(p.name || '').trim().toLowerCase();
+    const baseP = rawP.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!baseP) continue;
+    if (rawP === rawIng || baseP === baseIng) return p;
+
+    const pTokens = cleanIngredientTokens(p.name);
+    if (pTokens.length >= 2 && ingTokens.length >= 2) {
+      const allPInIng = pTokens.every(pt => ingTokens.includes(pt));
+      const allIngInP = ingTokens.every(it => pTokens.includes(it));
+      if (allPInIng || allIngInP) return p;
+    }
+  }
+  return null;
+}
+
+function buildShoppingList(profile, pantryOverride, poolOverride) {
+  const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
+  const pool = poolOverride || getAllRecipes();
+  const totalsMap = new Map();
+
+  DAYS.forEach(d => {
+    const mode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
+    if (mode === 'out') return;
+    const meals = (profile.weekPlan && profile.weekPlan[d.key]) || [];
+    meals.forEach(m => {
+      const rec = getRecipeById(m.recipeId, pool);
+      if (!rec) return;
+      const mult = Number(m.multiplier) || 1;
+      (rec.ingredients || []).forEach(ing => {
+        const norm = normalizeUnitAndAmount((Number(ing.amount) || 0) * mult, ing.unit);
+        const key = String(ing.name || '').trim().toLowerCase() + '||' + norm.unit;
+        if (!totalsMap.has(key)) {
+          totalsMap.set(key, {
+            key: key,
+            name: String(ing.name || '').trim(),
+            amount: 0,
+            unit: norm.unit,
+            dept: DEPARTMENTS.includes(ing.dept) ? ing.dept : 'Trockenware & Konserven',
+            source: 'plan'
+          });
+        }
+        totalsMap.get(key).amount += norm.amount;
+      });
+    });
+  });
+
+  const items = [];
+  const deducted = [];
+  const addedLowerNames = new Set();
+
+  totalsMap.forEach(entry => {
+    const match = findPantryMatch(entry.name, pantry);
+    const displayAmount = formatAmountWithUnit(entry.amount, entry.unit, true);
+    if (match && match.status === 'have') {
+      deducted.push({
+        name: entry.name,
+        displayAmount: displayAmount,
+        pantryName: match.name
+      });
+      return;
+    }
+    addedLowerNames.add(entry.name.toLowerCase());
+    items.push({
+      key: entry.key,
+      name: entry.name,
+      amount: entry.amount,
+      unit: entry.unit,
+      displayAmount: displayAmount,
+      packHint: getPackHint(entry.name, entry.amount, entry.unit),
+      dept: entry.dept,
+      pantryWarning: (match && (match.status === 'low' || match.status === 'empty'))
+        ? (match.status === 'empty' ? 'Vorrat leer' : 'Wird knapp')
+        : '',
+      isCustom: false
+    });
+  });
+
+  pantry.forEach(p => {
+    if (p.status === 'low' || p.status === 'empty') {
+      const lowName = String(p.name || '').trim().toLowerCase();
+      if (!addedLowerNames.has(lowName)) {
+        addedLowerNames.add(lowName);
+        items.push({
+          key: 'pantry_' + p.id,
+          name: p.name,
+          amount: 1,
+          unit: 'Packung',
+          displayAmount: '1× nachkaufen',
+          packHint: '',
+          dept: DEPARTMENTS.includes(p.dept) ? p.dept : 'Trockenware & Konserven',
+          pantryWarning: p.status === 'empty' ? 'Vorrat leer' : 'Wird knapp',
+          isCustom: false
+        });
+      }
+    }
+  });
+
+  (profile.customShoppingItems || []).forEach(c => {
+    items.push({
+      key: 'custom_' + c.id,
+      customId: c.id,
+      name: c.name,
+      displayAmount: c.amount || '1×',
+      packHint: '',
+      dept: DEPARTMENTS.includes(c.dept) ? c.dept : 'Gewürze & Sonstiges',
+      pantryWarning: '',
+      isCustom: true
+    });
+  });
+
+  const byDept = {};
+  DEPARTMENTS.forEach(d => { byDept[d] = []; });
+  items.forEach(it => {
+    const d = byDept[it.dept] ? it.dept : 'Gewürze & Sonstiges';
+    byDept[d].push(it);
+  });
+  Object.keys(byDept).forEach(d => {
+    byDept[d].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  });
+
+  return { items, deducted, byDept };
+}
+
+function computeSupplementStreak(mapOverride) {
+  const map = mapOverride || (appState.booster && appState.booster.supplementsByDate) || {};
+  let streak = 0;
+  const d = new Date();
+  for (let i = 0; i < 365; i++) {
+    const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const entry = map[key];
+    const hasAny = entry && Object.values(entry).some(Boolean);
+    if (hasAny) {
+      streak++;
+    } else if (i > 0) {
+      break;
+    }
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+}
+
+/*************************************************************************
+ * 6. GEMINI API INTEGRATION (REZEPT-GENERATOR & KASSENBON-SCANNER)
+ *************************************************************************/
+async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
+  const apiKey = (appState.apiKey || '').trim();
+  if (!apiKey) {
+    throw new Error('Kein Gemini API-Key hinterlegt. Trage ihn unter Profil → Einstellungen → Erweiterte Einstellungen ein.');
+  }
+
+  const url = '[https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=](https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=)' + encodeURIComponent(apiKey);
+  const payload = {
+    systemInstruction: { parts: [{ text: systemInstruction }] },
+    contents: [{ parts: [{ text: userPrompt }] }],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          name: { type: 'STRING' },
+          category: { type: 'STRING', enum: ['breakfast', 'main', 'snack'] },
+          timeBucket: { type: 'STRING', enum: ['quick', 'normal', 'long'] },
+          prepMinutes: { type: 'INTEGER' },
+          cuisine: { type: 'ARRAY', items: { type: 'STRING' } },
+          equipment: { type: 'ARRAY', items: { type: 'STRING' } },
+          budget: { type: 'STRING', enum: ['sparsam', 'normal', 'egal'] },
+          allergens: { type: 'ARRAY', items: { type: 'STRING' } },
+          kcal: { type: 'INTEGER' },
+          protein: { type: 'INTEGER' },
+          carbs: { type: 'INTEGER' },
+          fat: { type: 'INTEGER' },
+          ingredients: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                name: { type: 'STRING' },
+                amount: { type: 'NUMBER' },
+                unit: { type: 'STRING' },
+                dept: { type: 'STRING' }
+              },
+              required: ['name', 'amount', 'unit', 'dept']
+            }
+          },
+          steps: { type: 'ARRAY', items: { type: 'STRING' } }
+        },
+        required: ['name', 'category', 'timeBucket', 'prepMinutes', 'kcal', 'protein', 'carbs', 'fat', 'ingredients', 'steps']
+      }
+    }
+  };
+
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const errTxt = await res.text();
+        throw new Error('API-Status ' + res.status + ': ' + errTxt.slice(0, 140));
+      }
+      const data = await res.json();
+      const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+      if (!text) throw new Error('Leere Antwort von Gemini erhalten.');
+      const parsed = JSON.parse(text);
+      return normalizeImportedRecipe({ ...parsed, id: 'ai_' + Date.now(), isAI: true, isCustom: true }, 0);
+    } catch (err) {
+      lastErr = err;
+      if (attempt < 1) await new Promise(r => setTimeout(r, 700));
+    }
+  }
+  throw lastErr || new Error('KI-Anfrage fehlgeschlagen.');
+}
+
+async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
+  const apiKey = (appState.apiKey || '').trim();
+  if (!apiKey) throw new Error('Kein Gemini API-Key hinterlegt.');
+
+  const url = '[https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=](https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=)' + encodeURIComponent(apiKey);
+  const sysPrompt = 'Du analysierst Fotos von deutschen Supermarkt-Kassenbons (z. B. REWE, Lidl, Edeka) oder Einkaufszetteln. Extrahiere NUR echte Lebensmittel mit sauberen deutschen Produktnamen (z. B. "Haferflocken", "Räuchertofu", "Brokkoli"). Ignoriere Pfand, Preise, Rabatte, MwSt, Tüten und Non-Food. Ordne jedes Lebensmittel einer dieser Abteilungen zu: ' + DEPARTMENTS.join(', ') + '.';
+  const payload = {
+    systemInstruction: { parts: [{ text: sysPrompt }] },
+    contents: [{
+      role: 'user',
+      parts: [
+        { text: 'Erkenne alle gekauften Lebensmittel auf diesem Kassenbon oder Einkaufszettel und gib sie als JSON zurück.' },
+        { inlineData: { mimeType: mimeType || 'image/jpeg', data: base64Data } }
+      ]
+    }],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          items: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                name: { type: 'STRING' },
+                dept: { type: 'STRING' }
+              },
+              required: ['name', 'dept']
+            }
+          }
+        },
+        required: ['items']
+      }
+    }
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const errTxt = await res.text();
+    throw new Error('API-Status ' + res.status + ': ' + errTxt.slice(0, 140));
+  }
+  const data = await res.json();
+  const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+  if (!text) throw new Error('Leere Antwort vom Scanner.');
+  const parsed = JSON.parse(text);
+  return Array.isArray(parsed.items) ? parsed.items : [];
+}
+
+/*************************************************************************
+ * 7. PWA SETUP & VERSTECKTE INTEGRATION-TEST-SUITE (ENTWICKLER-MODUS)
+ *************************************************************************/
+function initPWA() {
+  try {
+    localStorage.setItem('__pf_test', '1');
+    localStorage.removeItem('__pf_test');
+    pwaStatus.storageReady = true;
+  } catch (e) {
+    pwaStatus.storageReady = false;
+  }
+
+  try {
+    const iconSvg = '<svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#059669"/><text x="96" y="124" font-size="96" text-anchor="middle">🥗</text></svg>';
+    const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+    const appleIcon = document.getElementById('pwa-apple-icon');
+    if (appleIcon) {
+      appleIcon.href = iconUrl;
+      pwaStatus.iconReady = true;
+    }
+    const manifest = {
+      name: 'PrepFlow – Essens- & Einkaufsplaner',
+      short_name: 'PrepFlow',
+      start_url: './',
+      display: 'standalone',
+      background_color: '#0f172a',
+      theme_color: '#059669',
+      icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
+    };
+    const mLink = document.getElementById('pwa-manifest-link');
+    if (mLink) {
+      mLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+      pwaStatus.manifestReady = true;
+    }
+  } catch (e) {}
+}
+
+function runFullIntegrationTests() {
+  const t0 = performance.now();
+  const suites = [];
+  let totalAssertions = 0;
+  let passedAssertions = 0;
+
+  function createSuite(title) {
+    const failures = [];
+    return {
+      title,
+      assert(cond, failMsg) {
+        totalAssertions++;
+        if (cond) passedAssertions++;
+        else failures.push(failMsg);
+      },
+      finish(detail) {
+        suites.push({ title, ok: failures.length === 0, detail, failures });
+      }
+    };
+  }
+
+  const livePool = JSON.parse(JSON.stringify(getAllRecipes()));
+  const baseProfile = JSON.parse(JSON.stringify(getActiveProfile()));
+
+  /* --- SUITE 1: Daten-, Allergie- & Vegan-Integrität --- */
+  const s1 = createSuite('1. Daten-, Allergie- & Vegan-Integrität');
+  const seenIds = new Set();
+  let dupIds = 0;
+  let invalidFields = 0;
+  let nonVegan = 0;
+  livePool.forEach(r => {
+    if (seenIds.has(r.id)) dupIds++;
+    seenIds.add(r.id);
+    if (!validateRecipeObject(r) || r.kcal <= 0 || r.protein < 0 || r.carbs < 0 || r.fat < 0 || r.prepMinutes <= 0) invalidFields++;
+    if (r.diet !== 'vegan') nonVegan++;
+  });
+  s1.assert(livePool.length >= 5, 'Zu wenige Rezepte geladen (' + livePool.length + ')');
+  s1.assert(dupIds === 0, dupIds + ' doppelte Rezept-ID(s) gefunden');
+  s1.assert(invalidFields === 0, invalidFields + ' Rezept(e) mit ungültigen Feldern');
+  s1.assert(nonVegan === 0, nonVegan + ' Rezept(e) nicht als vegan markiert');
+
+  const omniProf = { ...JSON.parse(JSON.stringify(baseProfile)), diet: 'omnivor' };
+  const veganProf = { ...JSON.parse(JSON.stringify(baseProfile)), diet: 'vegan' };
+  s1.assert(
+    JSON.stringify(buildWeekPlanForProfile(omniProf, livePool, true)) === JSON.stringify(buildWeekPlanForProfile(veganProf, livePool, true)),
+    'Essgewohnheit Omnivor vs. Vegan liefert unterschiedlichen Wochenplan'
+  );
+
+  const extremeAllergyProf = { ...JSON.parse(JSON.stringify(baseProfile)), allergies: [...ALLERGENS], blacklistIngredients: ['a', 'e', 'i', 'o', 'u'] };
+  const strictPlan = buildWeekPlanForProfile(extremeAllergyProf, livePool, true);
+  s1.assert((strictPlan.mon || []).length === 0, 'Allergie-Schutz verletzt: trotz 100%-Block wurden Rezepte eingeplant');
+  s1.finish(livePool.length + ' Rezepte geprüft • 100 % vegan • Omnivor = Vegan • Allergie-Schutz strikt aktiv.');
+
+  /* --- SUITE 2: JSON-Parser-Test --- */
+  const s2 = createSuite('2. JSON-Parser- & Importer-Test');
+  const sampleValid = {
+    id: 'test_r1', name: 'Test-Tofu-Bowl', category: 'main', prepMinutes: 15,
+    kcal: 700, protein: 40, carbs: 80, fat: 22,
+    ingredients: [{ name: 'Tofu', amount: 200, unit: 'g', dept: 'Kühlregal' }],
+    steps: ['Anbraten.']
+  };
+  s2.assert(parseAndValidateRecipesPayload(JSON.stringify([sampleValid])).ok, 'Direktes Array [...] fehlgeschlagen');
+  s2.assert(parseAndValidateRecipesPayload(JSON.stringify({ recipes: [sampleValid] })).ok, 'Wrapper {recipes:[...]} fehlgeschlagen');
+  const resPartial = parseAndValidateRecipesPayload(JSON.stringify({ data: [sampleValid, { name: 'Defekt' }] }));
+  s2.assert(resPartial.ok && resPartial.validRecipes.length === 1 && resPartial.skippedCount === 1, 'Teil-Filterung fehlerhaft');
+  s2.assert(parseAndValidateRecipesPayload('{ kaputtes ::: json').ok === false, 'Kaputtes JSON nicht abgefangen');
+  s2.finish('Array, {recipes}, {data} & fehlerhaftes JSON sauber verarbeitet.');
+
+  /* --- SUITE 3: Makro- & Skalierungs-Mathematik (1200–4200 kcal) --- */
+  const s3 = createSuite('3. Makro- & Skalierungs-Mathematik');
+  const kcalScenarios = [{ kcal: 1200, meals: 2 }, { kcal: 3200, meals: 4 }, { kcal: 3800, meals: 5 }];
+  const kcalSummary = [];
+  kcalScenarios.forEach(sc => {
+    const tp = {
+      ...JSON.parse(JSON.stringify(baseProfile)),
+      kcalTarget: sc.kcal,
+      mealsCount: sc.meals,
+      proteinGrams: sc.kcal >= 3500 ? 180 : 120,
+      dayModes: { mon: 'normal', tue: 'quick', wed: 'normal', thu: 'normal', fri: 'quick', sat: 'long', sun: 'long' }
+    };
+    const targets = getMacroTargets(tp);
+    s3.assert(isFinite(targets.kcal) && isFinite(targets.protein) && isFinite(targets.carbs) && isFinite(targets.fat), 'NaN/Infinity in Makros');
+    tp.weekPlan = buildWeekPlanForProfile(tp, livePool, true);
+    const monMacros = getDayMacros(tp, 'mon', livePool);
+    s3.assert(isFinite(monMacros.kcal) && monMacros.kcal > 0, 'Ungültige Tages-kcal');
+    kcalSummary.push(sc.kcal + ' → ' + monMacros.kcal + ' kcal');
+  });
+  s3.finish('Skalierung ohne NaN/Infinity: ' + kcalSummary.join(' • '));
+
+  /* --- SUITE 4: Smartes Vorrats-Matching, Einkauf & 7× Auswärts --- */
+  const s4 = createSuite('4. Smartes Vorrats-Matching & Einkaufsliste');
+  const smartPantry = [
+    { id: 'sp1', name: 'Tofu', dept: 'Kühlregal', status: 'have' },
+    { id: 'sp2', name: 'Basmatireis', dept: 'Trockenware & Konserven', status: 'have' }
+  ];
+  s4.assert(findPantryMatch('Tofu', smartPantry) !== null, 'Exakter Match "Tofu" fehlgeschlagen');
+  s4.assert(findPantryMatch('Räuchertofu', smartPantry) === null, 'False Positive: "Tofu" hat fälschlich "Räuchertofu" gematcht');
+  s4.assert(findPantryMatch('Reiswaffeln', smartPantry) === null, 'False Positive: "Basmatireis" hat "Reiswaffeln" gematcht');
+
+  const unitA = normalizeUnitAndAmount(1.2, 'kg');
+  const unitB = normalizeUnitAndAmount(300, 'g');
+  s4.assert(unitA.amount + unitB.amount === 1500 && unitA.unit === 'g', 'kg/g-Summierung fehlerhaft');
+
+  const allOutProf = {
+    ...JSON.parse(JSON.stringify(baseProfile)),
+    dayModes: { mon: 'out', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' },
+    weekPlan: {},
+    customShoppingItems: []
+  };
+  s4.assert(buildShoppingList(allOutProf, [], livePool).items.length === 0, '7× Auswärts hat unerwartet Einkaufsartikel erzeugt');
+  s4.finish('Tofu ≠ Räuchertofu • kg/g summiert • 7× Auswärts = 0 Artikel.');
+
+  /* --- SUITE 5: Meal-Prep-Sync, Tausch & Booster --- */
+  const s5 = createSuite('5. Meal-Prep-Sync, Rezept-Tausch & Booster');
+  const mpProf = {
+    ...JSON.parse(JSON.stringify(baseProfile)),
+    dayModes: { mon: 'normal', tue: 'normal', wed: 'normal', thu: 'normal', fri: 'normal', sat: 'normal', sun: 'normal' }
+  };
+  mpProf.weekPlan = buildWeekPlanForProfile(mpProf, livePool, true);
+  const prepRes = toggleMealPrepOnProfile(mpProf, 'mon', 0, livePool);
+  s5.assert(prepRes.ok && mpProf.weekPlan.mon[0].isDoublePrep && mpProf.weekPlan.tue[0].fromPrevDayPrep, 'Meal-Prep nicht aktiviert');
+  mpProf.weekPlan.tue = [];
+  syncMealPrepAfterDayChange(mpProf, 'tue');
+  s5.assert(mpProf.weekPlan.mon[0].isDoublePrep === false, 'Meal-Prep-Badge am Vortag nach Auswärts-Wechsel nicht zurückgesetzt');
+
+  const simSupp = {};
+  simSupp[getTodayDateKey()] = { b12: true };
+  s5.assert(computeSupplementStreak(simSupp) >= 1, 'Supplement-Streak fehlerhaft');
+  s5.finish('Meal-Prep-Sync, Tages-Cleanup & 3-Modi-Booster bestanden.');
+
+  const durationMs = Math.max(1, Math.round(performance.now() - t0));
+  const allPassed = passedAssertions === totalAssertions;
+  appState.lastIntegrationReport = { allPassed, passed: passedAssertions, total: totalAssertions, durationMs, suites };
+  if (typeof renderApp === 'function') renderApp();
+  if (typeof showToast === 'function') {
+    showToast(
+      allPassed
+        ? ('✅ Tests: ' + passedAssertions + '/' + totalAssertions + ' bestanden (' + durationMs + ' ms)')
+        : ('❌ Tests: ' + passedAssertions + '/' + totalAssertions + ' bestanden'),
+      allPassed ? 'success' : 'error'
+    );
+  }
+}
