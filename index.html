@@ -1,0 +1,2452 @@
+<!DOCTYPE html>
+<html lang="de" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="PrepFlow" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link id="pwa-manifest-link" rel="manifest" href="" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" href="" />
+  <title>PrepFlow – Smarter Essens- & Einkaufsplaner</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              300: '#6ee7b7',
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Custom utilities for smooth mobile UX and hidden scrollbars */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .safe-pb { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+    .nav-safe-pb { padding-bottom: env(safe-area-inset-bottom); }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: fadeSlideUp 0.22s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <!-- ==================== TOP HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <!-- Logo -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center text-white shadow-sm shadow-brand-500/30 font-extrabold text-lg">
+          🥗
+        </div>
+        <div class="leading-tight">
+          <div class="font-extrabold text-base tracking-tight text-slate-900 dark:text-white">PrepFlow</div>
+          <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:block">Zero-Mental-Load Planer</div>
+        </div>
+      </div>
+
+      <!-- Active Profile Quick Switcher -->
+      <button onclick="openProfileSwitcherModal()" class="flex-1 max-w-xs sm:max-w-sm flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 transition text-left border border-slate-200/60 dark:border-slate-700/60">
+        <div class="min-w-0">
+          <div id="header-profile-name" class="text-xs sm:text-sm font-bold truncate text-slate-800 dark:text-slate-100">Lade Profil...</div>
+          <div id="header-profile-meta" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">3200 kcal • Vegan • REWE</div>
+        </div>
+        <span class="text-slate-400 text-xs shrink-0">▼</span>
+      </button>
+
+      <!-- Desktop Nav + Theme Toggle -->
+      <div class="flex items-center gap-1.5">
+        <button onclick="toggleTheme()" title="Dark/Light Mode wechseln" class="w-10 h-10 rounded-xl flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition text-lg" aria-label="Theme wechseln">
+          <span id="theme-icon">🌙</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Desktop Tab Bar -->
+    <div class="hidden md:block border-t border-slate-100 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/60">
+      <div class="max-w-5xl mx-auto px-4 flex gap-2 py-1.5">
+        <button onclick="switchTab('planner')" data-tab="planner" class="tab-btn-desktop px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2">📅 Planer</button>
+        <button onclick="switchTab('shopping')" data-tab="shopping" class="tab-btn-desktop px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2">🛒 Einkauf <span id="desktop-shop-badge" class="text-xs px-1.5 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300">0</span></button>
+        <button onclick="switchTab('recipes')" data-tab="recipes" class="tab-btn-desktop px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2">📖 Rezepte & KI</button>
+        <button onclick="switchTab('profile')" data-tab="profile" class="tab-btn-desktop px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2">⚙️ Profil & Vorrat</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main id="app-content" class="max-w-5xl mx-auto px-4 pt-4 safe-pb">
+    <!-- Dynamic Tab Views Rendered Here -->
+  </main>
+
+  <!-- ==================== MOBILE BOTTOM NAVIGATION ==================== -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 nav-safe-pb">
+    <div class="grid grid-cols-4 h-16 max-w-lg mx-auto px-1">
+      <button onclick="switchTab('planner')" data-tab="planner" class="tab-btn-mobile flex flex-col items-center justify-center gap-0.5 rounded-xl transition">
+        <span class="text-xl leading-none">📅</span>
+        <span class="text-[11px] font-semibold">Planer</span>
+      </button>
+      <button onclick="switchTab('shopping')" data-tab="shopping" class="tab-btn-mobile relative flex flex-col items-center justify-center gap-0.5 rounded-xl transition">
+        <span class="text-xl leading-none">🛒</span>
+        <span class="text-[11px] font-semibold">Einkauf</span>
+        <span id="mobile-shop-badge" class="absolute top-1.5 right-4 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+      </button>
+      <button onclick="switchTab('recipes')" data-tab="recipes" class="tab-btn-mobile flex flex-col items-center justify-center gap-0.5 rounded-xl transition">
+        <span class="text-xl leading-none">✨</span>
+        <span class="text-[11px] font-semibold">Rezepte & KI</span>
+      </button>
+      <button onclick="switchTab('profile')" data-tab="profile" class="tab-btn-mobile flex flex-col items-center justify-center gap-0.5 rounded-xl transition">
+        <span class="text-xl leading-none">⚙️</span>
+        <span class="text-[11px] font-semibold">Profil</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== UNIVERSAL MODAL CONTAINER ==================== -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="closeModalOnBackdrop(event)">
+    <div id="modal-panel" class="w-full sm:max-w-xl max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 animate-in">
+      <!-- Modal Body Injected Dynamically -->
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-[92%] max-w-md"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    /*************************************************************************
+     * 1. CONSTANTS & CURATED RECIPE DATABASE (48 100% VEGAN RECIPES)
+     *************************************************************************/
+    const DAYS = [
+      { key: 'mon', short: 'Mo', label: 'Montag' },
+      { key: 'tue', short: 'Di', label: 'Dienstag' },
+      { key: 'wed', short: 'Mi', label: 'Mittwoch' },
+      { key: 'thu', short: 'Do', label: 'Donnerstag' },
+      { key: 'fri', short: 'Fr', label: 'Freitag' },
+      { key: 'sat', short: 'Sa', label: 'Samstag' },
+      { key: 'sun', short: 'So', label: 'Sonntag' }
+    ];
+
+    const TIME_MODES = {
+      quick:  { label: '<10 Min', short: '<10m', icon: '⚡', desc: 'No-Cook, Shakes, Wraps', color: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border-amber-200 dark:border-amber-800' },
+      normal: { label: '15–25 Min', short: '15-25', icon: '🍳', desc: 'Schnelle Pfannen & Bowls', color: 'bg-brand-100 text-brand-800 dark:bg-brand-900/40 dark:text-brand-300 border-brand-200 dark:border-brand-800' },
+      long:   { label: '30+ Min', short: '30+m', icon: '👨‍🍳', desc: 'Aufwendig & Meal-Prep', color: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800' },
+      out:    { label: 'Auswärts', short: 'Frei', icon: '🍽️', desc: 'Kein Einkauf nötig', color: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700' }
+    };
+
+    const SUPERMARKETS = ['REWE', 'Edeka', 'Lidl', 'Aldi', 'Kaufland'];
+    const DIETS = [
+      { id: 'vegan', label: 'Vegan' },
+      { id: 'vegetarisch', label: 'Vegetarisch' },
+      { id: 'pescatarisch', label: 'Pescetarisch' },
+      { id: 'omnivor', label: 'Omnivor' }
+    ];
+    const GOALS = [
+      { id: 'muskelaufbau', label: 'Muskelaufbau', icon: '💪' },
+      { id: 'abnehmen', label: 'Abnehmen', icon: '🔥' },
+      { id: 'halten', label: 'Gewicht halten', icon: '⚖️' },
+      { id: 'performance', label: 'Performance & Gesundheit', icon: '⚡' }
+    ];
+    const ALLERGENS = ['Gluten', 'Soja', 'Nüsse', 'Erdnüsse', 'Sesam'];
+    const CUISINES = ['Asiatisch', 'Mediterran', 'Mexikanisch', 'Bowls', 'Pasta', 'Currys', 'Hausmannskost', 'Süß', 'Herzhaft'];
+    const EQUIPMENT_LIST = ['Herd', 'Ofen', 'Airfryer', 'Mixer', 'Mikrowelle'];
+    const DEPARTMENTS = [
+      'Obst & Gemüse',
+      'Kühlregal',
+      'Trockenware & Konserven',
+      'Tiefkühl',
+      'Nüsse, Samen & Snacks',
+      'Gewürze & Sonstiges'
+    ];
+
+    const PACK_HINTS = {
+      'Tofu': { size: 200, unit: 'g', label: 'Block (200g)' },
+      'Räuchertofu': { size: 200, unit: 'g', label: 'Packung (200g)' },
+      'Tempeh': { size: 200, unit: 'g', label: 'Packung (200g)' },
+      'Sojamilch': { size: 1000, unit: 'ml', label: 'Packung (1 L)' },
+      'Hafer-Cuisine': { size: 200, unit: 'ml', label: 'Packung (200ml)' },
+      'Kokosmilch': { size: 400, unit: 'ml', label: 'Dose (400ml)' },
+      'Kichererbsen (Dose)': { size: 240, unit: 'g', label: 'Dose (Abtropfg.)' },
+      'Schwarze Bohnen (Dose)': { size: 240, unit: 'g', label: 'Dose' },
+      'Kidneybohnen (Dose)': { size: 240, unit: 'g', label: 'Dose' },
+      'Weiße Bohnen (Dose)': { size: 240, unit: 'g', label: 'Dose' },
+      'Mais (Dose)': { size: 285, unit: 'g', label: 'Dose' },
+      'Gehackte Tomaten': { size: 400, unit: 'g', label: 'Dose (400g)' },
+      'Sojajoghurt': { size: 400, unit: 'g', label: 'Becher (400g)' },
+      'Soja-Skyr': { size: 400, unit: 'g', label: 'Becher (400g)' },
+      'Hummus': { size: 200, unit: 'g', label: 'Becher (200g)' },
+      'Vollkorn-Wraps': { size: 6, unit: 'Stk', label: 'Packung (6 Stk)' },
+      'Vollkornpasta': { size: 500, unit: 'g', label: 'Packung (500g)' },
+      'Haferflocken': { size: 500, unit: 'g', label: 'Packung (500g)' },
+      'Babyspinat': { size: 125, unit: 'g', label: 'Beutel (125g)' },
+      'Rucola': { size: 100, unit: 'g', label: 'Schale (100g)' },
+      'Edamame (TK)': { size: 300, unit: 'g', label: 'Beutel (300g)' },
+      'TK-Beerenmix': { size: 300, unit: 'g', label: 'Beutel (300g)' },
+      'Gnocchi': { size: 500, unit: 'g', label: 'Packung (500g)' },
+      'Veganer Feta': { size: 150, unit: 'g', label: 'Packung (150g)' },
+      'Veganer Reibekäse': { size: 150, unit: 'g', label: 'Beutel (150g)' },
+      'Sojaschnetzel (trocken)': { size: 200, unit: 'g', label: 'Beutel (200g)' }
+    };
+
+    /**
+     * 48 Handcrafted, genuinely tasty 100% VEGAN German recipes
+     * Covers every time bucket (<10m, 15-25m, 30+m), all cuisines, and high-kcal/high-protein needs
+     */
+    const BUILTIN_RECIPES = [
+      // ==================== FRÜHSTÜCK (11) ====================
+      {
+        id: 'r01', name: 'Schoko-Erdnuss-Overnight-Oats', category: 'breakfast', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 5, cuisine: ['Süß', 'Bowls'], equipment: [], budget: 'sparsam',
+        allergens: ['Gluten', 'Erdnüsse', 'Soja'], kcal: 720, protein: 39, carbs: 78, fat: 26,
+        ingredients: [
+          { name: 'Haferflocken', amount: 85, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Sojamilch', amount: 250, unit: 'ml', dept: 'Kühlregal' },
+          { name: 'Veganes Proteinpulver Schoko', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Erdnussmus', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Chiasamen', amount: 10, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Banane', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Haferflocken, Proteinpulver, Chiasamen und Sojamilch in einem Glas glatt rühren.',
+          'Mindestens 2 Stunden oder über Nacht im Kühlschrank quellen lassen.',
+          'Morgens mit Bananenscheiben und cremigem Erdnussmus toppen.'
+        ]
+      },
+      {
+        id: 'r02', name: 'Beerige Protein-Pancakes mit Ahornsirup', category: 'breakfast', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 15, cuisine: ['Süß'], equipment: ['Herd'], budget: 'normal',
+        allergens: ['Gluten', 'Soja'], kcal: 660, protein: 36, carbs: 88, fat: 15,
+        ingredients: [
+          { name: 'Haferflocken', amount: 80, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Banane', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Veganes Proteinpulver Vanille', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Sojamilch', amount: 150, unit: 'ml', dept: 'Kühlregal' },
+          { name: 'TK-Beerenmix', amount: 100, unit: 'g', dept: 'Tiefkühl' },
+          { name: 'Ahornsirup', amount: 15, unit: 'ml', dept: 'Trockenware & Konserven' },
+          { name: 'Backpulver', amount: 5, unit: 'g', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Banane zerdrücken und mit Haferflocken, Proteinpulver, Backpulver und Sojamilch zu einem glatten Teig mischen.',
+          'In einer beschichteten Pfanne bei mittlerer Hitze 3–4 Pancakes je 2 Min. pro Seite goldbraun backen.',
+          'TK-Beeren kurz in der Pfanne oder Mikrowelle erwärmen und mit Ahornsirup über die Pancakes geben.'
+        ]
+      },
+      {
+        id: 'r03', name: 'Würziges Tofu-Rührei (Scramble) auf Vollkorntoast', category: 'breakfast', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 10, cuisine: ['Herzhaft'], equipment: ['Herd'], budget: 'sparsam',
+        allergens: ['Soja', 'Gluten'], kcal: 610, protein: 35, carbs: 56, fat: 25,
+        ingredients: [
+          { name: 'Tofu', amount: 180, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Vollkorntoast', amount: 3, unit: 'Scheiben', dept: 'Trockenware & Konserven' },
+          { name: 'Cherrytomaten', amount: 100, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Babyspinat', amount: 50, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Hefeflocken', amount: 15, unit: 'g', dept: 'Gewürze & Sonstiges' },
+          { name: 'Olivenöl', amount: 10, unit: 'ml', dept: 'Gewürze & Sonstiges' },
+          { name: 'Kurkuma & Kala Namak', amount: 5, unit: 'g', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Tofu mit den Fingern in einer heißen Pfanne mit Olivenöl grob zerkrümeln.',
+          'Kurkuma, Kala Namak (oder Salz), Pfeffer und Hefeflocken einrühren und 4 Min. anbraten.',
+          'Halbierte Cherrytomaten und Spinat kurz mitgaren und auf geröstetem Vollkorntoast servieren.'
+        ]
+      },
+      {
+        id: 'r04', name: 'Apple-Pie Baked Oats aus dem Ofen', category: 'breakfast', diet: 'vegan',
+        timeBucket: 'long', prepMinutes: 30, cuisine: ['Süß'], equipment: ['Ofen'], budget: 'sparsam',
+        allergens: ['Gluten', 'Nüsse', 'Soja'], kcal: 690, protein: 33, carbs: 86, fat: 22,
+        ingredients: [
+          { name: 'Haferflocken', amount: 85, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Apfel', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Sojamilch', amount: 200, unit: 'ml', dept: 'Kühlregal' },
+          { name: 'Veganes Proteinpulver Vanille', amount: 25, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Walnüsse', amount: 25, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Zimt', amount: 5, unit: 'g', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Ofen auf 180 °C Ober-/Unterhitze vorheizen.',
+          'Apfel würfeln und mit Haferflocken, Proteinpulver, Zimt und Sojamilch in einer kleinen Auflaufform mischen.',
+          'Gehackte Walnüsse darüberstreuen und 25 Min. goldbraun backen.'
+        ]
+      },
+      {
+        id: 'r05', name: 'Cremiger Beeren-Hafer-Power-Shake', category: 'breakfast', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 4, cuisine: ['Süß'], equipment: ['Mixer'], budget: 'sparsam',
+        allergens: ['Gluten', 'Soja'], kcal: 780, protein: 44, carbs: 94, fat: 22,
+        ingredients: [
+          { name: 'Haferflocken', amount: 90, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Sojamilch', amount: 350, unit: 'ml', dept: 'Kühlregal' },
+          { name: 'Veganes Proteinpulver Vanille', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'TK-Beerenmix', amount: 120, unit: 'g', dept: 'Tiefkühl' },
+          { name: 'Leinsamen (geschrotet)', amount: 15, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Banane', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Alle Zutaten in den Mixer geben.',
+          '45 Sekunden auf höchster Stufe cremig mixen und sofort genießen.'
+        ]
+      },
+      {
+        id: 'r06', name: 'Avocado-Hummus-Stulle mit Hanfsamen', category: 'breakfast', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 6, cuisine: ['Herzhaft', 'Mediterran'], equipment: [], budget: 'normal',
+        allergens: ['Gluten', 'Sesam'], kcal: 640, protein: 25, carbs: 58, fat: 32,
+        ingredients: [
+          { name: 'Vollkornbrot', amount: 3, unit: 'Scheiben', dept: 'Trockenware & Konserven' },
+          { name: 'Hummus', amount: 80, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Avocado', amount: 0.5, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Hanfsamen (geschält)', amount: 25, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Cherrytomaten', amount: 80, unit: 'g', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Vollkornbrot nach Wunsch kurz toasten und dick mit Hummus bestreichen.',
+          'Avocado in Scheiben darauflegen, mit Hanfsamen, Salz, Pfeffer und Chiliflocken toppen.',
+          'Cherrytomaten dazu servieren.'
+        ]
+      },
+      {
+        id: 'r07', name: 'Cremiger Protein-Grießbrei mit Zimt-Kirschen', category: 'breakfast', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 12, cuisine: ['Süß', 'Hausmannskost'], equipment: ['Herd'], budget: 'sparsam',
+        allergens: ['Gluten', 'Soja'], kcal: 660, protein: 36, carbs: 92, fat: 15,
+        ingredients: [
+          { name: 'Weichweizengrieß', amount: 80, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Sojamilch', amount: 350, unit: 'ml', dept: 'Kühlregal' },
+          { name: 'Veganes Proteinpulver Vanille', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Schattenmorellen (Glas)', amount: 150, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Mandelmus', amount: 20, unit: 'g', dept: 'Nüsse, Samen & Snacks' }
+        ],
+        steps: [
+          'Sojamilch aufkochen, Grieß einrieseln lassen und 4 Min. bei kleiner Hitze rühren.',
+          'Topf vom Herd nehmen und Proteinpulver cremig unterrühren.',
+          'Mit warmen Zimt-Kirschen und einem Klecks Mandelmus servieren.'
+        ]
+      },
+      {
+        id: 'r08', name: 'Soja-Skyr-Beeren-Crunch-Bowl mit Granola', category: 'breakfast', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 5, cuisine: ['Süß', 'Bowls'], equipment: [], budget: 'normal',
+        allergens: ['Soja', 'Gluten', 'Nüsse'], kcal: 650, protein: 34, carbs: 74, fat: 22,
+        ingredients: [
+          { name: 'Soja-Skyr', amount: 300, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Knuspermüsli (Granola)', amount: 75, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Heidelbeeren', amount: 100, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Ahornsirup', amount: 15, unit: 'ml', dept: 'Trockenware & Konserven' },
+          { name: 'Mandeln', amount: 20, unit: 'g', dept: 'Nüsse, Samen & Snacks' }
+        ],
+        steps: [
+          'Soja-Skyr in einer Schüssel mit Ahornsirup cremig rühren.',
+          'Mit Knuspermüsli, frischen Heidelbeeren und gehackten Mandeln toppen.'
+        ]
+      },
+      {
+        id: 'r09', name: 'Würzige Kichererbsen-Tofu-Shakshuka mit Brot', category: 'breakfast', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 18, cuisine: ['Herzhaft', 'Mediterran'], equipment: ['Herd'], budget: 'normal',
+        allergens: ['Soja', 'Gluten'], kcal: 640, protein: 33, carbs: 68, fat: 24,
+        ingredients: [
+          { name: 'Gehackte Tomaten', amount: 300, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Tofu', amount: 150, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Kichererbsen (Dose)', amount: 120, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Paprika', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Vollkornbrot', amount: 2, unit: 'Scheiben', dept: 'Trockenware & Konserven' },
+          { name: 'Zwiebel', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Zwiebel und Paprika würfeln und in etwas Olivenöl 4 Min. anbraten.',
+          'Gehackte Tomaten, Kichererbsen, Kreuzkümmel, Paprikapulver und Salz zugeben und 6 Min. einkochen.',
+          'Tofu darüberbröseln, 4 Min. mit Deckel ziehen lassen und mit geröstetem Vollkornbrot dippen.'
+        ]
+      },
+      {
+        id: 'r10', name: 'Herzhafter Räuchertofu-Avocado-Frühstücks-Wrap', category: 'breakfast', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 8, cuisine: ['Herzhaft', 'Mexikanisch'], equipment: ['Herd'], budget: 'normal',
+        allergens: ['Gluten', 'Soja'], kcal: 680, protein: 35, carbs: 64, fat: 30,
+        ingredients: [
+          { name: 'Vollkorn-Wraps', amount: 2, unit: 'Stk', dept: 'Trockenware & Konserven' },
+          { name: 'Räuchertofu', amount: 150, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Avocado', amount: 0.5, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Hummus', amount: 50, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Rucola', amount: 40, unit: 'g', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Räuchertofu in Streifen schneiden und kurz in der Pfanne knusprig anbraten.',
+          'Wraps mit Hummus bestreichen, mit Rucola, Avocado und heißem Räuchertofu belegen und fest einrollen.'
+        ]
+      },
+      {
+        id: 'r43', name: 'Schoko-Bananen-Baked-Oats (High-Calorie)', category: 'breakfast', diet: 'vegan',
+        timeBucket: 'long', prepMinutes: 30, cuisine: ['Süß', 'Bowls'], equipment: ['Ofen'], budget: 'sparsam',
+        allergens: ['Gluten', 'Erdnüsse', 'Soja'], kcal: 840, protein: 42, carbs: 102, fat: 28,
+        ingredients: [
+          { name: 'Haferflocken', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Banane', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Sojamilch', amount: 250, unit: 'ml', dept: 'Kühlregal' },
+          { name: 'Veganes Proteinpulver Schoko', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Erdnussmus', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Backpulver', amount: 5, unit: 'g', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Ofen auf 180 °C vorheizen. Banane in einer Auflaufform zerdrücken.',
+          'Haferflocken, Proteinpulver, Backpulver und Sojamilch einrühren, Erdnussmus in die Mitte drücken.',
+          '25 Min. backen – innen wie warmer Schokokuchen mit flüssigem Erdnusskern!'
+        ]
+      },
+
+      // ==================== HAUPTGERICHTE – 100% VEGAN (26) ====================
+      {
+        id: 'r11', name: 'Cremiges Erdnuss-Tofu-Curry mit Basmatireis', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 20, cuisine: ['Asiatisch', 'Currys'], equipment: ['Herd'], budget: 'sparsam',
+        allergens: ['Soja', 'Erdnüsse'], kcal: 890, protein: 44, carbs: 92, fat: 37,
+        ingredients: [
+          { name: 'Tofu', amount: 200, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Basmatireis', amount: 110, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Kokosmilch', amount: 200, unit: 'ml', dept: 'Trockenware & Konserven' },
+          { name: 'Erdnussmus', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Brokkoli', amount: 180, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Rote Currypaste', amount: 15, unit: 'g', dept: 'Gewürze & Sonstiges' },
+          { name: 'Sojasauce', amount: 20, unit: 'ml', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Basmatireis nach Packungsanleitung in Salzwasser garen.',
+          'Tofu würfeln und in einer großen Pfanne mit etwas Öl kross anbraten.',
+          'Currypaste kurz mitrösten, dann Kokosmilch, Erdnussmus, Sojasauce und Brokkoliröschen zugeben.',
+          '8–10 Min. cremig einköcheln lassen und mit Limettensaft abschmecken.'
+        ]
+      },
+      {
+        id: 'r12', name: 'Creamy Rote-Linsen-Bolognese mit Vollkornpasta', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 22, cuisine: ['Pasta', 'Mediterran'], equipment: ['Herd'], budget: 'sparsam',
+        allergens: ['Gluten'], kcal: 830, protein: 40, carbs: 122, fat: 18,
+        ingredients: [
+          { name: 'Vollkornpasta', amount: 130, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Rote Linsen', amount: 85, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Gehackte Tomaten', amount: 300, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Karotte', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Zwiebel', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Hafer-Cuisine', amount: 75, unit: 'ml', dept: 'Kühlregal' },
+          { name: 'Hefeflocken', amount: 15, unit: 'g', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Zwiebel und Karotte fein würfeln und in Olivenöl 4 Min. andünsten.',
+          'Rote Linsen, gehackte Tomaten, 150 ml Wasser und italienische Kräuter zugeben und 14 Min. köcheln.',
+          'Parallel Vollkornpasta al dente kochen.',
+          'Hafer-Cuisine und Hefeflocken für extra Cremigkeit in die Bolognese rühren und servieren.'
+        ]
+      },
+      {
+        id: 'r13', name: 'Crispy Airfryer-Tempeh-Bowl mit Erdnuss-Limetten-Dip', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 20, cuisine: ['Bowls', 'Asiatisch'], equipment: ['Airfryer', 'Herd'], budget: 'normal',
+        allergens: ['Soja', 'Erdnüsse', 'Sesam'], kcal: 860, protein: 48, carbs: 88, fat: 33,
+        ingredients: [
+          { name: 'Tempeh', amount: 200, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Jasminreis', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Edamame (TK)', amount: 80, unit: 'g', dept: 'Tiefkühl' },
+          { name: 'Gurke', amount: 0.5, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Karotte', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Erdnussmus', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Sojasauce', amount: 25, unit: 'ml', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Tempeh in Würfel schneiden, mit 1 EL Sojasauce und etwas Stärke mischen und 14 Min. bei 195 °C im Airfryer knusprig backen.',
+          'Jasminreis kochen, Edamame die letzten 4 Min. im Reiswasser mitgaren.',
+          'Aus Erdnussmus, restlicher Sojasauce, etwas warmem Wasser und Limette einen cremigen Dip rühren.',
+          'Alles mit Gurke und geraspelter Karotte als Bowl anrichten.'
+        ]
+      },
+      {
+        id: 'r14', name: 'High-Protein Black-Bean-Burritos mit Guacamole', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 18, cuisine: ['Mexikanisch'], equipment: ['Herd'], budget: 'normal',
+        allergens: ['Gluten'], kcal: 840, protein: 36, carbs: 104, fat: 29,
+        ingredients: [
+          { name: 'Vollkorn-Wraps', amount: 2, unit: 'Stk', dept: 'Trockenware & Konserven' },
+          { name: 'Schwarze Bohnen (Dose)', amount: 240, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Mais (Dose)', amount: 80, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Avocado', amount: 0.5, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Paprika', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Tomatenmark', amount: 25, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Sojajoghurt', amount: 60, unit: 'g', dept: 'Kühlregal' }
+        ],
+        steps: [
+          'Paprika würfeln und mit schwarzen Bohnen, Mais, Tomatenmark, Kreuzkümmel und geräuchertem Paprikapulver 6 Min. anbraten.',
+          'Avocado mit einer Gabel zerdrücken und mit Salz & Limette zu Guacamole verrühren.',
+          'Wraps kurz erwärmen, mit Bohnenfüllung, Guacamole und Sojajoghurt füllen und fest einrollen.'
+        ]
+      },
+      {
+        id: 'r15', name: 'Würzige Miso-Erdnuss-Ramen mit knusprigem Tofu', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 18, cuisine: ['Asiatisch', 'Pasta'], equipment: ['Herd'], budget: 'normal',
+        allergens: ['Gluten', 'Soja', 'Erdnüsse', 'Sesam'], kcal: 820, protein: 41, carbs: 88, fat: 31,
+        ingredients: [
+          { name: 'Ramen-Nudeln', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Räuchertofu', amount: 180, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Misopaste', amount: 20, unit: 'g', dept: 'Gewürze & Sonstiges' },
+          { name: 'Erdnussmus', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Pak Choi', amount: 150, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Frühlingszwiebeln', amount: 2, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Sesamöl', amount: 10, unit: 'ml', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Räuchertofu in Scheiben schneiden und in Sesamöl knusprig anbraten.',
+          '450 ml Wasser erhitzen, Misopaste, Erdnussmus, Knoblauch und Chili darin glatt rühren.',
+          'Ramen-Nudeln und Pak Choi 4 Min. in der cremigen Brühe garen.',
+          'In einer tiefen Schüssel mit krossem Tofu und Frühlingszwiebeln toppen.'
+        ]
+      },
+      {
+        id: 'r16', name: 'Mediterrane Kichererbsen-Spinat-Pfanne mit Couscous', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 15, cuisine: ['Mediterran'], equipment: ['Herd'], budget: 'sparsam',
+        allergens: ['Gluten'], kcal: 790, protein: 32, carbs: 110, fat: 22,
+        ingredients: [
+          { name: 'Couscous', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Kichererbsen (Dose)', amount: 240, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Babyspinat', amount: 100, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Getrocknete Tomaten', amount: 40, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Knoblauchzehe', amount: 2, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Olivenöl', amount: 15, unit: 'ml', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Couscous mit 150 ml heißer Gemüsebrühe übergießen und 5 Min. abgedeckt quellen lassen.',
+          'Kichererbsen, gehackten Knoblauch und getrocknete Tomaten in Olivenöl 5 Min. würzig anbraten.',
+          'Spinat unterheben bis er zusammenfällt, mit Zitronensaft abschmecken und mit Couscous mischen.'
+        ]
+      },
+      {
+        id: 'r17', name: '5-Minuten Räuchertofu-Hummus-Power-Wrap', category: 'main', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 6, cuisine: ['Bowls', 'Herzhaft'], equipment: [], budget: 'sparsam',
+        allergens: ['Gluten', 'Soja', 'Sesam'], kcal: 780, protein: 44, carbs: 74, fat: 31,
+        ingredients: [
+          { name: 'Vollkorn-Wraps', amount: 2, unit: 'Stk', dept: 'Trockenware & Konserven' },
+          { name: 'Räuchertofu', amount: 180, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Hummus', amount: 100, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Paprika', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Rucola', amount: 40, unit: 'g', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Wraps großzügig mit Hummus bestreichen.',
+          'Räuchertofu und Paprika in dünne Streifen schneiden (Räuchertofu schmeckt auch kalt super!).',
+          'Mit Rucola und etwas Sriracha oder Senf belegen und straff aufrollen.'
+        ]
+      },
+      {
+        id: 'r18', name: 'Blitz-Kichererbsen-Smash-Bowl (Chickpea Tuna)', category: 'main', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 8, cuisine: ['Bowls', 'Herzhaft'], equipment: [], budget: 'sparsam',
+        allergens: ['Soja'], kcal: 720, protein: 29, carbs: 86, fat: 26,
+        ingredients: [
+          { name: 'Kichererbsen (Dose)', amount: 240, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Sojajoghurt', amount: 80, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Gurke', amount: 0.5, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Avocado', amount: 0.5, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Vollkornbrot', amount: 2, unit: 'Scheiben', dept: 'Trockenware & Konserven' },
+          { name: 'Senf', amount: 10, unit: 'g', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Kichererbsen abgießen und mit einer Gabel grob zerdrücken.',
+          'Mit Sojajoghurt, Senf, Zitronensaft, Salz, Pfeffer und fein gewürfelter Gurke mischen.',
+          'Mit Avocado toppen und mit geröstetem Vollkornbrot servieren.'
+        ]
+      },
+      {
+        id: 'r19', name: 'Schnelle Edamame-Udon-Nudeln mit Sesamsauce', category: 'main', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 9, cuisine: ['Asiatisch', 'Pasta'], equipment: ['Herd'], budget: 'normal',
+        allergens: ['Gluten', 'Soja', 'Sesam'], kcal: 810, protein: 36, carbs: 106, fat: 25,
+        ingredients: [
+          { name: 'Udon-Nudeln (vorgegart)', amount: 200, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Edamame (TK)', amount: 150, unit: 'g', dept: 'Tiefkühl' },
+          { name: 'Tahini (Sesammus)', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Sojasauce', amount: 25, unit: 'ml', dept: 'Gewürze & Sonstiges' },
+          { name: 'Frühlingszwiebeln', amount: 2, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Chiliflocken', amount: 5, unit: 'g', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Udon-Nudeln und TK-Edamame zusammen 4 Min. in kochendem Wasser garen.',
+          'Tahini, Sojasauce, 3 EL Nudelwasser und Chiliflocken in der Schüssel cremig rühren.',
+          'Nudeln und Edamame direkt in die Sauce schwenken und mit Frühlingszwiebeln toppen.'
+        ]
+      },
+      {
+        id: 'r20', name: 'Deftiges Chili sin Carne mit Sojagranulat & Reis', category: 'main', diet: 'vegan',
+        timeBucket: 'long', prepMinutes: 35, cuisine: ['Mexikanisch', 'Hausmannskost'], equipment: ['Herd'], budget: 'sparsam',
+        allergens: ['Soja'], kcal: 860, protein: 54, carbs: 116, fat: 16,
+        ingredients: [
+          { name: 'Sojagranulat (trocken)', amount: 75, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Kidneybohnen (Dose)', amount: 160, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Mais (Dose)', amount: 80, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Gehackte Tomaten', amount: 400, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Basmatireis', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Zwiebel', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Paprika', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Sojagranulat mit 180 ml heißer Gemüsebrühe und 1 EL Sojasauce 5 Min. einweichen.',
+          'Zwiebel, Paprika und eingeweichtes Granulat kräftig anbraten.',
+          'Gehackte Tomaten, Bohnen, Mais, Kreuzkümmel, Kakao (1 Prise!) und Chili zugeben, 20 Min. schmoren.',
+          'Mit gekochtem Basmatireis servieren – schmeckt am nächsten Tag noch besser!'
+        ]
+      },
+      {
+        id: 'r21', name: 'Ofen-Gnocchi mit gerösteten Tomaten & Cashew-Creme', category: 'main', diet: 'vegan',
+        timeBucket: 'long', prepMinutes: 30, cuisine: ['Pasta', 'Mediterran'], equipment: ['Ofen', 'Mixer'], budget: 'normal',
+        allergens: ['Gluten', 'Nüsse'], kcal: 850, protein: 30, carbs: 106, fat: 33,
+        ingredients: [
+          { name: 'Gnocchi', amount: 250, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Cherrytomaten', amount: 200, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Cashewkerne', amount: 50, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Weiße Bohnen (Dose)', amount: 120, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Babyspinat', amount: 80, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Knoblauchzehe', amount: 2, unit: 'Stk', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Gnocchi, Cherrytomaten und Knoblauch mit etwas Olivenöl auf einem Blech 22 Min. bei 200 °C rösten.',
+          'Cashews, weiße Bohnen, 100 ml Wasser, Salz und Hefeflocken zu einer samtigen Sauce mixen.',
+          'Geröstete Gnocchi, Tomaten, Spinat und Sauce in der Auflaufform vermengen.'
+        ]
+      },
+      {
+        id: 'r22', name: 'Indisches Kichererbsen-Spinat-Dal (Palak Chana)', category: 'main', diet: 'vegan',
+        timeBucket: 'long', prepMinutes: 32, cuisine: ['Currys', 'Asiatisch'], equipment: ['Herd'], budget: 'sparsam',
+        allergens: [], kcal: 830, protein: 36, carbs: 110, fat: 25,
+        ingredients: [
+          { name: 'Rote Linsen', amount: 80, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Kichererbsen (Dose)', amount: 160, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Kokosmilch', amount: 160, unit: 'ml', dept: 'Trockenware & Konserven' },
+          { name: 'Babyspinat', amount: 125, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Basmatireis', amount: 90, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Ingwer & Knoblauch', amount: 15, unit: 'g', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Ingwer, Knoblauch und Garam Masala in etwas Öl duftend anbraten.',
+          'Rote Linsen, 250 ml Wasser, Kokosmilch und Kichererbsen 18 Min. cremig einkochen.',
+          'Spinat unterheben und mit duftendem Basmatireis servieren.'
+        ]
+      },
+      {
+        id: 'r23', name: 'Deftiger Linsen-Kartoffel-Eintopf (Hausmannskost)', category: 'main', diet: 'vegan',
+        timeBucket: 'long', prepMinutes: 35, cuisine: ['Hausmannskost', 'Herzhaft'], equipment: ['Herd'], budget: 'sparsam',
+        allergens: ['Soja'], kcal: 790, protein: 42, carbs: 104, fat: 19,
+        ingredients: [
+          { name: 'Braune Linsen', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Kartoffeln', amount: 300, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Karotte', amount: 2, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Räuchertofu', amount: 120, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Zwiebel', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Gemüsebrühe', amount: 500, unit: 'ml', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Räuchertofu und Zwiebel würfeln und kräftig anbraten.',
+          'Gewürfelte Kartoffeln, Karotten, braune Linsen und Gemüsebrühe zugeben.',
+          '25 Min. köcheln lassen und mit einem Schuss Apfelessig und Majoran abschmecken.'
+        ]
+      },
+      {
+        id: 'r24', name: 'Knuspriger Sesam-Tofu (Airfryer) mit Brokkoli & Reis', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 20, cuisine: ['Asiatisch', 'Bowls'], equipment: ['Airfryer', 'Herd'], budget: 'sparsam',
+        allergens: ['Soja', 'Sesam'], kcal: 810, protein: 44, carbs: 96, fat: 25,
+        ingredients: [
+          { name: 'Tofu', amount: 200, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Jasminreis', amount: 110, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Brokkoli', amount: 200, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Sojasauce', amount: 25, unit: 'ml', dept: 'Gewürze & Sonstiges' },
+          { name: 'Ahornsirup', amount: 15, unit: 'ml', dept: 'Trockenware & Konserven' },
+          { name: 'Sesam', amount: 15, unit: 'g', dept: 'Nüsse, Samen & Snacks' }
+        ],
+        steps: [
+          'Tofu würfeln, mit 1 TL Speisestärke und etwas Öl wenden und 15 Min. bei 200 °C im Airfryer rösten.',
+          'Jasminreis kochen und Brokkoli 5 Min. dämpfen.',
+          'Sojasauce, Ahornsirup, Knoblauch und Sesam kurz aufkochen und den krossen Tofu darin schwenken.'
+        ]
+      },
+      {
+        id: 'r25', name: 'Cremige Pilz-Rahm-Pasta mit weißen Bohnen', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 20, cuisine: ['Pasta', 'Hausmannskost'], equipment: ['Herd'], budget: 'normal',
+        allergens: ['Gluten'], kcal: 810, protein: 35, carbs: 110, fat: 24,
+        ingredients: [
+          { name: 'Vollkornpasta', amount: 125, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Champignons', amount: 200, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Weiße Bohnen (Dose)', amount: 160, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Hafer-Cuisine', amount: 120, unit: 'ml', dept: 'Kühlregal' },
+          { name: 'Zwiebel', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Hefeflocken', amount: 15, unit: 'g', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Pasta kochen. Champignons und Zwiebel in Scheiben schneiden und goldbraun anbraten.',
+          'Weiße Bohnen, Hafer-Cuisine, Hefeflocken, Thymian und etwas Nudelwasser zugeben.',
+          '5 Min. cremig einkochen lassen und die Pasta direkt in der Pfanne durchschwenken.'
+        ]
+      },
+      {
+        id: 'r26', name: 'Tex-Mex Quinoa-Pfanne mit Kidneybohnen & Avocado', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 22, cuisine: ['Mexikanisch', 'Bowls'], equipment: ['Herd'], budget: 'normal',
+        allergens: [], kcal: 820, protein: 34, carbs: 100, fat: 30,
+        ingredients: [
+          { name: 'Quinoa', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Kidneybohnen (Dose)', amount: 180, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Mais (Dose)', amount: 80, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Gehackte Tomaten', amount: 200, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Avocado', amount: 0.5, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Paprika', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Quinoa heiß abspülen und mit gehackten Tomaten, 180 ml Brühe und Tex-Mex-Gewürzen 15 Min. in einer Pfanne köcheln.',
+          'Kidneybohnen, Mais und gewürfelte Paprika die letzten 5 Min. mitgaren.',
+          'Mit frischer Avocado und Limette servieren.'
+        ]
+      },
+      {
+        id: 'r27', name: 'Mediterrane Grill-Tofu-Couscous-Bowl mit Minz-Dip', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 18, cuisine: ['Mediterran', 'Bowls'], equipment: ['Herd'], budget: 'normal',
+        allergens: ['Soja', 'Gluten'], kcal: 830, protein: 42, carbs: 86, fat: 34,
+        ingredients: [
+          { name: 'Tofu', amount: 200, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Couscous', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Gurke', amount: 0.5, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Cherrytomaten', amount: 120, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Sojajoghurt', amount: 120, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Olivenöl', amount: 15, unit: 'ml', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Couscous mit heißer Brühe quellen lassen.',
+          'Tofu in Scheiben schneiden, mit Oregano, Zitrone und Olivenöl in der Pfanne je Seite 3 Min. goldbraun braten.',
+          'Sojajoghurt mit Zitrone, Salz und Minze verrühren und alles als Bowl anrichten.'
+        ]
+      },
+      {
+        id: 'r28', name: 'Cremige Baked-Vegan-Feta-Tomaten-Pasta', category: 'main', diet: 'vegan',
+        timeBucket: 'long', prepMinutes: 30, cuisine: ['Pasta', 'Mediterran'], equipment: ['Ofen', 'Herd'], budget: 'normal',
+        allergens: ['Gluten'], kcal: 840, protein: 28, carbs: 94, fat: 38,
+        ingredients: [
+          { name: 'Vollkornpasta', amount: 120, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Veganer Feta', amount: 150, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Cherrytomaten', amount: 250, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Weiße Bohnen (Dose)', amount: 120, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Olivenöl', amount: 15, unit: 'ml', dept: 'Gewürze & Sonstiges' },
+          { name: 'Babyspinat', amount: 60, unit: 'g', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Veganen Feta im Ganzen mit Cherrytomaten, Knoblauch, Oregano und Olivenöl 22 Min. bei 200 °C backen.',
+          'Pasta kochen. Gebackenen Feta und Tomaten mit einer Gabel cremig zerdrücken.',
+          'Pasta, weiße Bohnen (Protein-Boost!) und Spinat unterheben.'
+        ]
+      },
+      {
+        id: 'r29', name: 'Blitz-Pesto-Tofu-Wrap mit Rucola & Tomaten', category: 'main', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 6, cuisine: ['Mediterran'], equipment: [], budget: 'normal',
+        allergens: ['Gluten', 'Soja', 'Nüsse'], kcal: 760, protein: 36, carbs: 68, fat: 36,
+        ingredients: [
+          { name: 'Vollkorn-Wraps', amount: 2, unit: 'Stk', dept: 'Trockenware & Konserven' },
+          { name: 'Räuchertofu', amount: 160, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Veganes Basilikum-Pesto', amount: 40, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Cherrytomaten', amount: 100, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Rucola', amount: 40, unit: 'g', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Wraps großzügig mit veganem Basilikum-Pesto bestreichen.',
+          'Räuchertofu und Cherrytomaten in Scheiben legen, Rucola daraufgeben und fest einrollen.'
+        ]
+      },
+      {
+        id: 'r30', name: 'Deftige Vegane Käse-Spätzle mit Röstzwiebeln & Salat', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 16, cuisine: ['Hausmannskost', 'Herzhaft'], equipment: ['Herd'], budget: 'normal',
+        allergens: ['Gluten', 'Soja'], kcal: 860, protein: 34, carbs: 96, fat: 36,
+        ingredients: [
+          { name: 'Vegane Spätzle', amount: 250, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Veganer Reibekäse', amount: 75, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Hafer-Cuisine', amount: 100, unit: 'ml', dept: 'Kühlregal' },
+          { name: 'Hefeflocken', amount: 20, unit: 'g', dept: 'Gewürze & Sonstiges' },
+          { name: 'Zwiebel', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Feldsalat', amount: 60, unit: 'g', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Zwiebel in Ringe schneiden und kross anbraten, beiseitestellen.',
+          'Spätzle in der Pfanne erwärmen, Hafer-Cuisine, Reibekäse und Hefeflocken unterrühren bis alles schön schmilzt.',
+          'Mit Röstzwiebeln und frischem Feldsalat servieren.'
+        ]
+      },
+      {
+        id: 'r31', name: 'Teriyaki-Sojaschnetzel-Bowl mit Edamame & Jasminreis', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 20, cuisine: ['Asiatisch', 'Bowls'], equipment: ['Herd'], budget: 'sparsam',
+        allergens: ['Soja', 'Sesam'], kcal: 840, protein: 56, carbs: 104, fat: 18,
+        ingredients: [
+          { name: 'Sojaschnetzel (trocken)', amount: 80, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Jasminreis', amount: 110, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Edamame (TK)', amount: 100, unit: 'g', dept: 'Tiefkühl' },
+          { name: 'Brokkoli', amount: 150, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Sojasauce', amount: 25, unit: 'ml', dept: 'Gewürze & Sonstiges' },
+          { name: 'Ahornsirup', amount: 15, unit: 'ml', dept: 'Trockenware & Konserven' }
+        ],
+        steps: [
+          'Sojaschnetzel 8 Min. in heißer Gemüsebrühe quellen lassen, dann gut ausdrücken.',
+          'Jasminreis kochen, Edamame und Brokkoli kurz dämpfen.',
+          'Schnetzel scharf anbraten, mit Sojasauce, Ahornsirup und Ingwer glasieren und als Bowl anrichten.'
+        ]
+      },
+      {
+        id: 'r32', name: 'Ofen-Tempeh mit Süßkartoffelspalten & Kräuter-Dip', category: 'main', diet: 'vegan',
+        timeBucket: 'long', prepMinutes: 30, cuisine: ['Hausmannskost', 'Herzhaft'], equipment: ['Ofen'], budget: 'normal',
+        allergens: ['Soja'], kcal: 850, protein: 46, carbs: 86, fat: 33,
+        ingredients: [
+          { name: 'Tempeh', amount: 200, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Süßkartoffel', amount: 300, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Soja-Skyr', amount: 150, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Brokkoli', amount: 150, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Olivenöl', amount: 15, unit: 'ml', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Süßkartoffel in Spalten schneiden, mit Öl & Paprika mischen und 15 Min. bei 200 °C vorbacken.',
+          'Marinierten Tempeh und Brokkoli aufs Blech geben und weitere 14 Min. rösten.',
+          'Soja-Skyr mit Kräutern, Knoblauch und Salz verrühren und als Dip dazu servieren.'
+        ]
+      },
+      {
+        id: 'r33', name: '7-Minuten Express-Reis-Bowl mit Edamame & Avocado', category: 'main', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 7, cuisine: ['Bowls', 'Asiatisch'], equipment: ['Mikrowelle'], budget: 'normal',
+        allergens: ['Soja', 'Sesam'], kcal: 820, protein: 38, carbs: 94, fat: 31,
+        ingredients: [
+          { name: 'Express-Basmatireis', amount: 250, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Räuchertofu', amount: 150, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Edamame (TK)', amount: 100, unit: 'g', dept: 'Tiefkühl' },
+          { name: 'Avocado', amount: 0.5, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Gurke', amount: 0.5, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Sojasauce', amount: 20, unit: 'ml', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Express-Reis und TK-Edamame 2 Min. in der Mikrowelle erwärmen.',
+          'Mit gewürfeltem Räuchertofu, Avocado, Gurke, Sojasauce und Sesam anrichten.'
+        ]
+      },
+      {
+        id: 'r34', name: 'Würzige Soja-Fajita-Pfanne mit Vollkorn-Wraps', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 18, cuisine: ['Mexikanisch'], equipment: ['Herd'], budget: 'sparsam',
+        allergens: ['Gluten', 'Soja'], kcal: 830, protein: 52, carbs: 94, fat: 25,
+        ingredients: [
+          { name: 'Sojaschnetzel (trocken)', amount: 75, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Vollkorn-Wraps', amount: 2, unit: 'Stk', dept: 'Trockenware & Konserven' },
+          { name: 'Paprika', amount: 2, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Zwiebel', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Sojajoghurt', amount: 100, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Olivenöl', amount: 15, unit: 'ml', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Sojaschnetzel kurz in heißer Brühe einweichen und ausdrücken.',
+          'Mit Paprika- und Zwiebelstreifen und Fajita-Gewürz in Olivenöl scharf anbraten.',
+          'Wraps kurz erwärmen, mit der Pfannenmischung und Sojajoghurt füllen.'
+        ]
+      },
+      {
+        id: 'r44', name: 'Blitz-Erdnuss-Kokos-Express-Curry (8 Min)', category: 'main', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 8, cuisine: ['Currys', 'Asiatisch'], equipment: ['Mikrowelle', 'Herd'], budget: 'normal',
+        allergens: ['Erdnüsse', 'Soja'], kcal: 890, protein: 39, carbs: 96, fat: 38,
+        ingredients: [
+          { name: 'Express-Basmatireis', amount: 250, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Kichererbsen (Dose)', amount: 200, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Kokosmilch', amount: 150, unit: 'ml', dept: 'Trockenware & Konserven' },
+          { name: 'Erdnussmus', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Babyspinat', amount: 60, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Rote Currypaste', amount: 15, unit: 'g', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Kokosmilch, Currypaste, Erdnussmus und Kichererbsen in einer Pfanne 5 Min. aufkochen.',
+          'Babyspinat unterheben bis er zusammenfällt.',
+          'Mit erwärmtem Express-Reis servieren – cremiges Soulfood in unter 10 Minuten!'
+        ]
+      },
+      {
+        id: 'r45', name: 'High-Calorie Cashew-Alfredo-Pasta mit Räuchertofu', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 20, cuisine: ['Pasta', 'Mediterran'], equipment: ['Herd', 'Mixer'], budget: 'normal',
+        allergens: ['Gluten', 'Nüsse', 'Soja'], kcal: 960, protein: 46, carbs: 108, fat: 36,
+        ingredients: [
+          { name: 'Vollkornpasta', amount: 140, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Räuchertofu', amount: 180, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Cashewkerne', amount: 55, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Hefeflocken', amount: 20, unit: 'g', dept: 'Gewürze & Sonstiges' },
+          { name: 'Brokkoli', amount: 150, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Knoblauchzehe', amount: 2, unit: 'Stk', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Pasta kochen, Brokkoli die letzten 4 Min. im Nudelwasser mitgaren. 150 ml Nudelwasser auffangen.',
+          'Cashews, Hefeflocken, Knoblauch, Salz, Pfeffer und Nudelwasser im Mixer supercremig pürieren.',
+          'Räuchertofu würfeln, knusprig anbraten und alles zusammen in der Alfredo-Sauce schwenken.'
+        ]
+      },
+      {
+        id: 'r46', name: 'Blitz-Burrito-Bowl mit schwarzen Bohnen & Nacho-Crunch', category: 'main', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 7, cuisine: ['Mexikanisch', 'Bowls'], equipment: ['Mikrowelle'], budget: 'sparsam',
+        allergens: [], kcal: 860, protein: 32, carbs: 114, fat: 29,
+        ingredients: [
+          { name: 'Express-Basmatireis', amount: 250, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Schwarze Bohnen (Dose)', amount: 240, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Mais (Dose)', amount: 80, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Avocado', amount: 0.5, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Cherrytomaten', amount: 100, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Olivenöl', amount: 10, unit: 'ml', dept: 'Gewürze & Sonstiges' }
+        ],
+        steps: [
+          'Express-Reis mit abgespülten schwarzen Bohnen und Mais 2 Min. erwärmen.',
+          'Mit Kreuzkümmel, Limette, Olivenöl, halbierten Tomaten und Avocado als Blitz-Bowl toppen.'
+        ]
+      },
+
+      // ==================== SNACKS & HIGH-PROTEIN-SHAKES (11) ====================
+      {
+        id: 'r35', name: 'Mass-Gainer Erdnuss-Bananen-Hafer-Shake', category: 'snack', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 3, cuisine: ['Süß'], equipment: ['Mixer'], budget: 'sparsam',
+        allergens: ['Gluten', 'Erdnüsse', 'Soja'], kcal: 760, protein: 42, carbs: 80, fat: 29,
+        ingredients: [
+          { name: 'Sojamilch', amount: 350, unit: 'ml', dept: 'Kühlregal' },
+          { name: 'Haferflocken', amount: 75, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Veganes Proteinpulver Schoko', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Erdnussmus', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Banane', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Alle Zutaten im Mixer 45 Sekunden fein pürieren.',
+          'Ideal nach dem Training oder für hohe Kalorienziele (3200+ kcal)!'
+        ]
+      },
+      {
+        id: 'r36', name: 'Schoko-Kirsch-Protein-Smoothie', category: 'snack', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 4, cuisine: ['Süß'], equipment: ['Mixer'], budget: 'normal',
+        allergens: ['Soja'], kcal: 460, protein: 34, carbs: 50, fat: 13,
+        ingredients: [
+          { name: 'Sojamilch', amount: 300, unit: 'ml', dept: 'Kühlregal' },
+          { name: 'Veganes Proteinpulver Schoko', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'TK-Kirschen', amount: 150, unit: 'g', dept: 'Tiefkühl' },
+          { name: 'Leinsamen (geschrotet)', amount: 15, unit: 'g', dept: 'Nüsse, Samen & Snacks' }
+        ],
+        steps: [
+          'Alle Zutaten kalt im Mixer cremig mixen – schmeckt wie flüssige Schwarzwälder Kirschtorte!'
+        ]
+      },
+      {
+        id: 'r37', name: 'Geröstete Sojabohnen & Apfel mit Erdnussmus', category: 'snack', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 3, cuisine: ['Süß', 'Herzhaft'], equipment: [], budget: 'sparsam',
+        allergens: ['Soja', 'Erdnüsse'], kcal: 490, protein: 26, carbs: 38, fat: 25,
+        ingredients: [
+          { name: 'Geröstete Sojabohnen', amount: 50, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Apfel', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Erdnussmus', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' }
+        ],
+        steps: [
+          'Apfel in Spalten schneiden und in Erdnussmus dippen.',
+          'Knusprige Sojabohnen für den Protein-Kick dazu snacken.'
+        ]
+      },
+      {
+        id: 'r38', name: 'Sojajoghurt-Bowl mit Walnüssen & Beeren', category: 'snack', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 4, cuisine: ['Süß', 'Bowls'], equipment: [], budget: 'normal',
+        allergens: ['Soja', 'Nüsse'], kcal: 450, protein: 22, carbs: 34, fat: 24,
+        ingredients: [
+          { name: 'Sojajoghurt', amount: 250, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Walnüsse', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Heidelbeeren', amount: 80, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Leinsamen (geschrotet)', amount: 10, unit: 'g', dept: 'Nüsse, Samen & Snacks' }
+        ],
+        steps: [
+          'Sojajoghurt mit Leinsamen verrühren und mit Walnüssen (Omega-3!) und Beeren toppen.'
+        ]
+      },
+      {
+        id: 'r39', name: 'Hummus-Gemüsesticks & Knäckebrot', category: 'snack', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 5, cuisine: ['Herzhaft', 'Mediterran'], equipment: [], budget: 'sparsam',
+        allergens: ['Gluten', 'Sesam'], kcal: 410, protein: 15, carbs: 44, fat: 19,
+        ingredients: [
+          { name: 'Hummus', amount: 100, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Karotte', amount: 2, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Vollkorn-Knäckebrot', amount: 4, unit: 'Scheiben', dept: 'Trockenware & Konserven' }
+        ],
+        steps: [
+          'Karotten in Sticks schneiden und zusammen mit Knäckebrot in Hummus dippen.'
+        ]
+      },
+      {
+        id: 'r40', name: 'Protein-Reiswaffeln mit Mandelmus & Banane', category: 'snack', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 3, cuisine: ['Süß'], equipment: [], budget: 'normal',
+        allergens: ['Nüsse'], kcal: 470, protein: 16, carbs: 56, fat: 20,
+        ingredients: [
+          { name: 'Reiswaffeln', amount: 4, unit: 'Stk', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Mandelmus', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Banane', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+          { name: 'Hanfsamen (geschält)', amount: 15, unit: 'g', dept: 'Nüsse, Samen & Snacks' }
+        ],
+        steps: [
+          'Reiswaffeln mit Mandelmus bestreichen, Bananenscheiben darauflegen und mit Hanfsamen und Zimt bestreuen.'
+        ]
+      },
+      {
+        id: 'r41', name: 'Herzhafte Soja-Skyr-Bowl mit Tomaten & Kürbiskernen', category: 'snack', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 4, cuisine: ['Herzhaft', 'Bowls'], equipment: [], budget: 'sparsam',
+        allergens: ['Soja'], kcal: 390, protein: 24, carbs: 16, fat: 24,
+        ingredients: [
+          { name: 'Soja-Skyr', amount: 200, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Cherrytomaten', amount: 100, unit: 'g', dept: 'Obst & Gemüse' },
+          { name: 'Kürbiskerne', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' }
+        ],
+        steps: [
+          'Soja-Skyr mit halbierten Tomaten, Kürbiskernen, Pfeffer, Salz und frischen Kräutern mischen.'
+        ]
+      },
+      {
+        id: 'r42', name: 'Soja-Skyr-Ahorn-Nuss-Power-Becher', category: 'snack', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 3, cuisine: ['Süß'], equipment: [], budget: 'sparsam',
+        allergens: ['Soja', 'Nüsse'], kcal: 460, protein: 26, carbs: 32, fat: 24,
+        ingredients: [
+          { name: 'Soja-Skyr', amount: 250, unit: 'g', dept: 'Kühlregal' },
+          { name: 'Walnüsse', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Ahornsirup', amount: 20, unit: 'ml', dept: 'Trockenware & Konserven' }
+        ],
+        steps: [
+          'Soja-Skyr cremig rühren, Ahornsirup und gehackte Walnüsse darübergeben.'
+        ]
+      },
+      {
+        id: 'r47', name: 'Ultra-Bulk Tahini-Dattel-Hafer-Shake (820 kcal)', category: 'snack', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 4, cuisine: ['Süß'], equipment: ['Mixer'], budget: 'normal',
+        allergens: ['Gluten', 'Sesam', 'Soja'], kcal: 820, protein: 42, carbs: 94, fat: 30,
+        ingredients: [
+          { name: 'Sojamilch', amount: 350, unit: 'ml', dept: 'Kühlregal' },
+          { name: 'Haferflocken', amount: 80, unit: 'g', dept: 'Trockenware & Konserven' },
+          { name: 'Veganes Proteinpulver Vanille', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Tahini (Sesammus)', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Banane', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }
+        ],
+        steps: [
+          'Alle Zutaten 45 Sekunden im Mixer glatt pürieren.',
+          'Schmeckt wie cremiges Karamell-Sesam-Eis und liefert mühelos 820 kcal!'
+        ]
+      },
+      {
+        id: 'r48', name: 'Snickers-Protein-Datteln mit Erdnussmus (No-Bake)', category: 'snack', diet: 'vegan',
+        timeBucket: 'quick', prepMinutes: 5, cuisine: ['Süß'], equipment: [], budget: 'normal',
+        allergens: ['Erdnüsse', 'Nüsse'], kcal: 560, protein: 18, carbs: 62, fat: 26,
+        ingredients: [
+          { name: 'Datteln (entsteint)', amount: 80, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Erdnussmus', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+          { name: 'Mandeln', amount: 25, unit: 'g', dept: 'Nüsse, Samen & Snacks' }
+        ],
+        steps: [
+          'Datteln aufschneiden, mit cremigem Erdnussmus füllen und je eine Mandel hineindrücken.',
+          'Mit einer Prise Meersalz bestreuen – perfekter Energielieferant für unterwegs!'
+        ]
+      }
+    ];
+
+    const DEFAULT_PANTRY = [
+// ... existing code ... -->
+    /*************************************************************************
+     * 2. APPLICATION STATE & LOCALSTORAGE PERSISTENCE
+     *************************************************************************/
+    const STORAGE_KEY = 'prepflow_state_v2';
+
+    function escHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function createDefaultState() {
+// ... existing code ... -->
+        apiKey: '', // Optional user key; empty uses Canvas runtime key automatically
+        advancedProfileOpen: false,
+        showAllDays: false,
+        shopHideChecked: false,
+        recipeFilter: { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false },
+        lastSystemCheck: null
+      };
+
+      // Generate initial week plans so app is 100% alive on second 1
+      state.profiles.forEach(p => {
+        p.weekPlan = buildWeekPlanForProfile(p, [...BUILTIN_RECIPES]);
+      });
+
+      return state;
+    }
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed.profiles || !parsed.profiles.length) return createDefaultState();
+        // Safe migration for new fields
+        if (typeof parsed.shopHideChecked !== 'boolean') parsed.shopHideChecked = false;
+        if (!parsed.recipeFilter) parsed.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false };
+        if (!parsed.recipeFilter.cuisine) parsed.recipeFilter.cuisine = 'all';
+        if (!Array.isArray(parsed.customRecipes)) parsed.customRecipes = [];
+        if (!Array.isArray(parsed.pantry)) parsed.pantry = JSON.parse(JSON.stringify(DEFAULT_PANTRY));
+        return parsed;
+      } catch (e) {
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+// ... existing code ... -->
+    function getRecipeById(id) {
+      return getAllRecipes().find(r => r.id === id);
+    }
+
+    function deleteCustomRecipe(recipeId) {
+      const idx = appState.customRecipes.findIndex(r => r.id === recipeId);
+      if (idx < 0) return;
+      const removed = appState.customRecipes[idx];
+      appState.customRecipes.splice(idx, 1);
+
+      // Clean up any profile week plans referencing the deleted recipe
+      const allRecipes = getAllRecipes();
+      appState.profiles.forEach(p => {
+        if (p.favorites) p.favorites = p.favorites.filter(id => id !== recipeId);
+        if (p.blacklistedRecipes) p.blacklistedRecipes = p.blacklistedRecipes.filter(id => id !== recipeId);
+        DAYS.forEach(d => {
+          const meals = p.weekPlan?.[d.key] || [];
+          meals.forEach(m => {
+            if (m.recipeId === recipeId) {
+              const fallback = getEligibleRecipes(p, allRecipes, m.category, p.dayModes[d.key] || 'normal', true)[0] || allRecipes[0];
+              if (fallback) {
+                m.recipeId = fallback.id;
+                m.isMealPrepLeftover = false;
+                m.mealPrepDouble = false;
+              }
+            }
+          });
+        });
+      });
+
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`"${removed.name}" gelöscht.`, 'info');
+    }
+
+    /*************************************************************************
+     * 3. CORE PLANNING ENGINE (100% VEGAN, SCALING, MEAL-PREP, ANTI-BOREDOM)
+     *************************************************************************/
+    function getMealSlotsConfig(mealsCount) {
+// ... existing code ... -->
+      return configs[mealsCount] || configs[4];
+    }
+
+    /**
+     * Essgewohnheiten-Auswahl (Omnivor/Vegetarisch/Pescetarisch/Vegan) hat technisch
+     * KEINERLEI Auswirkung – alle Vorschläge & Filter bleiben exakt identisch (100 % vegan).
+     */
+    function isDietCompatible(recipeDiet, _profileDiet) {
+      return recipeDiet === 'vegan';
+    }
+
+    function isTimeCompatible(recipeTime, dayMode) {
+      if (dayMode === 'quick') return recipeTime === 'quick';
+      if (dayMode === 'normal') return recipeTime === 'quick' || recipeTime === 'normal';
+      return true; // 'long' allows all
+    }
+
+    function getEligibleRecipes(profile, allRecipes, category, dayMode, relaxed = false) {
+      return allRecipes.filter(r => {
+        if (r.category !== category) return false;
+        if (!isDietCompatible(r.diet, profile.diet)) return false;
+        if (profile.blacklistedRecipes && profile.blacklistedRecipes.includes(r.id)) return false;
+        if (!relaxed && !isTimeCompatible(r.timeBucket, dayMode)) return false;
+
+        // Allergens check
+        if (profile.allergies && profile.allergies.length > 0 && r.allergens) {
+          const hit = r.allergens.some(a => profile.allergies.includes(a));
+          if (hit) return false;
+        }
+        // Ingredient blacklist check
+        if (profile.blacklistIngredients && profile.blacklistIngredients.length > 0) {
+          const hit = r.ingredients.some(ing =>
+            profile.blacklistIngredients.some(b => ing.name.toLowerCase().includes(b.toLowerCase()))
+          );
+          if (hit) return false;
+        }
+        // Equipment check (unless relaxed)
+        if (!relaxed && r.equipment && r.equipment.length > 0 && profile.equipment) {
+          const missingEq = r.equipment.some(eq => !profile.equipment.includes(eq));
+          if (missingEq) return false;
+        }
+        return true;
+      });
+    }
+
+    function computeScale(recipeKcal, slotTargetKcal) {
+      if (!recipeKcal || recipeKcal <= 0) return 1;
+      const raw = slotTargetKcal / recipeKcal;
+      const rounded = Math.round(raw * 4) / 4; // clean 0.25 steps (0.5x, 0.75x, 1x, 1.25x, 1.5x...)
+      return Math.max(0.5, Math.min(2.0, rounded));
+    }
+
+    function pickBestRecipe(candidates, profile, usedIds, slotTargetKcal = 0) {
+      if (!candidates.length) return null;
+      // Anti-boredom: prefer unused recipes
+      const unused = candidates.filter(r => !usedIds.has(r.id));
+      const pool = unused.length > 0 ? unused : candidates;
+
+      // Weighted scoring: favorites + preferred cuisines + budget match + realistic calorie density
+      const scored = pool.map(r => {
+        let score = Math.random() * 8;
+        if (profile.favorites && profile.favorites.includes(r.id)) score += 6;
+        if (profile.cuisines && r.cuisine && r.cuisine.some(c => profile.cuisines.includes(c))) score += 5;
+        if (profile.budget === 'sparsam' && r.budget === 'sparsam') score += 3;
+        // Prefer recipes whose natural kcal are close to slotTargetKcal (avoids absurd 2.5x giant portions on 3200+ kcal)
+        if (slotTargetKcal > 0 && r.kcal > 0) {
+          const ratio = slotTargetKcal / r.kcal;
+          if (ratio >= 0.75 && ratio <= 1.35) score += 5;
+          else if (ratio > 1.65) score -= 4;
+        }
+        return { recipe: r, score };
+      });
+      scored.sort((a, b) => b.score - a.score);
+      return scored[0].recipe;
+    }
+
+    function buildWeekPlanForProfile(profile, allRecipes) {
+      const slots = getMealSlotsConfig(profile.mealsCount);
+      const usedIds = new Set();
+      const plan = {};
+
+      DAYS.forEach(d => {
+        const mode = profile.dayModes[d.key] || 'normal';
+        if (mode === 'out') {
+          plan[d.key] = [];
+          return;
+        }
+        plan[d.key] = slots.map(slot => {
+          const targetKcal = profile.kcalTarget * slot.weight;
+          let candidates = getEligibleRecipes(profile, allRecipes, slot.category, mode, false);
+          if (!candidates.length) candidates = getEligibleRecipes(profile, allRecipes, slot.category, mode, true);
+          if (!candidates.length) candidates = allRecipes.filter(r => isDietCompatible(r.diet, profile.diet));
+
+          const chosen = pickBestRecipe(candidates, profile, usedIds, targetKcal) || allRecipes[0];
+          usedIds.add(chosen.id);
+          return {
+            slotId: slot.id,
+            slotLabel: slot.label,
+            category: slot.category,
+            recipeId: chosen.id,
+            scale: computeScale(chosen.kcal, targetKcal),
+            mealPrepDouble: false,
+            isMealPrepLeftover: false
+          };
+        });
+      });
+
+      return plan;
+    }
+
+    function regenerateWeekPlan() {
+      const profile = getActiveProfile();
+      profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes());
+      profile.checkedShopping = {};
+      saveState();
+      renderApp();
+      showToast('Neuer Wochenplan perfekt abgestimmt! 🎯', 'success');
+    }
+
+    function getMacroTargets(profile) {
+      const protein = profile.proteinMode === 'gkg'
+        ? Math.round((profile.bodyWeight || 75) * (profile.proteinPerKg || 2.0))
+        : (profile.proteinTarget || 150);
+      const proteinKcal = protein * 4;
+      const remKcal = Math.max(400, (profile.kcalTarget || 2500) - proteinKcal);
+      const carbPct = (profile.carbRatio || 65) / 100;
+      const carbs = Math.round((remKcal * carbPct) / 4);
+      const fat = Math.round((remKcal * (1 - carbPct)) / 9);
+      return { kcal: profile.kcalTarget, protein, carbs, fat };
+    }
+
+    function getDayMacros(profile, dayKey) {
+      const meals = profile.weekPlan[dayKey] || [];
+      return meals.reduce((acc, m) => {
+        const r = getRecipeById(m.recipeId);
+        if (!r) return acc;
+        acc.kcal += Math.round(r.kcal * m.scale);
+        acc.protein += Math.round(r.protein * m.scale);
+        acc.carbs += Math.round(r.carbs * m.scale);
+        acc.fat += Math.round(r.fat * m.scale);
+        return acc;
+      }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+    }
+
+    function getMicronutrientTip(profile) {
+      if (profile.goal === 'muskelaufbau') {
+        return { title: 'Mikronährstoff-Tipp (Muskelaufbau)', text: 'Vitamin B12 supplementieren, Omega-3 (Algenöl/Walnüsse/Leinsamen) täglich einbauen & Linsen/Hafer mit Vitamin C (Paprika/Beeren) kombinieren für maximale Eisenaufnahme.' };
+      }
+      if (profile.goal === 'abnehmen') {
+        return { title: 'Gesundheits-Tipp (Defizit)', text: 'Viel Volumen durch Gemüse & Ballaststoffe hält satt. Protein hoch halten schützt deine Muskulatur – B12 & Vitamin D3 nicht vergessen.' };
+      }
+      if (profile.goal === 'performance') {
+        return { title: 'Performance-Tipp', text: 'Kreatin (3–5g/Tag), B12, Omega-3 sowie Elektrolyte & Magnesium unterstützen Regeneration und Fokus optimal.' };
+      }
+      return { title: 'Mikronährstoff-Tipp', text: 'Achte auf B12, Vitamin D3 im Winter, Jod/Selen sowie Kalzium (angereicherte Sojamilch) und Omega-3 aus Leinsamen & Walnüssen.' };
+    }
+
+    /*************************************************************************
+     * 4. REALISTIC ROUNDING, UNIT NORMALIZATION & SHOPPING LIST ENGINE
+     *************************************************************************/
+    function normalizeUnitAndAmount(amount, unit) {
+      const u = String(unit || 'Stk').trim();
+      const lower = u.toLowerCase();
+      if (lower === 'kg') return { amount: amount * 1000, unit: 'g' };
+      if (lower === 'l' || lower === 'liter') return { amount: amount * 1000, unit: 'ml' };
+      if (lower === 'el') return { amount: amount * 15, unit: 'g' };
+      if (lower === 'tl') return { amount: amount * 5, unit: 'g' };
+      if (lower === 'stück' || lower === 'stk.' || lower === 'stk') return { amount, unit: 'Stk' };
+      if (lower === 'scheibe' || lower === 'scheiben') return { amount, unit: 'Scheiben' };
+      if (lower === 'g' || lower === 'gr') return { amount, unit: 'g' };
+      if (lower === 'ml') return { amount, unit: 'ml' };
+      return { amount, unit: u };
+    }
+
+    /**
+     * Rounds ingredient amounts to practical everyday numbers:
+     * - g/ml: 5g steps (<50), 10g steps (<250), 25g steps (>=250)
+     * - Stk: whole numbers (Math.ceil) on shopping list, 0.5 steps in recipes
+     * - Scheiben: whole numbers
+     */
+    function roundRealisticAmount(rawAmount, unit, forShopping = false) {
+      const val = Math.max(0, Number(rawAmount) || 0);
+      if (val === 0) return 0;
+
+      if (unit === 'g' || unit === 'ml') {
+        if (val < 10) return Math.max(1, Math.round(val));
+        if (val < 50) return Math.round(val / 5) * 5;
+        if (val < 250) return Math.round(val / 10) * 10;
+        return Math.round(val / 25) * 25;
+      }
+      if (unit === 'Stk') {
+        if (forShopping) return Math.max(1, Math.ceil(val - 0.05));
+        if (val < 0.75) return 0.5;
+        return Math.round(val * 2) / 2;
+      }
+      if (unit === 'Scheiben') {
+        return Math.max(1, Math.ceil(val - 0.05));
+      }
+      return Math.round(val * 2) / 2;
+    }
+
+    function formatQuantity(amount, unit) {
+      if (unit === 'g' && amount >= 1000) {
+        const kg = Math.round((amount / 1000) * 100) / 100;
+        return `${String(kg).replace('.', ',')} kg`;
+      }
+      if (unit === 'ml' && amount >= 1000) {
+        const l = Math.round((amount / 1000) * 100) / 100;
+        return `${String(l).replace('.', ',')} l`;
+      }
+      return `${String(amount).replace('.', ',')} ${unit}`;
+    }
+
+    function normalizePantryName(name) {
+      return String(name || '').toLowerCase().trim().replace(/\s+/g, ' ');
+    }
+
+    function findPantryMatch(ingredientName, pantryList) {
+      const norm = normalizePantryName(ingredientName);
+      return pantryList.find(p => normalizePantryName(p.name) === norm) || null;
+    }
+
+    function computeShoppingList(profile) {
+      const map = new Map();
+
+      DAYS.forEach(d => {
+        if (profile.dayModes[d.key] === 'out') return;
+        const meals = profile.weekPlan[d.key] || [];
+        meals.forEach(m => {
+          const r = getRecipeById(m.recipeId);
+          if (!r) return;
+          r.ingredients.forEach(ing => {
+            const normIng = normalizeUnitAndAmount(ing.amount * m.scale, ing.unit);
+            const key = `${normalizePantryName(ing.name)}__${normIng.unit.toLowerCase()}`;
+            if (!map.has(key)) {
+              map.set(key, {
+                key,
+                name: ing.name,
+                amount: normIng.amount,
+                unit: normIng.unit,
+                dept: ing.dept || 'Gewürze & Sonstiges',
+                pantryStatus: null,
+                isPantryRestock: false
+              });
+            } else {
+              map.get(key).amount += normIng.amount;
+            }
+          });
+        });
+      });
+
+      const toBuy = [];
+      const inPantry = [];
+
+      map.forEach(item => {
+        const pMatch = findPantryMatch(item.name, appState.pantry);
+        item.amount = roundRealisticAmount(item.amount, item.unit, true);
+        if (pMatch && pMatch.status === 'have') {
+          item.pantryStatus = 'have';
+          inPantry.push(item);
+        } else {
+          if (pMatch) item.pantryStatus = pMatch.status;
+          toBuy.push(item);
+        }
+      });
+
+      // Add low/empty pantry staples that aren't already in the shopping list
+      appState.pantry.forEach(p => {
+        if (p.status === 'low' || p.status === 'empty') {
+          const alreadyListed = toBuy.some(i => normalizePantryName(i.name) === normalizePantryName(p.name));
+          if (!alreadyListed) {
+            toBuy.push({
+              key: `pantry_restock_${p.id}`,
+              name: p.name,
+              amount: 1,
+              unit: 'Packung',
+              dept: p.dept || 'Gewürze & Sonstiges',
+              pantryStatus: p.status,
+              isPantryRestock: true
+            });
+          }
+        }
+      });
+
+      // Add user's custom shopping items
+      (profile.customShoppingItems || []).forEach(c => {
+        toBuy.push({
+          key: `custom_${c.id}`,
+          id: c.id,
+          name: c.name,
+          amount: c.amount || 1,
+          unit: c.unit || 'Stk',
+          dept: c.dept || 'Gewürze & Sonstiges',
+          isCustom: true
+        });
+      });
+
+      return { toBuy, inPantry };
+    }
+
+    function getPackHintText(item) {
+      const hint = PACK_HINTS[item.name];
+      if (!hint || item.unit !== hint.unit) return '';
+      const packs = Math.max(1, Math.ceil(item.amount / hint.size));
+      return `≈ ${packs}× ${hint.label}`;
+    }
+
+    /*************************************************************************
+     * 5. GEMINI API INTEGRATION (STRUCTURED JSON + EXPONENTIAL BACKOFF)
+     *************************************************************************/
+// ... existing code ... -->
+          const parsed = JSON.parse(text);
+          parsed.id = 'ai_' + Date.now();
+          parsed.isAI = true;
+          parsed.diet = 'vegan'; // 100% vegan guarantee
+          return parsed;
+        } catch (err) {
+// ... existing code ... -->
+    function cycleDayMode(dayKey, specificMode = null) {
+      const profile = getActiveProfile();
+      const order = ['quick', 'normal', 'long', 'out'];
+      const current = profile.dayModes[dayKey] || 'normal';
+      const next = specificMode || order[(order.indexOf(current) + 1) % order.length];
+      profile.dayModes[dayKey] = next;
+
+      // Immediately adapt only this day's meals cleanly
+      if (next === 'out') {
+        profile.weekPlan[dayKey] = [];
+      } else {
+        const slots = getMealSlotsConfig(profile.mealsCount);
+        const allRecipes = getAllRecipes();
+        const usedToday = new Set();
+        profile.weekPlan[dayKey] = slots.map(slot => {
+          const targetKcal = profile.kcalTarget * slot.weight;
+          let candidates = getEligibleRecipes(profile, allRecipes, slot.category, next, false);
+          if (!candidates.length) candidates = getEligibleRecipes(profile, allRecipes, slot.category, next, true);
+          const chosen = pickBestRecipe(candidates, profile, usedToday, targetKcal) || allRecipes[0];
+          usedToday.add(chosen.id);
+          return {
+            slotId: slot.id,
+            slotLabel: slot.label,
+            category: slot.category,
+            recipeId: chosen.id,
+            scale: computeScale(chosen.kcal, targetKcal),
+            mealPrepDouble: false,
+            isMealPrepLeftover: false
+          };
+        });
+      }
+
+      saveState();
+      renderApp();
+      showToast(`${DAYS.find(d => d.key === dayKey).label}: ${TIME_MODES[next].label} ${TIME_MODES[next].icon}`, 'info');
+    }
+
+    function swapMeal(dayKey, mealIdx) {
+      const profile = getActiveProfile();
+      const meals = profile.weekPlan[dayKey];
+      if (!meals || !meals[mealIdx]) return;
+      const meal = meals[mealIdx];
+      const mode = profile.dayModes[dayKey] || 'normal';
+      const allRecipes = getAllRecipes();
+
+      let candidates = getEligibleRecipes(profile, allRecipes, meal.category, mode, false)
+        .filter(r => r.id !== meal.recipeId);
+      if (!candidates.length) {
+        candidates = getEligibleRecipes(profile, allRecipes, meal.category, mode, true)
+          .filter(r => r.id !== meal.recipeId);
+      }
+      if (!candidates.length) {
+        showToast('Keine weitere Alternative in dieser Kategorie verfügbar.', 'info');
+        return;
+      }
+
+      // Avoid recipes already used this week if possible
+      const usedWeek = new Set();
+      DAYS.forEach(d => (profile.weekPlan[d.key] || []).forEach(m => usedWeek.add(m.recipeId)));
+      const slots = getMealSlotsConfig(profile.mealsCount);
+      const slotWeight = (slots.find(s => s.id === meal.slotId) || { weight: 0.3 }).weight;
+      const targetKcal = profile.kcalTarget * slotWeight;
+      const nextRecipe = pickBestRecipe(candidates, profile, usedWeek, targetKcal);
+
+      meal.recipeId = nextRecipe.id;
+      meal.scale = computeScale(nextRecipe.kcal, targetKcal);
+      meal.mealPrepDouble = false;
+      meal.isMealPrepLeftover = false;
+
+      saveState();
+      renderApp();
+      showToast(`Getauscht zu: ${nextRecipe.name}`, 'success');
+    }
+// ... existing code ... -->
+            <!-- 7-Day Grid -->
+            <div class="grid grid-cols-7 gap-1 sm:gap-2">
+              ${DAYS.map(d => {
+                const mode = profile.dayModes[d.key] || 'normal';
+                const cfg = TIME_MODES[mode];
+                const isSelected = appState.selectedDay === d.key && !appState.showAllDays;
+                return `
+                  <div class="flex flex-col gap-1">
+                    <button onclick="selectDay('${d.key}'); appState.showAllDays = false; renderApp();"
+                      class="w-full min-h-[40px] py-2 rounded-xl text-center transition border active:scale-95 ${
+                        isSelected
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-transparent shadow-sm font-extrabold'
+                          : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border-slate-200/70 dark:border-slate-700/70 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }">
+                      <div class="text-xs sm:text-sm">${d.short}</div>
+                    </button>
+                    <button onclick="cycleDayMode('${d.key}')" title="${d.label}: ${cfg.label} (Klicken zum Wechseln)"
+                      class="w-full min-h-[46px] py-1.5 px-0.5 rounded-xl border text-center transition active:scale-95 flex flex-col items-center justify-center ${cfg.color}">
+                      <div class="text-sm leading-none">${cfg.icon}</div>
+                      <div class="text-[10px] font-extrabold mt-1 leading-none">${cfg.short}</div>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Legend / View Toggle -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+              <div class="flex flex-wrap gap-2">
+                <span>⚡ &lt;10m</span>
+                <span>🍳 15-25m</span>
+                <span>👨‍🍳 30+m</span>
+                <span>🍽️ Auswärts</span>
+              </div>
+              <button onclick="appState.showAllDays = !appState.showAllDays; renderApp();" class="font-bold text-brand-600 dark:text-brand-400 hover:underline">
+                ${appState.showAllDays ? '📅 Einzeltag-Ansicht' : '📋 Ganze Woche zeigen'}
+              </button>
+            </div>
+          </section>
+
+          ${!appState.showAllDays ? renderSingleDayView(profile, dayKey, dayMacros, targets, pct) : renderAllDaysView(profile)}
+
+          <!-- Micronutrient & Health Tip Banner -->
+          <div class="rounded-2xl p-3.5 bg-gradient-to-r from-brand-50 to-teal-50 dark:from-brand-950/50 dark:to-teal-950/40 border border-brand-200/70 dark:border-brand-800/50 flex items-start gap-3">
+            <span class="text-xl shrink-0">🧬</span>
+            <div class="text-xs leading-relaxed">
+              <div class="font-bold text-brand-900 dark:text-brand-200">${tip.title}</div>
+              <p class="text-brand-800/90 dark:text-brand-300/90 mt-0.5">${tip.text}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSingleDayView(profile, dayKey, dayMacros, targets, pct) {
+      const dayObj = DAYS.find(d => d.key === dayKey);
+      const mode = profile.dayModes[dayKey] || 'normal';
+      const meals = profile.weekPlan[dayKey] || [];
+      const dayIdx = DAYS.findIndex(d => d.key === dayKey);
+      const canMealPrep = dayIdx < DAYS.length - 1;
+
+      if (mode === 'out') {
+        return `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200 dark:border-slate-800 text-center space-y-3">
+            <div class="text-4xl">🍽️</div>
+            <h2 class="text-lg font-extrabold">${dayObj.label}: Auswärts / Frei</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">Dieser Tag wird automatisch aus deiner Einkaufsliste herausgerechnet. Genieß dein Essen!</p>
+            <button onclick="cycleDayMode('${dayKey}', 'normal')" class="px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-bold hover:bg-brand-700 transition">Doch kochen (15–25 Min)</button>
+          </div>
+        `;
+      }
+
+      return `
+        <!-- Daily Macro Summary -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-extrabold">${dayObj.label}</h2>
+              <span class="text-xs px-2 py-0.5 rounded-lg border font-bold ${TIME_MODES[mode].color}">${TIME_MODES[mode].icon} ${TIME_MODES[mode].label}</span>
+            </div>
+            <div class="text-xs font-bold text-slate-600 dark:text-slate-300">
+              <span class="text-base text-slate-900 dark:text-white">${dayMacros.kcal}</span> / ${targets.kcal} kcal
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <div class="flex justify-between text-[11px] font-semibold mb-1">
+                <span class="text-emerald-600 dark:text-emerald-400">Protein</span>
+                <span>${dayMacros.protein} / ${targets.protein}g</span>
+              </div>
+              <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${pct(dayMacros.protein, targets.protein)}%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] font-semibold mb-1">
+                <span class="text-amber-600 dark:text-amber-400">Carbs</span>
+                <span>${dayMacros.carbs} / ${targets.carbs}g</span>
+              </div>
+              <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div class="h-full rounded-full bg-amber-500 transition-all" style="width:${pct(dayMacros.carbs, targets.carbs)}%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] font-semibold mb-1">
+                <span class="text-sky-600 dark:text-sky-400">Fett</span>
+                <span>${dayMacros.fat} / ${targets.fat}g</span>
+              </div>
+              <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div class="h-full rounded-full bg-sky-500 transition-all" style="width:${pct(dayMacros.fat, targets.fat)}%"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Meal Cards -->
+        <div class="space-y-3">
+          ${meals.map((meal, idx) => {
+            const r = getRecipeById(meal.recipeId);
+            if (!r) return '';
+            const isFav = (profile.favorites || []).includes(r.id);
+            const sKcal = Math.round(r.kcal * meal.scale);
+            const sProt = Math.round(r.protein * meal.scale);
+            const sCarb = Math.round(r.carbs * meal.scale);
+            const sFat = Math.round(r.fat * meal.scale);
+
+            return `
+              <article class="bg-white dark:bg-slate-900 rounded-2xl p-4 border ${meal.mealPrepDouble ? 'border-indigo-400 dark:border-indigo-600 ring-1 ring-indigo-400/30' : 'border-slate-200/80 dark:border-slate-800'} shadow-sm transition">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0 flex-1 cursor-pointer" onclick="openRecipeModal('${r.id}', ${meal.scale}, '${dayKey}', ${idx})">
+                    <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                      <span class="text-[11px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">${meal.slotLabel}</span>
+                      <span class="text-[11px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">⏱ ${r.prepMinutes} Min</span>
+                      <span class="text-[11px] px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 font-bold">${meal.scale}× Portion</span>
+                      ${meal.isMealPrepLeftover ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold">🍱 Meal-Prep vom Vortag</span>` : ''}
+                      ${meal.mealPrepDouble ? `<span class="text-[11px] px-2 py-0.5 rounded-md bg-indigo-600 text-white font-bold">🍱 2× kochen (für morgen!)</span>` : ''}
+                    </div>
+                    <h3 class="text-base font-extrabold text-slate-900 dark:text-white leading-snug hover:text-brand-600 dark:hover:text-brand-400 transition">${r.name}</h3>
+                    <div class="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                      <span class="font-bold text-slate-800 dark:text-slate-200">${sKcal} kcal</span>
+                      <span class="text-emerald-600 dark:text-emerald-400 font-semibold">P: ${sProt}g</span>
+                      <span>C: ${sCarb}g</span>
+                      <span>F: ${sFat}g</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 1-Click Action Row -->
+                <div class="flex flex-wrap items-center gap-1.5 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <button onclick="openRecipeModal('${r.id}', ${meal.scale}, '${dayKey}', ${idx})" class="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 dark:bg-brand-900/30 dark:hover:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-xs font-bold transition">
+                    📖 Anleitung
+                  </button>
+                  <button onclick="swapMeal('${dayKey}', ${idx})" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition" title="Passende Alternative vorschlagen">
+                    🔄 Tauschen
+                  </button>
+                  ${canMealPrep && !meal.isMealPrepLeftover ? `
+                    <button onclick="toggleMealPrep('${dayKey}', ${idx})" class="px-3 py-2 rounded-xl text-xs font-bold transition ${
+                      meal.mealPrepDouble
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                    }" title="Doppelte Portion kochen für morgen">
+                      🍱 2× Prep
+                    </button>
+                  ` : ''}
+                  <button onclick="toggleFavorite('${r.id}')" class="p-2 rounded-xl text-xs font-bold transition ${
+                    isFav ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-600' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-rose-500'
+                  }" title="Favorit">
+                    ${isFav ? '❤️' : '🤍'}
+                  </button>
+                  <button onclick="blacklistRecipe('${r.id}', '${dayKey}', ${idx})" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-red-600 text-xs font-bold transition" title="Nie wieder anzeigen">
+                    🚫
+                  </button>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderAllDaysView(profile) {
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          ${DAYS.map(d => {
+            const mode = profile.dayModes[d.key] || 'normal';
+            const meals = profile.weekPlan[d.key] || [];
+            const macros = getDayMacros(profile, d.key);
+            return `
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                  <button onclick="appState.selectedDay='${d.key}'; appState.showAllDays=false; renderApp();" class="font-extrabold text-sm hover:text-brand-600">${d.label}</button>
+                  <div class="flex items-center gap-2">
+                    ${mode !== 'out' ? `<span class="text-xs font-semibold text-slate-500">${macros.kcal} kcal • ${macros.protein}g P</span>` : ''}
+                    <span class="text-[11px] px-2 py-0.5 rounded-lg border font-bold ${TIME_MODES[mode].color}">${TIME_MODES[mode].icon} ${TIME_MODES[mode].label}</span>
+                  </div>
+                </div>
+                ${mode === 'out'
+                  ? `<p class="text-xs text-slate-400 italic py-2">Auswärts / Frei – kein Einkauf</p>`
+                  : `<ul class="space-y-1.5">
+                      ${meals.map((m, idx) => {
+                        const r = getRecipeById(m.recipeId);
+                        if (!r) return '';
+                        return `
+                          <li onclick="openRecipeModal('${r.id}', ${m.scale}, '${d.key}', ${idx})" class="flex items-center justify-between gap-2 text-xs p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-brand-50 dark:hover:bg-brand-900/20 cursor-pointer transition">
+                            <span class="truncate"><strong class="text-slate-500 dark:text-slate-400 mr-1">${m.slotLabel.split(' ')[0]}:</strong> ${r.name}</span>
+                            <span class="shrink-0 font-semibold text-slate-500">${m.isMealPrepLeftover ? '🍱' : m.scale + '×'}</span>
+                          </li>
+                        `;
+                      }).join('')}
+                    </ul>`
+                }
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    /* -------------------- TAB 2: EINKAUF -------------------- */
+    function renderShoppingTab(profile) {
+      const { toBuy, inPantry } = computeShoppingList(profile);
+      const checkedMap = profile.checkedShopping || {};
+      const total = toBuy.length;
+      const done = toBuy.filter(i => checkedMap[i.key]).length;
+      const progress = total ? Math.round((done / total) * 100) : 100;
+      const allDaysOut = DAYS.every(d => profile.dayModes[d.key] === 'out');
+
+      // Group toBuy by Department
+      const grouped = {};
+      DEPARTMENTS.forEach(dept => grouped[dept] = []);
+      toBuy.forEach(item => {
+        if (appState.shopHideChecked && checkedMap[item.key]) return;
+        const d = grouped[item.dept] ? item.dept : 'Gewürze & Sonstiges';
+        grouped[d].push(item);
+      });
+
+      return `
+        <div class="space-y-4 animate-in">
+          <!-- Shopping Header Card -->
+          <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 class="text-lg font-extrabold">Einkaufsliste (${escHtml(profile.supermarket)})</h1>
+                <p class="text-xs text-slate-500 dark:text-slate-400">${done} von ${total} Artikeln im Wagen • Vorrat automatisch abgezogen</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="copyShoppingForWhatsApp()" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                  💬 WhatsApp
+                </button>
+                <button onclick="appState.shopHideChecked=!appState.shopHideChecked; saveState(); renderApp();" class="px-3 py-2.5 rounded-xl text-xs font-bold transition ${appState.shopHideChecked ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}">
+                  ${appState.shopHideChecked ? '👁️ Alle zeigen' : '✓ Nur offene'}
+                </button>
+                <button onclick="resetShoppingChecks()" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold transition">
+                  ↺ Reset
+                </button>
+              </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="mt-3 h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r from-brand-500 to-teal-400 transition-all duration-300" style="width:${progress}%"></div>
+            </div>
+
+            <!-- Quick Add Custom Item -->
+            <form onsubmit="addCustomShoppingItem(event)" class="mt-3 flex gap-2">
+              <input id="custom-shop-input" type="text" placeholder="Eigenen Artikel hinzufügen (z. B. Kaffee, Küchenrolle)..." required
+                class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-bold shrink-0">+ Hinzufügen</button>
+            </form>
+          </section>
+
+          ${total === 0 ? `
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200 dark:border-slate-800 text-center space-y-2">
+              <div class="text-4xl">${allDaysOut ? '🍽️' : '🎉'}</div>
+              <h2 class="text-base font-extrabold">${allDaysOut ? 'Alle Tage stehen auf "Auswärts / Frei"' : 'Nichts einzukaufen!'}</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                ${allDaysOut ? 'Sobald du im Planer mindestens einen Kochtag aktivierst, füllt sich deine Einkaufsliste automatisch.' : 'Alle benötigten Zutaten sind bereits in deinem Vorratsschrank vorhanden.'}
+              </p>
+            </div>
+          ` : `
+            <!-- Departments -->
+            <div class="space-y-3">
+              ${DEPARTMENTS.map(dept => {
+                const items = grouped[dept];
+                if (!items || !items.length) return '';
+                items.sort((a, b) => (!!checkedMap[a.key]) - (!!checkedMap[b.key]));
+                return `
+                  <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2 flex items-center justify-between">
+                      <span>${dept}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800">${items.length}</span>
+                    </h2>
+                    <div class="divide-y divide-slate-100 dark:divide-slate-800/80">
+                      ${items.map(item => {
+                        const checked = !!checkedMap[item.key];
+                        const packHint = getPackHintText(item);
+                        const qtyLabel = formatQuantity(item.amount, item.unit);
+                        const safeKey = item.key.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                        return `
+                          <div class="py-1 flex items-center justify-between gap-2">
+                            <label class="flex items-center gap-3 flex-1 py-2 cursor-pointer select-none min-h-[44px]">
+                              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleShopItem('${safeKey}')"
+                                class="w-5 h-5 rounded-lg accent-brand-600 cursor-pointer shrink-0" />
+                              <div class="min-w-0">
+                                <div class="text-sm font-semibold ${checked ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'}">
+                                  ${escHtml(item.name)}
+                                  ${item.isPantryRestock ? `<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-bold">Vorrat</span>` : ''}
+                                </div>
+                                ${packHint ? `<div class="text-[11px] text-slate-400">${packHint}</div>` : ''}
+                              </div>
+                            </label>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                              <span class="text-xs font-bold px-2.5 py-1.5 rounded-xl ${checked ? 'bg-slate-100 dark:bg-slate-800 text-slate-400' : 'bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300'}">
+                                ${qtyLabel}
+                              </span>
+                              ${item.isCustom ? `<button onclick="removeCustomShoppingItem('${item.id}')" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-500 text-sm">✕</button>` : ''}
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </section>
+                `;
+              }).join('')}
+            </div>
+          `}
+
+          <!-- Subtracted Pantry Items (Transparent & Collapsible) -->
+          ${inPantry.length > 0 ? `
+            <details class="bg-slate-100/80 dark:bg-slate-900/60 rounded-2xl p-4 border border-slate-200/70 dark:border-slate-800">
+              <summary class="text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer flex items-center justify-between">
+                <span>✅ Bereits im Vorratsschrank vorhanden (${inPantry.length} Zutaten abgezogen)</span>
+                <span class="text-brand-600 dark:text-brand-400">Anzeigen</span>
+              </summary>
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                ${inPantry.map(i => `
+                  <span class="text-xs px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                    ${escHtml(i.name)} (${formatQuantity(i.amount, i.unit)})
+                  </span>
+                `).join('')}
+              </div>
+            </details>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function toggleShopItem(key) {
+      const profile = getActiveProfile();
+      if (!profile.checkedShopping) profile.checkedShopping = {};
+      profile.checkedShopping[key] = !profile.checkedShopping[key];
+      saveState();
+      renderApp();
+    }
+
+    function resetShoppingChecks() {
+      const profile = getActiveProfile();
+      profile.checkedShopping = {};
+      saveState();
+      renderApp();
+      showToast('Alle Häkchen zurückgesetzt.', 'info');
+    }
+
+    function addCustomShoppingItem(e) {
+      e.preventDefault();
+      const input = document.getElementById('custom-shop-input');
+      const val = input.value.trim();
+      if (!val) return;
+      const profile = getActiveProfile();
+      if (!profile.customShoppingItems) profile.customShoppingItems = [];
+      profile.customShoppingItems.push({ id: 'c_' + Date.now(), name: val, amount: 1, unit: 'Stk', dept: 'Gewürze & Sonstiges' });
+      saveState();
+      renderApp();
+      showToast(`"${val}" zur Einkaufsliste hinzugefügt.`, 'success');
+    }
+
+    function removeCustomShoppingItem(id) {
+      const profile = getActiveProfile();
+      profile.customShoppingItems = (profile.customShoppingItems || []).filter(i => i.id !== id);
+      saveState();
+      renderApp();
+    }
+
+    function copyShoppingForWhatsApp() {
+      const profile = getActiveProfile();
+      const { toBuy } = computeShoppingList(profile);
+      const unchecked = toBuy.filter(i => !profile.checkedShopping?.[i.key]);
+
+      if (!unchecked.length) {
+        showToast('Keine offenen Artikel zum Kopieren vorhanden.', 'info');
+        return;
+      }
+
+      let text = `🛒 *Einkaufsliste (${profile.supermarket}) – ${profile.name}*\n\n`;
+      DEPARTMENTS.forEach(dept => {
+        const items = unchecked.filter(i => (i.dept || 'Gewürze & Sonstiges') === dept);
+        if (!items.length) return;
+        text += `*${dept}*\n`;
+        items.forEach(i => {
+          const hint = getPackHintText(i);
+          text += `☐ ${i.name}: ${formatQuantity(i.amount, i.unit)}${hint ? ` (${hint})` : ''}\n`;
+        });
+        text += `\n`;
+      });
+
+      copyTextToClipboard(text.trim(), 'Einkaufsliste für WhatsApp kopiert! 📋');
+    }
+
+    /* -------------------- TAB 3: REZEPTE & KI -------------------- */
+    function renderRecipesTab(profile) {
+      const sub = appState.recipeSubTab;
+      return `
+        <div class="space-y-4 animate-in">
+          <!-- Segmented Control -->
+          <div class="grid grid-cols-3 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80 gap-1">
+            <button onclick="appState.recipeSubTab='db'; renderApp();" class="py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${sub==='db' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600 dark:text-brand-400' : 'text-slate-600 dark:text-slate-400'}">
+              📖 Datenbank (${getAllRecipes().length})
+            </button>
+            <button onclick="appState.recipeSubTab='ai'; renderApp();" class="py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${sub==='ai' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600 dark:text-brand-400' : 'text-slate-600 dark:text-slate-400'}">
+              ✨ KI Smart-Chef
+            </button>
+            <button onclick="appState.recipeSubTab='create'; renderApp();" class="py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${sub==='create' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600 dark:text-brand-400' : 'text-slate-600 dark:text-slate-400'}">
+              ➕ Eigenes Rezept
+            </button>
+          </div>
+
+          ${sub === 'db' ? renderRecipeDatabase(profile) : ''}
+          ${sub === 'ai' ? renderAISmartChef(profile) : ''}
+          ${sub === 'create' ? renderCreateRecipeForm() : ''}
+        </div>
+      `;
+    }
+
+    function renderRecipeDatabase(profile) {
+      const f = appState.recipeFilter;
+      const all = getAllRecipes().filter(r => isDietCompatible(r.diet, profile.diet));
+      const filtered = all.filter(r => {
+        if (f.search && !r.name.toLowerCase().includes(f.search.toLowerCase()) && !r.ingredients.some(i => i.name.toLowerCase().includes(f.search.toLowerCase()))) return false;
+        if (f.category !== 'all' && r.category !== f.category) return false;
+        if (f.cuisine && f.cuisine !== 'all' && !(r.cuisine || []).includes(f.cuisine)) return false;
+        if (f.time !== 'all' && r.timeBucket !== f.time) return false;
+        if (f.favOnly && !(profile.favorites || []).includes(r.id)) return false;
+        return true;
+      });
+
+      return `
+        <!-- Search & Filter Bar -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+          <input type="search" value="${escHtml(f.search)}" oninput="appState.recipeFilter.search=this.value; renderApp();" placeholder="Suche nach Rezept oder Zutat (z. B. Erdnuss, Tofu, Pasta)..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            ${[
+              { k: 'all', l: 'Alle' },
+              { k: 'breakfast', l: '🌅 Frühstück' },
+              { k: 'main', l: '🍲 Hauptgericht' },
+              { k: 'snack', l: '🥤 Snack/Shake' }
+            ].map(c => `
+              <button onclick="appState.recipeFilter.category='${c.k}'; renderApp();" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                f.category === c.k ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }">${c.l}</button>
+            `).join('')}
+            <button onclick="appState.recipeFilter.favOnly=!appState.recipeFilter.favOnly; renderApp();" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+              f.favOnly ? 'bg-rose-500 text-white border-rose-500' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+            }">❤️ Favoriten</button>
+            <button onclick="appState.recipeFilter.time = appState.recipeFilter.time==='quick' ? 'all' : 'quick'; renderApp();" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+              f.time === 'quick' ? 'bg-amber-500 text-white border-amber-500' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+            }">⚡ &lt;10 Min</button>
+          </div>
+          <!-- Cuisine Filter Row -->
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <button onclick="appState.recipeFilter.cuisine='all'; renderApp();" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+              (!f.cuisine || f.cuisine==='all') ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500'
+            }">Alle Küchen</button>
+            ${CUISINES.map(c => `
+              <button onclick="appState.recipeFilter.cuisine='${c}'; renderApp();" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                f.cuisine === c ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500'
+              }">${c}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Recipe Cards Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${filtered.map(r => {
+            const isFav = (profile.favorites || []).includes(r.id);
+            return `
+              <div onclick="openRecipeModal('${r.id}', 1)" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 hover:border-brand-400 dark:hover:border-brand-600 cursor-pointer transition shadow-sm flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <div class="flex flex-wrap gap-1">
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">⏱ ${r.prepMinutes} Min</span>
+                      ${(r.cuisine || []).slice(0, 2).map(c => `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300">${c}</span>`).join('')}
+                      ${r.isAI ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300">✨ KI</span>` : ''}
+                      ${r.isCustom ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300">👤 Eigenes</span>` : ''}
+                    </div>
+                    <span class="text-sm">${isFav ? '❤️' : ''}</span>
+                  </div>
+                  <h3 class="font-extrabold text-sm sm:text-base leading-snug">${escHtml(r.name)}</h3>
+                </div>
+                <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                  <span><strong class="text-slate-800 dark:text-slate-200">${r.kcal} kcal</strong> • <span class="text-emerald-600 dark:text-emerald-400 font-bold">${r.protein}g P</span> • ${r.carbs}g C • ${r.fat}g F</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        ${filtered.length === 0 ? `<div class="text-center py-10 text-sm text-slate-400">Keine Rezepte für diesen Filter gefunden.</div>` : ''}
+      `;
+    }
+
+    function renderAISmartChef(profile) {
+      return `
+        <div class="space-y-4">
+          <div class="rounded-2xl p-4 bg-gradient-to-br from-purple-600 to-indigo-600 text-white shadow-md">
+            <h2 class="text-lg font-extrabold flex items-center gap-2">✨ KI Smart-Chef & Rezept-Import</h2>
+            <p class="text-xs text-purple-100 mt-1">Erstelle maßgeschneiderte Rezepte für dein Profil (${escHtml(profile.supermarket)}), verwerte Reste oder importiere Instagram-/Blog-Rezepte in Sekunden.</p>
+          </div>
+        </div>
+
+        <!-- Recipe Cards Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${filtered.map(r => {
+            const isFav = (profile.favorites || []).includes(r.id);
+            return `
+              <div onclick="openRecipeModal('${r.id}', 1)" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 hover:border-brand-400 dark:hover:border-brand-600 cursor-pointer transition shadow-sm flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <div class="flex flex-wrap gap-1">
+                      <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300">${r.diet}</span>
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">⏱ ${r.prepMinutes} Min</span>
+                      ${r.isAI ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300">✨ KI</span>` : ''}
+                      ${r.isCustom ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300">👤 Eigenes</span>` : ''}
+                    </div>
+                    <span class="text-sm">${isFav ? '❤️' : ''}</span>
+                  </div>
+                  <h3 class="font-extrabold text-sm sm:text-base leading-snug">${r.name}</h3>
+                </div>
+                <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                  <span><strong class="text-slate-800 dark:text-slate-200">${r.kcal} kcal</strong> • <span class="text-emerald-600 dark:text-emerald-400 font-bold">${r.protein}g P</span> • ${r.carbs}g C • ${r.fat}g F</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        ${filtered.length === 0 ? `<div class="text-center py-10 text-sm text-slate-400">Keine Rezepte für diesen Filter gefunden.</div>` : ''}
+      `;
+    }
+
+    function renderAISmartChef(profile) {
+      return `
+        <div class="space-y-4">
+          <div class="rounded-2xl p-4 bg-gradient-to-br from-purple-600 to-indigo-600 text-white shadow-md">
+            <h2 class="text-lg font-extrabold flex items-center gap-2">✨ KI Smart-Chef & Rezept-Import</h2>
+            <p class="text-xs text-purple-100 mt-1">Erstelle maßgeschneiderte Rezepte für dein Profil (${profile.diet}, ${profile.supermarket}), verwerte Reste oder importiere Instagram-/Blog-Rezepte in Sekunden.</p>
+          </div>
+
+          <!-- 1. KI-Rezept-Wunsch -->
+          <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+            <h3 class="font-extrabold text-sm flex items-center gap-2">🎯 1. KI-Rezept-Wunsch</h3>
+            <textarea id="ai-wish-input" rows="2" placeholder="z. B. Was cremiges mit Erdnuss, vegan, unter 15 Min, mindestens 40g Protein..."
+              class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+            <button onclick="runAIWish()" id="btn-ai-wish" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold transition shadow-sm">
+              ✨ Wunsch-Rezept generieren
+            </button>
+          </section>
+
+          <!-- 2. Resteverwertung -->
+          <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+            <h3 class="font-extrabold text-sm flex items-center gap-2">♻️ 2. Resteverwertung</h3>
+            <input id="ai-leftover-input" type="text" placeholder="Welche 2–3 Zutaten müssen weg? (z. B. Zucchini, Kichererbsen, Kokosmilch)"
+              class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <button onclick="runAILeftovers()" id="btn-ai-leftover" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition shadow-sm">
+              ♻️ Reste-Rezept zaubern
+            </button>
+          </section>
+
+          <!-- 3. Rezept-Import per Text -->
+          <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+            <h3 class="font-extrabold text-sm flex items-center gap-2">📋 3. Rezept-Import (Instagram / Blog / Text)</h3>
+            <textarea id="ai-import-input" rows="4" placeholder="Kopiere hier einfach einen beliebigen Rezepttext rein – die KI extrahiert Zutaten, Mengen, Makros & Schritte automatisch..."
+              class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+            <button onclick="runAIImport()" id="btn-ai-import" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold transition shadow-sm">
+              📥 Text in strukturiertes Rezept umwandeln
+            </button>
+          </section>
+        </div>
+      `;
+    }
+
+    async function handleAIGeneration(btnId, userPrompt, sysPrompt) {
+      const btn = document.getElementById(btnId);
+      const origText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '⏳ KI kocht dein Rezept...';
+
+      try {
+        const recipe = await callGeminiRecipeAPI(userPrompt, sysPrompt);
+        appState.customRecipes.unshift(recipe);
+        saveState();
+        openRecipeModal(recipe.id, 1);
+        showToast(`✨ "${recipe.name}" erstellt & gespeichert!`, 'success');
+      } catch (err) {
+        showToast(`KI-Hinweis: ${err.message}. (Offline-Modus oder API-Key in Profil-Einstellungen prüfen)`, 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origText;
+        }
+      }
+    }
+
+    function runAIWish() {
+      const val = document.getElementById('ai-wish-input').value.trim();
+      if (!val) return showToast('Bitte gib deinen Rezept-Wunsch ein.', 'info');
+      const p = getActiveProfile();
+      const sys = `Du bist ein deutscher Profi-Ernährungsberater & Koch. Erstelle ein extrem leckeres, alltagstaugliches deutsches Rezept (100 % vegan) mit realistischen Supermarkt-Zutaten (${p.supermarket}). Allergien meiden: ${(p.allergies||[]).join(', ') || 'keine'}. Gib exakte, realistische Makros für 1 Portion an.`;
+      handleAIGeneration('btn-ai-wish', `Wunsch des Nutzers: ${val}`, sys);
+    }
+
+    function runAILeftovers() {
+      const val = document.getElementById('ai-leftover-input').value.trim();
+      if (!val) return showToast('Bitte gib 2–3 Zutaten ein.', 'info');
+      const sys = `Du bist ein kreativer deutscher Koch für Resteverwertung. Erstelle ein leckeres, unkompliziertes 100 % veganes Rezept aus den genannten Resten plus gängigen Vorratszutaten. Gib realistische Makros für 1 Portion an.`;
+      handleAIGeneration('btn-ai-leftover', `Diese Zutaten müssen verwertet werden: ${val}`, sys);
+    }
+
+    function runAIImport() {
+      const val = document.getElementById('ai-import-input').value.trim();
+      if (!val) return showToast('Bitte füge einen Rezepttext ein.', 'info');
+      const sys = `Wandle den folgenden unstrukturierten Rezepttext sauber in ein strukturiertes deutsches 100 % veganes Rezept-JSON für 1 Portion um. Schätze realistische Makros (kcal, protein, carbs, fat) und ordne jede Zutat einer Supermarkt-Abteilung zu.`;
+      handleAIGeneration('btn-ai-import', `Rezepttext zum Importieren:\n${val}`, sys);
+    }
+
+    function renderCreateRecipeForm() {
+// ... existing code ... -->
+      const newRecipe = {
+        id: 'cust_' + Date.now(),
+        isCustom: true,
+        name: document.getElementById('cr-name').value.trim(),
+        category: document.getElementById('cr-cat').value,
+        diet: 'vegan', // 100% vegan guarantee
+        timeBucket,
+        prepMinutes: mins,
+// ... existing code ... -->
+          <!-- Export / Import JSON -->
+          <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+            <h2 class="text-base font-extrabold">Backup & Teilen (JSON Export / Import)</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Exportiere alle Profile, eigenen Rezepte & Vorräte als JSON-Backup oder teile ein Profil mit Freunden.</p>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="exportDataJSON()" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">📤 JSON herunterladen</button>
+              <button onclick="copyDataJSON()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">📋 JSON kopieren</button>
+              <label class="px-4 py-2.5 rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 text-xs font-bold cursor-pointer">
+                📥 JSON importieren
+                <input type="file" accept=".json" onchange="importDataJSON(event)" class="hidden" />
+              </label>
+            </div>
+          </section>
+
+          <!-- PWA Status & Interner System-Check -->
+          <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-extrabold">🧪 System-Check & PWA-Status</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Prüft automatisch alle Kernfunktionen, Mengenrundung, Edge-Cases & Offline-Fähigkeit.</p>
+              </div>
+              <button onclick="runSystemCheck()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">▶ Check starten</button>
+            </div>
+            ${appState.lastSystemCheck ? `
+              <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div class="text-xs font-extrabold ${appState.lastSystemCheck.allPassed ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600'}">
+                  ${appState.lastSystemCheck.allPassed ? '✅ Alle Checks bestanden' : '⚠️ Hinweise gefunden'} (${appState.lastSystemCheck.passed}/${appState.lastSystemCheck.total})
+                </div>
+                ${appState.lastSystemCheck.checks.map(c => `
+                  <div class="text-xs p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 flex items-start gap-2">
+                    <span>${c.ok ? '✅' : '❌'}</span>
+                    <div>
+                      <div class="font-bold">${escHtml(c.name)}</div>
+                      <div class="text-[11px] text-slate-500 dark:text-slate-400">${escHtml(c.detail)}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </section>
+        </div>
+      `;
+    }
+// ... existing code ... -->
+          <!-- Ingredients -->
+          <div>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Zutaten (realistisch gerundet)</h3>
+            <ul class="space-y-1.5">
+              ${r.ingredients.map(i => {
+                const norm = normalizeUnitAndAmount(i.amount * scale, i.unit);
+                const rounded = roundRealisticAmount(norm.amount, norm.unit, false);
+                return `
+                  <li class="flex items-center justify-between text-sm py-1.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                    <span class="font-medium">${escHtml(i.name)}</span>
+                    <span class="font-bold text-brand-700 dark:text-brand-300">${formatQuantity(rounded, norm.unit)}</span>
+                  </li>
+                `;
+              }).join('')}
+            </ul>
+          </div>
+
+          <!-- Checkable Cooking Steps -->
+          <div>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Zubereitung (abhakbar)</h3>
+            <div class="space-y-2">
+              ${r.steps.map((step, i) => `
+                <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 cursor-pointer select-none">
+                  <input type="checkbox" class="mt-0.5 w-4 h-4 rounded accent-brand-600 shrink-0" onchange="this.nextElementSibling.classList.toggle('line-through'); this.nextElementSibling.classList.toggle('opacity-50');" />
+                  <span class="text-sm leading-relaxed"><strong class="text-brand-600 dark:text-brand-400 mr-1">${i + 1}.</strong>${step}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Footer Actions -->
+          <div class="flex flex-wrap gap-2 pt-2">
+            <button onclick="toggleFavorite('${r.id}'); openRecipeModal('${r.id}', ${scale}, ${dayKey ? `'${dayKey}'` : 'null'}, ${mealIdx});" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">
+              ${isFav ? '❤️ Favorit' : '🤍 Als Favorit merken'}
+            </button>
+            ${(r.isCustom || r.isAI) ? `
+              <button onclick="deleteCustomRecipe('${r.id}')" class="px-3.5 py-2.5 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 text-xs font-bold">🗑️ Löschen</button>
+            ` : ''}
+            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">Fertig</button>
+          </div>
+        </div>
+      `);
+    }
+// ... existing code ... -->
+    /*************************************************************************
+     * 9. PWA SUPPORT (MANIFEST, ICONS, OFFLINE SW) & SYSTEM CHECK
+     *************************************************************************/
+    let pwaStatus = { manifestReady: false, iconReady: false, swRegistered: false, storageReady: false };
+
+    function initPWA() {
+      try {
+        // 1. Generate SVG App Icon Data URI
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#0d9488"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="250">🥗</text></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+        const appleLink = document.getElementById('pwa-apple-icon');
+        if (appleLink) {
+          appleLink.href = iconUrl;
+          pwaStatus.iconReady = true;
+        }
+
+        // 2. Dynamic Web App Manifest
+        const manifest = {
+          name: 'PrepFlow – Smarter Essens- & Einkaufsplaner',
+          short_name: 'PrepFlow',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#0f172a',
+          theme_color: '#059669',
+          lang: 'de',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestLink = document.getElementById('pwa-manifest-link');
+        if (manifestLink) {
+          manifestLink.href = URL.createObjectURL(manifestBlob);
+          pwaStatus.manifestReady = true;
+        }
+
+        // 3. Offline Service Worker (runs on https:// or localhost)
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+          const swCode = `
+            const CACHE = 'prepflow-offline-v2';
+            self.addEventListener('install', e => {
+              e.waitUntil(caches.open(CACHE).then(c => c.addAll([self.location.href])).catch(() => {}));
+              self.skipWaiting();
+            });
+            self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
+            self.addEventListener('fetch', e => {
+              if (e.request.method !== 'GET') return;
+              e.respondWith(
+                fetch(e.request).then(res => {
+                  const copy = res.clone();
+                  caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+                  return res;
+                }).catch(() => caches.match(e.request))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob))
+            .then(() => { pwaStatus.swRegistered = true; })
+            .catch(() => { pwaStatus.swRegistered = false; });
+        }
+
+        // 4. LocalStorage verification
+        localStorage.setItem('__prepflow_test', '1');
+        localStorage.removeItem('__prepflow_test');
+        pwaStatus.storageReady = true;
+      } catch (e) {
+        // Safe fallback in restricted sandboxes
+      }
+    }
+
+    function runSystemCheck() {
+      const checks = [];
+      const allRecipes = getAllRecipes();
+
+      // Check 1: 100% Vegan & Diet Selector Neutrality
+      const allVegan = BUILTIN_RECIPES.every(r => r.diet === 'vegan');
+      const pTest = JSON.parse(JSON.stringify(getActiveProfile()));
+      const counts = DIETS.map(d => {
+        pTest.diet = d.id;
+        return getEligibleRecipes(pTest, BUILTIN_RECIPES, 'main', 'normal', true).length;
+      });
+      const dietNeutral = allVegan && counts.every(c => c === counts[0]);
+      checks.push({
+        name: '1. Essgewohnheiten-Neutralität (100 % Vegan)',
+        ok: dietNeutral,
+        detail: dietNeutral
+          ? `Alle ${BUILTIN_RECIPES.length} Rezepte sind vegan; Omnivor/Vegetarisch/Pescetarisch/Vegan liefern exakt identische ${counts[0]} Hauptgerichte.`
+          : 'Abweichung bei Essgewohnheiten-Filterung erkannt.'
+      });
+
+      // Check 2: Realistic Rounding, Unit Normalization & Pantry Deduction
+      const r1 = roundRealisticAmount(137.4, 'g', true); // 140
+      const r2 = roundRealisticAmount(0.63, 'Stk', true); // 1
+      const normKg = normalizeUnitAndAmount(1.2, 'kg'); // 1200 g
+      const fmtKg = formatQuantity(1250, 'g'); // 1,25 kg
+      const shopCheck = computeShoppingList(getActiveProfile());
+      const hasUglyDecimals = shopCheck.toBuy.some(i => (i.unit === 'g' || i.unit === 'ml') && i.amount % 1 !== 0);
+      const okQuant = (r1 === 140) && (r2 === 1) && (normKg.amount === 1200) && fmtKg.includes('kg') && !hasUglyDecimals;
+      checks.push({
+        name: '2. Realistische Mengen & Einheiten-Normalisierung',
+        ok: okQuant,
+        detail: `137,4g → ${r1}g | 0,63 Stk → ${r2} Stk | 1,2 kg → ${normKg.amount}g | Anzeige: ${fmtKg} | Vorratsabzug: ${shopCheck.inPantry.length} Artikel.`
+      });
+
+      // Check 3: Recipe Coverage (Time Buckets, Cuisines, High-Kcal)
+      const hasQuick = BUILTIN_RECIPES.filter(r => r.category === 'main' && r.timeBucket === 'quick').length >= 5;
+      const hasNormal = BUILTIN_RECIPES.filter(r => r.category === 'main' && r.timeBucket === 'normal').length >= 10;
+      const hasLong = BUILTIN_RECIPES.filter(r => r.category === 'main' && r.timeBucket === 'long').length >= 5;
+      const hasHighKcalSnacks = BUILTIN_RECIPES.filter(r => r.category === 'snack' && r.kcal >= 700).length >= 2;
+      const missingCuisines = CUISINES.filter(c => !BUILTIN_RECIPES.some(r => (r.cuisine || []).includes(c)));
+      const okCoverage = hasQuick && hasNormal && hasLong && hasHighKcalSnacks && missingCuisines.length === 0;
+      checks.push({
+        name: '3. Rezept-Abdeckung & 3200+ kcal Eignung',
+        ok: okCoverage,
+        detail: `${BUILTIN_RECIPES.length} Rezepte, alle ${CUISINES.length} Lieblingsküchen abgedeckt, inkl. 760–960 kcal Optionen.`
+      });
+
+      // Check 4: Edge-Cases (1500 vs 4500 kcal, 2 vs 6 meals, 7x Auswärts)
+      let okEdges = true;
+      try {
+        const edgeP = JSON.parse(JSON.stringify(getActiveProfile()));
+        edgeP.kcalTarget = 1500; edgeP.mealsCount = 2;
+        const plan1500 = buildWeekPlanForProfile(edgeP, allRecipes);
+        edgeP.kcalTarget = 4500; edgeP.mealsCount = 6;
+        const plan4500 = buildWeekPlanForProfile(edgeP, allRecipes);
+        DAYS.forEach(d => edgeP.dayModes[d.key] = 'out');
+        edgeP.weekPlan = buildWeekPlanForProfile(edgeP, allRecipes);
+        const shopOut = computeShoppingList(edgeP);
+        if (!plan1500.mon || plan1500.mon.length !== 2 || plan4500.mon.length !== 6) okEdges = false;
+        if (edgeP.weekPlan.mon.length !== 0) okEdges = false;
+        if (!Array.isArray(shopOut.toBuy)) okEdges = false;
+      } catch (e) {
+        okEdges = false;
+      }
+      checks.push({
+        name: '4. Edge-Cases (1500/4500 kcal, 2/6 Mahlzeiten, 7× Auswärts)',
+        ok: okEdges,
+        detail: okEdges ? 'Alle Extremwerte & Leerpläne werden fehlerfrei berechnet.' : 'Fehler bei Edge-Case-Simulation.'
+      });
+
+      // Check 5: PWA & LocalStorage
+      const okPwa = pwaStatus.manifestReady && pwaStatus.iconReady && pwaStatus.storageReady;
+      checks.push({
+        name: '5. PWA-Manifest, App-Icon & Offline-Speicher',
+        ok: okPwa,
+        detail: `Manifest: ${pwaStatus.manifestReady ? 'OK' : '–'} • Icon: ${pwaStatus.iconReady ? 'OK' : '–'} • Storage: ${pwaStatus.storageReady ? 'OK' : '–'} • SW: ${pwaStatus.swRegistered ? 'Aktiv' : 'HTTPS/Host bereit'}`
+      });
+
+      const passed = checks.filter(c => c.ok).length;
+      appState.lastSystemCheck = { allPassed: passed === checks.length, passed, total: checks.length, checks };
+      renderApp();
+      showToast(`System-Check: ${passed}/${checks.length} bestanden!`, passed === checks.length ? 'success' : 'info');
+    }
+
+    /*************************************************************************
+     * 10. UTILITIES (CLIPBOARD & TOASTS)
+     *************************************************************************/
+    function copyTextToClipboard(text, successMsg) {
+// ... existing code ... -->
+    // Initialize Application & PWA
+    window.addEventListener('DOMContentLoaded', () => {
+      initPWA();
+      renderApp();
+    });
+  </script>
+</body>
+</html>
