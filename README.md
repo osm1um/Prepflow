@@ -5,7 +5,7 @@
 ## ⚡ Kurz & knapp (für Lesefaule)
 
 1. **Installieren:** Link oben im Browser öffnen → über das Menü (**Teilen `⬆️`** auf iPhone / **`⋮`** auf Android) **„Zum Home-/Startbildschirm“** wählen.
-2. **Loslegen:** Profil-Vorlage wählen (oder Kalorien/Mahlzeiten anpassen) → Wochenplan & Einkaufsliste sind in 20 Sekunden fertig.
+2. **Loslegen:** Erst kurz mit den Beispieldaten testen – oder unter **Profil → System** alles auf **Werkseinstellungen** setzen, eigene Vorlage wählen und in 20 Sekunden starten.
 3. **Alltag:** Im Supermarkt einhändig abhaken, Mensa/Auswärts mit 1 Tipp ausblenden, wichtige Gerichte per 🔒 fixieren.
 4. **Kein Haken:** Kostenlos, ohne Account, 100 % offline auf deinem Handy. *(Kassenbon-Scan & KI-Rezepte sind komplett optional.)*
 
@@ -50,6 +50,15 @@ PrepFlow läuft als Progressive Web App (PWA) direkt über den Browser – ganz 
 
 ---
 
+## 🚀 Erster Start: Ausprobieren oder direkt frisch loslegen?
+
+Beim ersten Öffnen lädt PrepFlow ein fertiges Beispiel-Setup, damit du nicht vor einer leeren Seite stehst. Du kannst selbst entscheiden, wie du startest:
+
+* **Option 1 – Erstmal unverbindlich ausprobieren:** Klick dich direkt durch den Wochenplan, tausche Gerichte, teste das Abhaken auf der Einkaufsliste und schau dir in Ruhe alle Funktionen an. Du kannst nichts kaputtmachen.
+* **Option 2 – Direkt sauber bei Null starten:** Wenn du sofort dein eigenes Setup nutzen willst, gehe unten rechts auf **Profil → Profile & System** und tippe zweimal auf **„Werkseinstellungen“** *(oder leere dort gezielt nur den Vorrat und Wochenplan)*. Wähle danach einfach deine passende Profil-Vorlage (Alltag, Sport oder Leicht), passe deine Mahlzeiten-Slots sowie Allergien an und starte direkt mit deiner echten Woche.
+
+---
+
 ## 🤖 Optional: KI-Funktionen aktivieren (Kassenbon-Scan & KI-Rezepte)
 
 > **Wichtig:** PrepFlow funktioniert **zu 100 % ohne API-Key und komplett offline**.  
@@ -64,6 +73,19 @@ PrepFlow läuft als Progressive Web App (PWA) direkt über den Browser – ganz 
 ### 2. Schlüssel in PrepFlow einpflegen
 1. Öffne **PrepFlow** und gehe unten rechts auf **Profil → Einstellungen / KI**.
 2. Füge deinen kopierten Schlüssel (`AIza...`) in das API-Key-Feld ein und tippe auf **Speichern**.
+3. Fertig – Kassenbon-Scan und KI-Rezeptgenerator sind sofort einsatzbereit.
+
+### 🛡️ Gut zu wissen (Kosten & Sicherheit)
+* **Keine Kostenfalle:** Solange du im Google AI Studio **keine Kreditkarte / Abrechnung** hinterlegst, bleibst du automatisch im kostenlosen Tarif. Falls ein Tageslimit erreicht ist, pausiert die KI-Funktion einfach bis zum nächsten Tag – es entstehen keine Kosten.
+* **Bleibt auf deinem Handy:** Dein API-Key wird ausschließlich lokal im Browser deines Geräts (`localStorage`) gespeichert und direkt zwischen deinem Handy und Google verwendet.
+* **Geheim halten:** Gib deinen persönlichen Schlüssel niemals an andere weiter und poste ihn nicht öffentlich.
+
+---
+
+## 🔒 Datenschutz & Offline-Speicherung
+
+* **Kein Server, kein Tracking:** Alle deine Profile, Wochenpläne, Vorräte und Einkaufslisten bleiben zu 100 % lokal auf deinem Gerät (`localStorage`).
+* **Hinweis:** Wenn du in deinem Browser alle Website-Daten/Cookies löschst, werden auch deine lokal gespeicherten Pläne zurückgesetzt.2. Füge deinen kopierten Schlüssel (`AIza...`) in das API-Key-Feld ein und tippe auf **Speichern**.
 3. Fertig – Kassenbon-Scan und KI-Rezeptgenerator sind sofort einsatzbereit.
 
 ### 🛡️ Gut zu wissen (Kosten & Sicherheit)
