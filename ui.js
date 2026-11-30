@@ -13,6 +13,7 @@ let devTapTimer = null;
 let wakeLockSentinel = null;
 let undoSnapshot = null;
 let undoTimer = null;
+let aiChefFeedback = null;
 let activeModalRecipe = {
   id: null,
   multiplier: 1,
@@ -836,7 +837,6 @@ function renderShoppingTab(profile, shopData, skipAnim) {
           </div>
         </div>
 
-        <!-- Zeitraum-Umschalter: Ganze Woche | Mo–Mi | Do–So -->
         <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
           ${Object.values(SHOP_RANGES).map(rg => `
             <button type="button" onclick="setShopRange('${rg.id}')" class="py-2 rounded-lg text-xs font-extrabold transition ${
@@ -1044,7 +1044,7 @@ function copyShoppingListWhatsApp() {
 }
 
 /*************************************************************************
- * 8. TAB 3: REZEPTE & KI (SUCHFELD-FIX, FAVORITEN-HERZ ❤️)
+ * 8. TAB 3: REZEPTE & KI (SUCHFELD-FIX, FAVORITEN-HERZ ❤️, KI-FEEDBACK)
  *************************************************************************/
 function renderRecipesTab(profile, skipAnim) {
   const sub = appState.recipeSubTab || 'db';
@@ -1176,8 +1176,33 @@ function renderRecipeDatabaseView(profile) {
   `;
 }
 
+function setAIChefFeedback(type, msg) {
+  aiChefFeedback = msg ? { type, msg } : null;
+  const box = document.getElementById('ai-chef-feedback');
+  if (!box) return;
+  if (!aiChefFeedback) {
+    box.className = 'hidden';
+    box.innerHTML = '';
+    return;
+  }
+  const styles = {
+    loading: 'p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-200 text-xs font-bold flex items-center gap-2',
+    error: 'p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 text-xs font-bold',
+    success: 'p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-bold'
+  };
+  box.className = styles[type] || styles.loading;
+  box.textContent = msg;
+}
+
 function renderAISmartChefView(profile) {
   const hasKey = !!(appState.apiKey && appState.apiKey.trim());
+  const fb = aiChefFeedback;
+  const fbStyles = {
+    loading: 'p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-200 text-xs font-bold',
+    error: 'p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 text-xs font-bold',
+    success: 'p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-bold'
+  };
+
   return `
     <div class="space-y-4">
       ${!hasKey ? `
@@ -1188,12 +1213,14 @@ function renderAISmartChefView(profile) {
         </div>
       ` : ''}
 
+      <div id="ai-chef-feedback" class="${fb ? (fbStyles[fb.type] || fbStyles.loading) : 'hidden'}">${fb ? escHtml(fb.msg) : ''}</div>
+
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
         <h2 class="text-sm font-extrabold">✨ 1. KI-Rezept-Wunsch</h2>
         <form onsubmit="runAIWish(event)" class="space-y-2">
           <input id="ai-wish-input" type="text" required placeholder="z. B. Was Cremiges mit Erdnuss, unter 15 Min, viel Protein"
             class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
-          <button type="submit" id="ai-wish-btn" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold">✨ Rezept generieren &amp; speichern</button>
+          <button type="submit" id="ai-wish-btn" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white text-xs font-bold min-h-[42px]">✨ Rezept generieren &amp; speichern</button>
         </form>
       </section>
 
@@ -1202,7 +1229,7 @@ function renderAISmartChefView(profile) {
         <form onsubmit="runAILeftovers(event)" class="space-y-2">
           <input id="ai-leftover-input" type="text" required placeholder="z. B. halbe Zucchini, Räuchertofu, Kichererbsen"
             class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
-          <button type="submit" id="ai-leftover-btn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">♻️ Reste-Rezept zaubern</button>
+          <button type="submit" id="ai-leftover-btn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold min-h-[42px]">♻️ Reste-Rezept zaubern</button>
         </form>
       </section>
 
@@ -1211,7 +1238,7 @@ function renderAISmartChefView(profile) {
         <form onsubmit="runAIImport(event)" class="space-y-2">
           <textarea id="ai-import-input" rows="4" required placeholder="Kopiere einfach einen beliebigen Rezepttext hier rein..."
             class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
-          <button type="submit" id="ai-import-btn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">📥 Automatisch strukturieren &amp; importieren</button>
+          <button type="submit" id="ai-import-btn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold min-h-[42px]">📥 Automatisch strukturieren &amp; importieren</button>
         </form>
       </section>
     </div>
@@ -1219,44 +1246,76 @@ function renderAISmartChefView(profile) {
 }
 
 async function handleAIGeneration(btnId, prompt, sys) {
+  const apiKey = String(appState.apiKey || '').trim();
+  if (!apiKey) {
+    const msg = '🔑 Kein Gemini API-Key hinterlegt. Bitte unter Profil → Einstellungen → Erweiterte Einstellungen eintragen.';
+    setAIChefFeedback('error', msg);
+    showToast(msg, 'error');
+    return;
+  }
+
   const btn = document.getElementById(btnId);
   const origTxt = btn ? btn.textContent : '';
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ KI kocht...'; }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ KI denkt nach...';
+  }
+  setAIChefFeedback('loading', '⏳ KI denkt nach und erstellt dein Rezept...');
+  showToast('⏳ KI denkt nach...', 'info');
+
   try {
     const rec = await callGeminiRecipeAPI(prompt, sys);
     appState.customRecipes.unshift(rec);
     saveState();
+    setAIChefFeedback('success', '✅ "' + rec.name + '" wurde erstellt & gespeichert!');
     showToast('✨ "' + rec.name + '" gespeichert!', 'success');
     appState.recipeSubTab = 'db';
-    renderApp();
+    renderApp(true);
     openRecipeModal(rec.id, 1, false);
   } catch (err) {
-    showToast('KI-Fehler: ' + err.message, 'error');
+    const errMsg = (err && err.message) ? err.message : 'Unbekannter KI-Fehler.';
+    setAIChefFeedback('error', '⚠️ ' + errMsg);
+    showToast('KI-Fehler: ' + errMsg, 'error');
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = origTxt;
+    }
   }
 }
 
 function runAIWish(e) {
   e.preventDefault();
-  const val = (document.getElementById('ai-wish-input').value || '').trim();
-  if (!val) return;
+  const inputEl = document.getElementById('ai-wish-input');
+  const val = (inputEl && inputEl.value || '').trim();
+  if (!val) {
+    showToast('Bitte gib zuerst einen Rezept-Wunsch ein.', 'info');
+    return;
+  }
   handleAIGeneration('ai-wish-btn', 'Erstelle ein 100% veganes, alltagstaugliches Rezept für diesen Wunsch: ' + val,
     'Du bist ein veganer Koch und Ernährungsberater. Antworte strikt im vorgegebenen JSON-Schema auf Deutsch mit realistischen Supermarkt-Zutaten (Abteilungen: ' + DEPARTMENTS.join(', ') + ').');
 }
 
 function runAILeftovers(e) {
   e.preventDefault();
-  const val = (document.getElementById('ai-leftover-input').value || '').trim();
-  if (!val) return;
+  const inputEl = document.getElementById('ai-leftover-input');
+  const val = (inputEl && inputEl.value || '').trim();
+  if (!val) {
+    showToast('Bitte gib zuerst deine vorhandenen Zutaten ein.', 'info');
+    return;
+  }
   handleAIGeneration('ai-leftover-btn', 'Erstelle ein leckeres 100% veganes Resteverwertungs-Rezept mit diesen Zutaten: ' + val,
     'Du bist ein veganer Koch für schnelle Resteverwertung. Antworte strikt im vorgegebenen JSON-Schema auf Deutsch.');
 }
 
 function runAIImport(e) {
   e.preventDefault();
-  const val = (document.getElementById('ai-import-input').value || '').trim();
-  if (!val) return;
+  const inputEl = document.getElementById('ai-import-input');
+  const val = (inputEl && inputEl.value || '').trim();
+  if (!val) {
+    showToast('Bitte füge zuerst einen Rezepttext ein.', 'info');
+    return;
+  }
   handleAIGeneration('ai-import-btn', 'Wandle diesen Rezepttext in ein 100% veganes, strukturiertes Rezept mit geschätzten Makros und Einkaufszutaten um:\n' + val,
     'Extrahiere Zutaten, Mengen, Schritte und schätze realistische Makros (kcal, protein, carbs, fat) pro Portion. Antworte strikt im vorgegebenen JSON-Schema auf Deutsch.');
 }
@@ -1477,7 +1536,6 @@ function renderProfileSettingsView(profile) {
           <input type="range" min="1200" max="4800" step="50" value="${profile.kcalTarget}" oninput="previewKcalSlider(this.value)" onchange="updateProfileField('kcalTarget', parseInt(this.value, 10), true)" class="w-full accent-brand-600 mt-1" />
         </div>
 
-        <!-- Freie Mahlzeiten-Slots -->
         <div class="space-y-2">
           <div class="flex items-center justify-between gap-2">
             <label class="text-xs font-bold text-slate-500">Welche Mahlzeiten planst du selbst? (mind. 1)</label>
@@ -1496,7 +1554,6 @@ function renderProfileSettingsView(profile) {
             }).join('')}
           </div>
 
-          <!-- Mensa-/Auswärts-Kalorienlogik -->
           <label class="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 cursor-pointer select-none">
             <div class="min-w-0">
               <div class="text-xs font-extrabold">🎓 Auswärts / Mensa berücksichtigen</div>
@@ -1709,7 +1766,6 @@ function renderProfilesAndSystemView(profile) {
 
   return `
     <div class="space-y-4">
-      <!-- Profile verwalten -->
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-base font-extrabold">👥 Profile (für dich &amp; Freunde)</h2>
@@ -1738,7 +1794,6 @@ function renderProfilesAndSystemView(profile) {
         </div>
       </section>
 
-      <!-- Komplettes Backup -->
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
         <h2 class="text-base font-extrabold">💾 Backup &amp; Übertragen</h2>
         <p class="text-xs text-slate-500">Sichere deine Profile, Vorräte und eigenen Rezepte oder übertrage sie auf ein anderes Gerät.</p>
@@ -1752,7 +1807,6 @@ function renderProfilesAndSystemView(profile) {
         </div>
       </section>
 
-      <!-- 2-Klick-Reset-Zentrale (ohne DOM-Zerstörung) -->
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-red-200/80 dark:border-red-900/60 shadow-sm space-y-3">
         <div>
           <h2 class="text-base font-extrabold text-red-700 dark:text-red-400">🛡️ Zurücksetzen (2-Klick-Schutz)</h2>
@@ -1771,7 +1825,6 @@ function renderProfilesAndSystemView(profile) {
         </div>
       </section>
 
-      <!-- Versteckter Entwickler-Modus (5× Tippen auf Versionsnummer) -->
       ${devOpen ? `
         <section class="bg-slate-900 text-slate-100 rounded-2xl p-4 border border-slate-700 shadow-lg space-y-4">
           <div class="flex items-center justify-between gap-2">
@@ -1862,7 +1915,6 @@ function handleTwoClickAction(actionType, btnEl, extraParam) {
   const cfg = TWO_CLICK_LABELS[actionType];
   if (!cfg) return;
 
-  // 1. Klick -> direkt im DOM entsichern (kein renderApp, kein Touch-Verlust)
   if (armedAction !== actionType) {
     clearArmedAction();
     armedAction = actionType;
@@ -1883,7 +1935,6 @@ function handleTwoClickAction(actionType, btnEl, extraParam) {
     return;
   }
 
-  // 2. Klick -> ausführen
   clearArmedAction();
   triggerHaptic(18);
 
@@ -2015,7 +2066,7 @@ function openNewProfileModal() {
         </div>
         <div>
           <label class="text-xs font-bold text-slate-500">Kalorienziel (kcal)</label>
-          <input id="np-kcal" type="number" min="1200" max="4800" value="2200" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <input id="np-kcal" type="number" min="1200" max="4800" value="2200" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
         </div>
         <div>
           <label class="text-xs font-bold text-slate-500">Mahlzeiten-Slots</label>
@@ -2223,7 +2274,7 @@ function openReceiptScannerModal() {
 
       <div id="receipt-scan-status" class="hidden text-center py-4 space-y-2">
         <div class="text-2xl animate-pulse">✨</div>
-        <div class="text-xs font-bold text-slate-600 dark:text-slate-300">KI liest deinen Kassenbon aus...</div>
+        <div class="text-xs font-bold text-slate-600 dark:text-slate-300">⏳ KI liest deinen Kassenbon aus...</div>
       </div>
 
       <div id="receipt-scan-results" class="hidden space-y-3"></div>
@@ -2268,6 +2319,7 @@ async function handleReceiptImageSelect(e) {
   const resultsEl = document.getElementById('receipt-scan-results');
   if (statusEl) statusEl.classList.remove('hidden');
   if (resultsEl) resultsEl.classList.add('hidden');
+  showToast('⏳ KI liest Kassenbon...', 'info');
 
   try {
     const { base64, mimeType } = await compressImageToBase64(file);
@@ -2306,11 +2358,13 @@ async function handleReceiptImageSelect(e) {
       </button>
     `;
   } catch (err) {
+    const errMsg = (err && err.message) ? err.message : 'Unbekannter Scanner-Fehler.';
     if (statusEl) statusEl.classList.add('hidden');
     if (resultsEl) {
       resultsEl.classList.remove('hidden');
-      resultsEl.innerHTML = '<div class="p-3 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-xs font-bold">Fehler beim Scannen: ' + escHtml(err.message) + '</div>';
+      resultsEl.innerHTML = '<div class="p-3 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-xs font-bold">Fehler beim Scannen: ' + escHtml(errMsg) + '</div>';
     }
+    showToast('Scanner-Fehler: ' + errMsg, 'error');
   }
 }
 
@@ -2537,11 +2591,12 @@ function showToast(msg, type) {
   el.className = 'px-4 py-2.5 rounded-2xl text-xs font-bold shadow-lg text-center pointer-events-auto animate-in ' + (colors[type] || colors.info);
   el.textContent = msg;
   container.appendChild(el);
+  const duration = type === 'error' ? 4500 : 2800;
   setTimeout(() => {
     el.style.opacity = '0';
     el.style.transition = 'opacity 0.25s';
     setTimeout(() => el.remove(), 260);
-  }, 2800);
+  }, duration);
 }
 
 window.addEventListener('DOMContentLoaded', function() {

@@ -367,10 +367,10 @@ function normalizeImportedRecipe(r, idx) {
     equipment: Array.isArray(r.equipment) ? r.equipment.map(String) : [],
     budget: ['sparsam', 'normal', 'egal'].includes(r.budget) ? r.budget : 'normal',
     allergens: Array.isArray(r.allergens) ? r.allergens.map(String) : [],
-    kcal: Math.max(50, Math.round(Number(r.kcal))),
-    protein: Math.max(0, Math.round(Number(r.protein))),
-    carbs: Math.max(0, Math.round(Number(r.carbs))),
-    fat: Math.max(0, Math.round(Number(r.fat))),
+    kcal: Math.max(50, Math.round(Number(r.kcal) || 600)),
+    protein: Math.max(0, Math.round(Number(r.protein) || 25)),
+    carbs: Math.max(0, Math.round(Number(r.carbs) || 60)),
+    fat: Math.max(0, Math.round(Number(r.fat) || 18)),
     ingredients: r.ingredients
       .filter(i => i && typeof i.name === 'string' && i.name.trim())
       .map(i => ({
@@ -1317,7 +1317,7 @@ function computeSupplementStreak(mapOverride) {
 }
 
 /*************************************************************************
- * 6. GEMINI API INTEGRATION (AUTO-MODELL-ERKENNUNG, REZEPTE & KASSENBON)
+ * 6. GEMINI API INTEGRATION (AUTO-MODELL, 503-FALLBACK & ROBUSTES JSON)
  *************************************************************************/
 function getCachedGeminiModel() {
   if (cachedWorkingGeminiModel) return cachedWorkingGeminiModel;
@@ -1348,6 +1348,64 @@ function parseGeminiModelMeta(modelName) {
   return { name: modelName, version, isLite, isUnstable };
 }
 
+function extractGeminiResponseText(data) {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Ungültige Antwort von Google KI erhalten.');
+  }
+  if (data.promptFeedback && data.promptFeedback.blockReason) {
+    throw new Error('Anfrage wurde von der KI blockiert (' + data.promptFeedback.blockReason + ').');
+  }
+  const cand = Array.isArray(data.candidates) ? data.candidates[0] : null;
+  const parts = cand && cand.content && Array.isArray(cand.content.parts) ? cand.content.parts : [];
+  const text = parts.map(p => (p && typeof p.text === 'string' ? p.text : '')).join('\n').trim();
+  if (!text) {
+    const reason = cand && cand.finishReason ? (' (' + cand.finishReason + ')') : '';
+    throw new Error('Leere Antwort von Google KI erhalten' + reason + '.');
+  }
+  return text;
+}
+
+function extractAndParseGeminiJSON(rawText) {
+  let cleaned = String(rawText || '').replace(/^\uFEFF/, '').trim();
+  if (!cleaned) {
+    throw new Error('KI hat keinen JSON-Inhalt zurückgegeben.');
+  }
+
+  // Markdown-Codeblöcke (```json ... ``` oder ``` ... ```) entfernen
+  const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch && fenceMatch[1]) {
+    cleaned = fenceMatch[1].trim();
+  } else {
+    cleaned = cleaned.replace(/^```[a-zA-Z0-9_-]*\s*/, '').replace(/```$/, '').trim();
+  }
+
+  try {
+    return JSON.parse(cleaned);
+  } catch (_) {}
+
+  // Fallback: Erstes gültiges {...} oder [...] extrahieren
+  const firstObj = cleaned.indexOf('{');
+  const firstArr = cleaned.indexOf('[');
+  const candidates = [];
+
+  if (firstObj !== -1) {
+    const lastObj = cleaned.lastIndexOf('}');
+    if (lastObj > firstObj) candidates.push(cleaned.slice(firstObj, lastObj + 1));
+  }
+  if (firstArr !== -1) {
+    const lastArr = cleaned.lastIndexOf(']');
+    if (lastArr > firstArr) candidates.push(cleaned.slice(firstArr, lastArr + 1));
+  }
+
+  for (let i = 0; i < candidates.length; i++) {
+    try {
+      return JSON.parse(candidates[i]);
+    } catch (_) {}
+  }
+
+  throw new Error('KI-Antwort konnte nicht als JSON gelesen werden. Bitte nochmal probieren.');
+}
+
 async function resolveGeminiModels(apiKey) {
   const key = String(apiKey || '').trim();
   if (!key) throw new Error('Kein Gemini API-Key hinterlegt.');
@@ -1359,7 +1417,10 @@ async function resolveGeminiModels(apiKey) {
     }
   });
   if (!res.ok) {
-    const errTxt = await res.text();
+    const errTxt = await res.text().catch(() => '');
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      throw new Error('Gemini API-Key ungültig oder ohne Berechtigung (HTTP ' + res.status + ').');
+    }
     throw new Error('Modell-Abfrage fehlgeschlagen (Status ' + res.status + '): ' + errTxt.slice(0, 140));
   }
 
@@ -1405,28 +1466,52 @@ async function postGeminiWithAutoModel(apiKey, payload) {
     throw new Error('Kein passendes Gemini-Flash-Modell für diesen API-Key gefunden.');
   }
 
-  let last404Text = '';
+  const retryableStatuses = [404, 429, 500, 503];
+  let hadOverloadError = false;
+  let lastStatus = 0;
+  let lastErrorSnippet = '';
+
   for (let i = 0; i < models.length; i++) {
     const modelName = models[i];
     const endpoint = GEMINI_API_BASE + '/' + modelName + ':generateContent';
 
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': key
-      },
-      body: JSON.stringify(payload)
-    });
+    let res;
+    try {
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key
+        },
+        body: JSON.stringify(payload)
+      });
+    } catch (netErr) {
+      hadOverloadError = true;
+      lastErrorSnippet = netErr && netErr.message ? netErr.message : 'Netzwerkfehler';
+      if (i < models.length - 1) {
+        await new Promise(r => setTimeout(r, 600));
+        continue;
+      }
+      throw new Error('Netzwerkfehler bei der Verbindung zu Google KI: ' + lastErrorSnippet);
+    }
 
-    if (res.status === 404) {
-      if (getCachedGeminiModel() === modelName) setCachedGeminiModel(null);
-      last404Text = await res.text().catch(() => '');
+    if (retryableStatuses.includes(res.status)) {
+      lastStatus = res.status;
+      if (res.status === 503 || res.status === 429 || res.status === 500) {
+        hadOverloadError = true;
+      }
+      if (getCachedGeminiModel() === modelName) {
+        setCachedGeminiModel(null);
+      }
+      lastErrorSnippet = (await res.text().catch(() => '')).slice(0, 100);
+      if (i < models.length - 1) {
+        await new Promise(r => setTimeout(r, 600));
+      }
       continue;
     }
 
     if (!res.ok) {
-      const errTxt = await res.text();
+      const errTxt = await res.text().catch(() => '');
       throw new Error('API-Status ' + res.status + ' (' + modelName + '): ' + errTxt.slice(0, 140));
     }
 
@@ -1434,8 +1519,12 @@ async function postGeminiWithAutoModel(apiKey, payload) {
     return await res.json();
   }
 
+  if (hadOverloadError) {
+    throw new Error('Google KI gerade kurz überlastet (Status ' + (lastStatus || 503) + ') – bitte gleich nochmal probieren.');
+  }
+
   const top3 = models.slice(0, 3).join(', ');
-  throw new Error('Kein verfügbares Gemini-Modell hat geantwortet (HTTP 404). Geprüfte Modelle u. a.: ' + top3 + (last404Text ? ' – ' + last404Text.slice(0, 80) : ''));
+  throw new Error('Kein verfügbares Gemini-Modell hat geantwortet (HTTP ' + (lastStatus || 404) + '). Geprüfte Modelle u. a.: ' + top3 + (lastErrorSnippet ? ' – ' + lastErrorSnippet : ''));
 }
 
 async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
@@ -1484,20 +1573,16 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
     }
   };
 
-  let lastErr = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const data = await postGeminiWithAutoModel(apiKey, payload);
-      const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
-      if (!text) throw new Error('Leere Antwort von Gemini erhalten.');
-      const parsed = JSON.parse(text);
-      return normalizeImportedRecipe({ ...parsed, id: 'ai_' + Date.now(), isAI: true, isCustom: true }, 0);
-    } catch (err) {
-      lastErr = err;
-      if (attempt < 1) await new Promise(r => setTimeout(r, 700));
-    }
+  const data = await postGeminiWithAutoModel(apiKey, payload);
+  const text = extractGeminiResponseText(data);
+  let parsed = extractAndParseGeminiJSON(text);
+  if (Array.isArray(parsed)) parsed = parsed[0];
+
+  if (!parsed || typeof parsed !== 'object' || !String(parsed.name || '').trim() || !Array.isArray(parsed.ingredients) || !parsed.ingredients.length) {
+    throw new Error('KI-Rezept war unvollständig (Name oder Zutaten fehlen). Bitte nochmal probieren.');
   }
-  throw lastErr || new Error('KI-Anfrage fehlgeschlagen.');
+
+  return normalizeImportedRecipe({ ...parsed, id: 'ai_' + Date.now(), isAI: true, isCustom: true }, 0);
 }
 
 async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
@@ -1539,10 +1624,11 @@ async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
   };
 
   const data = await postGeminiWithAutoModel(apiKey, payload);
-  const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
-  if (!text) throw new Error('Leere Antwort vom Scanner.');
-  const parsed = JSON.parse(text);
-  return Array.isArray(parsed.items) ? parsed.items : [];
+  const text = extractGeminiResponseText(data);
+  const parsed = extractAndParseGeminiJSON(text);
+  if (Array.isArray(parsed)) return parsed;
+  if (parsed && Array.isArray(parsed.items)) return parsed.items;
+  return [];
 }
 
 /*************************************************************************
