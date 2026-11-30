@@ -7,7 +7,8 @@ const APP_VERSION = 'PrepFlow v1.1';
 const STORAGE_KEY = 'prepflow_state_v4';
 const EXTERNAL_RECIPES_CACHE_KEY = 'prepflow_external_recipes_v1';
 const MENSA_DEDUCTION_KCAL = 650;
-const GEMINI_API_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const GEMINI_MODEL_CACHE_KEY = 'prepflow_gemini_working_model_v1';
 
 const DAYS = [
   { key: 'mon', short: 'Mo', label: 'Montag' },
@@ -279,6 +280,7 @@ const BOOSTER_NUTRITION_TIPS = [
  *************************************************************************/
 let externalRecipesList = [];
 let lastRecipesDiagnostic = null;
+let cachedWorkingGeminiModel = null;
 const pwaStatus = { manifestReady: false, iconReady: false, storageReady: false };
 
 function escHtml(str) {
@@ -1315,15 +1317,133 @@ function computeSupplementStreak(mapOverride) {
 }
 
 /*************************************************************************
- * 6. GEMINI API INTEGRATION (REZEPT-GENERATOR & KASSENBON-SCANNER)
+ * 6. GEMINI API INTEGRATION (AUTO-MODELL-ERKENNUNG, REZEPTE & KASSENBON)
  *************************************************************************/
+function getCachedGeminiModel() {
+  if (cachedWorkingGeminiModel) return cachedWorkingGeminiModel;
+  try {
+    const stored = sessionStorage.getItem(GEMINI_MODEL_CACHE_KEY);
+    if (stored && stored.trim()) {
+      cachedWorkingGeminiModel = stored.trim();
+      return cachedWorkingGeminiModel;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function setCachedGeminiModel(modelName) {
+  cachedWorkingGeminiModel = modelName || null;
+  try {
+    if (modelName) sessionStorage.setItem(GEMINI_MODEL_CACHE_KEY, modelName);
+    else sessionStorage.removeItem(GEMINI_MODEL_CACHE_KEY);
+  } catch (e) {}
+}
+
+function parseGeminiModelMeta(modelName) {
+  const lower = String(modelName || '').toLowerCase();
+  const verMatch = lower.match(/gemini-(\d+(?:\.\d+)?)/);
+  const version = verMatch ? parseFloat(verMatch[1]) : 0;
+  const isLite = lower.includes('flash-lite') || lower.includes('lite');
+  const isUnstable = lower.includes('preview') || lower.includes('exp') || lower.includes('experimental');
+  return { name: modelName, version, isLite, isUnstable };
+}
+
+async function resolveGeminiModels(apiKey) {
+  const key = String(apiKey || '').trim();
+  if (!key) throw new Error('Kein Gemini API-Key hinterlegt.');
+
+  const res = await fetch(GEMINI_API_BASE + '/models', {
+    method: 'GET',
+    headers: {
+      'x-goog-api-key': key
+    }
+  });
+  if (!res.ok) {
+    const errTxt = await res.text();
+    throw new Error('Modell-Abfrage fehlgeschlagen (Status ' + res.status + '): ' + errTxt.slice(0, 140));
+  }
+
+  const data = await res.json();
+  const rawModels = Array.isArray(data.models) ? data.models : [];
+  const excludedTerms = ['tts', 'audio', 'image', 'live', 'embedding', 'robotics', 'computer-use'];
+
+  const filtered = rawModels
+    .filter(m => {
+      if (!m || typeof m.name !== 'string') return false;
+      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+      if (!methods.includes('generateContent')) return false;
+      const lower = m.name.toLowerCase();
+      if (!lower.includes('gemini') || !lower.includes('flash')) return false;
+      if (excludedTerms.some(term => lower.includes(term))) return false;
+      return true;
+    })
+    .map(m => {
+      const normalizedName = m.name.startsWith('models/') ? m.name : ('models/' + m.name);
+      return parseGeminiModelMeta(normalizedName);
+    });
+
+  filtered.sort((a, b) => {
+    if (b.version !== a.version) return b.version - a.version;
+    if (a.isLite !== b.isLite) return a.isLite ? 1 : -1;
+    if (a.isUnstable !== b.isUnstable) return a.isUnstable ? 1 : -1;
+    return a.name.localeCompare(b.name);
+  });
+
+  const sortedNames = filtered.map(m => m.name);
+  const cached = getCachedGeminiModel();
+  if (cached && sortedNames.includes(cached)) {
+    return [cached, ...sortedNames.filter(n => n !== cached)];
+  }
+  return sortedNames;
+}
+
+async function postGeminiWithAutoModel(apiKey, payload) {
+  const key = String(apiKey || '').trim();
+  const models = await resolveGeminiModels(key);
+
+  if (!models.length) {
+    throw new Error('Kein passendes Gemini-Flash-Modell für diesen API-Key gefunden.');
+  }
+
+  let last404Text = '';
+  for (let i = 0; i < models.length; i++) {
+    const modelName = models[i];
+    const endpoint = GEMINI_API_BASE + '/' + modelName + ':generateContent';
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.status === 404) {
+      if (getCachedGeminiModel() === modelName) setCachedGeminiModel(null);
+      last404Text = await res.text().catch(() => '');
+      continue;
+    }
+
+    if (!res.ok) {
+      const errTxt = await res.text();
+      throw new Error('API-Status ' + res.status + ' (' + modelName + '): ' + errTxt.slice(0, 140));
+    }
+
+    setCachedGeminiModel(modelName);
+    return await res.json();
+  }
+
+  const top3 = models.slice(0, 3).join(', ');
+  throw new Error('Kein verfügbares Gemini-Modell hat geantwortet (HTTP 404). Geprüfte Modelle u. a.: ' + top3 + (last404Text ? ' – ' + last404Text.slice(0, 80) : ''));
+}
+
 async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
   const apiKey = String(appState.apiKey || '').trim();
   if (!apiKey) {
     throw new Error('Kein Gemini API-Key hinterlegt. Trage ihn unter Profil → Einstellungen → Erweiterte Einstellungen ein.');
   }
 
-  const endpoint = GEMINI_API_ENDPOINT;
   const payload = {
     systemInstruction: { parts: [{ text: systemInstruction }] },
     contents: [{ parts: [{ text: userPrompt }] }],
@@ -1367,19 +1487,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
   let lastErr = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey
-        },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) {
-        const errTxt = await res.text();
-        throw new Error('API-Status ' + res.status + ': ' + errTxt.slice(0, 140));
-      }
-      const data = await res.json();
+      const data = await postGeminiWithAutoModel(apiKey, payload);
       const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
       if (!text) throw new Error('Leere Antwort von Gemini erhalten.');
       const parsed = JSON.parse(text);
@@ -1398,7 +1506,6 @@ async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
     throw new Error('Kein Gemini API-Key hinterlegt.');
   }
 
-  const endpoint = GEMINI_API_ENDPOINT;
   const sysPrompt = 'Du analysierst Fotos von deutschen Supermarkt-Kassenbons (z. B. REWE, Lidl, Edeka) oder Einkaufszetteln. Extrahiere NUR echte Lebensmittel mit sauberen deutschen Produktnamen (z. B. "Haferflocken", "Räuchertofu", "Brokkoli"). Ignoriere Pfand, Preise, Rabatte, MwSt, Tüten und Non-Food. Ordne jedes Lebensmittel einer dieser Abteilungen zu: ' + DEPARTMENTS.join(', ') + '.';
   const payload = {
     systemInstruction: { parts: [{ text: sysPrompt }] },
@@ -1431,19 +1538,7 @@ async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
     }
   };
 
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey
-    },
-    body: JSON.stringify(payload)
-  });
-  if (!res.ok) {
-    const errTxt = await res.text();
-    throw new Error('API-Status ' + res.status + ': ' + errTxt.slice(0, 140));
-  }
-  const data = await res.json();
+  const data = await postGeminiWithAutoModel(apiKey, payload);
   const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
   if (!text) throw new Error('Leere Antwort vom Scanner.');
   const parsed = JSON.parse(text);
