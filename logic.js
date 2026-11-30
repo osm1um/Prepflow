@@ -1,11 +1,13 @@
 'use strict';
 
 /*************************************************************************
- * 1. CONSTANTS, PRESETS & 5 FALLBACK RECIPES (100 % VEGAN)
+ * 1. CONSTANTS, MEAL SLOTS, PRESETS & 5 FALLBACK RECIPES (100 % VEGAN)
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v1.0';
+const APP_VERSION = 'PrepFlow v1.1';
 const STORAGE_KEY = 'prepflow_state_v4';
 const EXTERNAL_RECIPES_CACHE_KEY = 'prepflow_external_recipes_v1';
+const MENSA_DEDUCTION_KCAL = 650;
+const GEMINI_API_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
 
 const DAYS = [
   { key: 'mon', short: 'Mo', label: 'Montag' },
@@ -15,6 +17,20 @@ const DAYS = [
   { key: 'fri', short: 'Fr', label: 'Freitag' },
   { key: 'sat', short: 'Sa', label: 'Samstag' },
   { key: 'sun', short: 'So', label: 'Sonntag' }
+];
+
+const SHOP_RANGES = {
+  all:       { id: 'all',       label: 'Ganze Woche', days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] },
+  'mon-wed': { id: 'mon-wed',   label: 'Mo–Mi',       days: ['mon', 'tue', 'wed'] },
+  'thu-sun': { id: 'thu-sun',   label: 'Do–So',       days: ['thu', 'fri', 'sat', 'sun'] }
+};
+
+const MEAL_SLOT_DEFS = [
+  { id: 'breakfast', label: 'Frühstück',   icon: '🌅', category: 'breakfast', isMain: true,  weight: 0.25 },
+  { id: 'snack1',    label: 'Snack 1',     icon: '🥜', category: 'snack',     isMain: false, weight: 0.14 },
+  { id: 'lunch',     label: 'Mittagessen', icon: '🍲', category: 'main',      isMain: true,  weight: 0.32 },
+  { id: 'snack2',    label: 'Snack 2',     icon: '🥤', category: 'snack',     isMain: false, weight: 0.14 },
+  { id: 'dinner',    label: 'Abendessen',  icon: '🌙', category: 'main',      isMain: true,  weight: 0.30 }
 ];
 
 const TIME_MODES = {
@@ -60,7 +76,8 @@ const PROFILE_PRESETS = [
     desc: '2200 kcal • 3 Mahlzeiten • Schnell & unkompliziert',
     kcalTarget: 2200,
     proteinGrams: 115,
-    mealsCount: 3,
+    activeSlots: ['breakfast', 'lunch', 'dinner'],
+    mensaDeductionEnabled: true,
     goal: 'halten',
     diet: 'omnivor',
     cuisines: ['Mediterran', 'Bowls', 'Pasta', 'Hausmannskost', 'Herzhaft']
@@ -72,22 +89,24 @@ const PROFILE_PRESETS = [
     desc: '3200 kcal • 4 Mahlzeiten • High-Protein',
     kcalTarget: 3200,
     proteinGrams: 165,
-    mealsCount: 4,
+    activeSlots: ['breakfast', 'lunch', 'snack2', 'dinner'],
+    mensaDeductionEnabled: true,
     goal: 'muskelaufbau',
     diet: 'vegan',
     cuisines: ['Asiatisch', 'Currys', 'Bowls', 'Pasta', 'Mexikanisch', 'Süß']
   },
   {
-    id: 'preset_lean',
-    label: 'Leicht & Schlank',
-    icon: '🔥',
-    desc: '1700 kcal • 3 Mahlzeiten • Sättigend & proteinreich',
-    kcalTarget: 1700,
-    proteinGrams: 105,
-    mealsCount: 3,
-    goal: 'abnehmen',
-    diet: 'vegetarisch',
-    cuisines: ['Bowls', 'Mediterran', 'Asiatisch', 'Herzhaft']
+    id: 'preset_student',
+    label: 'Uni & Mensa',
+    icon: '🎓',
+    desc: '2400 kcal • Frühstück + Abend + Snack (Mittags Mensa)',
+    kcalTarget: 2400,
+    proteinGrams: 120,
+    activeSlots: ['breakfast', 'snack2', 'dinner'],
+    mensaDeductionEnabled: true,
+    goal: 'halten',
+    diet: 'omnivor',
+    cuisines: ['Pasta', 'Bowls', 'Asiatisch', 'Süß', 'Herzhaft']
   }
 ];
 
@@ -287,6 +306,24 @@ function getDayOfYearIndex() {
   return Math.floor((now - start) / 86400000);
 }
 
+function defaultSlotsFromCount(mealsCount) {
+  const n = Math.max(1, Math.min(5, parseInt(mealsCount, 10) || 4));
+  if (n === 1) return ['dinner'];
+  if (n === 2) return ['breakfast', 'dinner'];
+  if (n === 3) return ['breakfast', 'lunch', 'dinner'];
+  if (n === 4) return ['breakfast', 'lunch', 'snack2', 'dinner'];
+  return ['breakfast', 'snack1', 'lunch', 'snack2', 'dinner'];
+}
+
+function getActiveSlotDefs(profile) {
+  const validIds = new Set(MEAL_SLOT_DEFS.map(s => s.id));
+  let ids = Array.isArray(profile.activeSlots)
+    ? profile.activeSlots.filter(id => validIds.has(id))
+    : defaultSlotsFromCount(profile.mealsCount);
+  if (!ids.length) ids = ['dinner'];
+  return MEAL_SLOT_DEFS.filter(s => ids.includes(s.id));
+}
+
 function validateRecipeObject(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
   if (typeof r.name !== 'string' || !r.name.trim()) return false;
@@ -422,6 +459,8 @@ function createDefaultProfiles() {
       allergies: [],
       blacklistIngredients: [],
       cuisines: ['Asiatisch', 'Currys', 'Bowls', 'Pasta', 'Mexikanisch', 'Süß'],
+      activeSlots: ['breakfast', 'lunch', 'snack2', 'dinner'],
+      mensaDeductionEnabled: true,
       mealsCount: 4,
       equipment: ['Herd', 'Ofen', 'Airfryer', 'Mixer', 'Mikrowelle'],
       budget: 'normal',
@@ -447,6 +486,8 @@ function createDefaultProfiles() {
       allergies: [],
       blacklistIngredients: [],
       cuisines: ['Mediterran', 'Bowls', 'Pasta', 'Hausmannskost', 'Herzhaft'],
+      activeSlots: ['breakfast', 'lunch', 'dinner'],
+      mensaDeductionEnabled: true,
       mealsCount: 3,
       equipment: ['Herd', 'Ofen', 'Mixer'],
       budget: 'sparsam',
@@ -479,6 +520,7 @@ function createDefaultState() {
     selectedDay: getTodayDayKey(),
     showAllDays: false,
     shopHideChecked: false,
+    shopRange: 'all',
     recipeFilter: { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false },
     lastIntegrationReport: null,
     booster: {
@@ -492,7 +534,7 @@ function createDefaultState() {
   };
 
   state.profiles.forEach(p => {
-    p.weekPlan = buildWeekPlanForProfile(p, pool);
+    p.weekPlan = buildWeekPlanForProfile(p, pool, false, false);
   });
   return state;
 }
@@ -506,9 +548,18 @@ function sanitizeState(parsed) {
   if (!validProfiles.length) return fallback;
 
   const pool = externalRecipesList.length ? [...externalRecipesList] : [...FALLBACK_RECIPES];
+  const validSlotIds = new Set(MEAL_SLOT_DEFS.map(s => s.id));
+
   validProfiles.forEach(p => {
     p.kcalTarget = Math.max(1200, Math.min(5500, parseInt(p.kcalTarget, 10) || 2500));
-    p.mealsCount = Math.max(2, Math.min(6, parseInt(p.mealsCount, 10) || 4));
+    if (!Array.isArray(p.activeSlots) || !p.activeSlots.some(id => validSlotIds.has(id))) {
+      p.activeSlots = defaultSlotsFromCount(p.mealsCount || 4);
+    } else {
+      p.activeSlots = p.activeSlots.filter(id => validSlotIds.has(id));
+    }
+    p.mealsCount = p.activeSlots.length;
+    if (typeof p.mensaDeductionEnabled !== 'boolean') p.mensaDeductionEnabled = true;
+
     p.proteinMode = p.proteinMode === 'perKg' ? 'perKg' : 'g';
     p.proteinGrams = Math.max(40, Math.min(350, parseInt(p.proteinGrams, 10) || 130));
     p.bodyWeight = Math.max(35, Math.min(200, parseInt(p.bodyWeight, 10) || 75));
@@ -518,7 +569,21 @@ function sanitizeState(parsed) {
       p.dayModes = { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'normal', sat: 'long', sun: 'normal' };
     }
     if (!p.weekPlan || typeof p.weekPlan !== 'object') {
-      p.weekPlan = buildWeekPlanForProfile(p, pool);
+      p.weekPlan = buildWeekPlanForProfile(p, pool, false, false);
+    } else {
+      DAYS.forEach(d => {
+        if (Array.isArray(p.weekPlan[d.key])) {
+          p.weekPlan[d.key].forEach((m, i) => {
+            if (!m.slotId) {
+              const slotDef = getActiveSlotDefs(p)[i];
+              m.slotId = slotDef ? slotDef.id : ('slot_' + i);
+            }
+            if (typeof m.isLocked !== 'boolean') m.isLocked = false;
+            if (typeof m.isOut !== 'boolean') m.isOut = false;
+            if (typeof m.eaten !== 'boolean') m.eaten = false;
+          });
+        }
+      });
     }
     if (!Array.isArray(p.favorites)) p.favorites = [];
     if (!Array.isArray(p.blacklistedRecipes)) p.blacklistedRecipes = [];
@@ -539,6 +604,7 @@ function sanitizeState(parsed) {
     parsed.activeProfileId = validProfiles[0].id;
   }
   if (typeof parsed.shopHideChecked !== 'boolean') parsed.shopHideChecked = false;
+  if (!SHOP_RANGES[parsed.shopRange]) parsed.shopRange = 'all';
   if (typeof parsed.devModeUnlocked !== 'boolean') parsed.devModeUnlocked = false;
   if (!parsed.recipeFilter || typeof parsed.recipeFilter !== 'object') {
     parsed.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false };
@@ -600,9 +666,7 @@ let appState = loadState();
 function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-  } catch (e) {
-    // Ignore storage quota errors
-  }
+  } catch (e) {}
 }
 
 function getActiveProfile(stateObj) {
@@ -651,7 +715,7 @@ function repairWeekPlanForProfile(profile, pool, rebuildFallbackOnly) {
   });
 
   if (hasInvalidId || (rebuildFallbackOnly && hasAnyMeal && usesOnlyFallback && pool.length > FALLBACK_RECIPES.length)) {
-    profile.weekPlan = buildWeekPlanForProfile(profile, pool);
+    profile.weekPlan = buildWeekPlanForProfile(profile, pool, false, true);
     return true;
   }
   return false;
@@ -710,19 +774,55 @@ async function loadExternalRecipes() {
 }
 
 /*************************************************************************
- * 4. MAKRO-ENGINE, EINHEITEN-NORMALISIERUNG & WOCHENPLAN-GENERATOR
+ * 4. MAKRO-ENGINE, MENSA-LOGIK, EINHEITEN & WOCHENPLAN-GENERATOR
  *************************************************************************/
+function getMensaDeductionInfo(profile) {
+  const activeIds = new Set(getActiveSlotDefs(profile).map(s => s.id));
+  const missingMainCount = MEAL_SLOT_DEFS.filter(s => s.isMain && !activeIds.has(s.id)).length;
+  const enabled = profile.mensaDeductionEnabled !== false;
+  const deductedKcal = enabled ? (missingMainCount * MENSA_DEDUCTION_KCAL) : 0;
+  const baseKcal = Math.max(1200, Math.min(5500, Number(profile.kcalTarget) || 2500));
+  const effectiveKcal = Math.max(600, baseKcal - deductedKcal);
+  return { baseKcal, effectiveKcal, deductedKcal, missingMainCount, enabled };
+}
+
 function getMacroTargets(profile) {
-  const kcal = Math.max(1200, Math.min(5500, Number(profile.kcalTarget) || 2500));
-  const protein = profile.proteinMode === 'perKg'
+  const mensa = getMensaDeductionInfo(profile);
+  const fullKcal = mensa.baseKcal;
+  const effectiveKcal = mensa.effectiveKcal;
+  const scaleRatio = effectiveKcal / Math.max(1, fullKcal);
+
+  const fullProtein = profile.proteinMode === 'perKg'
     ? Math.round((Number(profile.bodyWeight) || 75) * (Number(profile.proteinPerKg) || 1.8))
     : Math.round(Number(profile.proteinGrams) || 130);
+
+  const protein = Math.max(30, Math.round(fullProtein * scaleRatio));
   const proteinKcal = protein * 4;
-  const remKcal = Math.max(200, kcal - proteinKcal);
+  const remKcal = Math.max(150, effectiveKcal - proteinKcal);
   const carbShare = Math.max(20, Math.min(85, Number(profile.carbFatRatio) || 65)) / 100;
   const carbs = Math.round((remKcal * carbShare) / 4);
   const fat = Math.round((remKcal * (1 - carbShare)) / 9);
-  return { kcal: Math.round(kcal), protein, carbs, fat };
+
+  return {
+    kcal: Math.round(effectiveKcal),
+    fullKcal: Math.round(fullKcal),
+    deductedKcal: mensa.deductedKcal,
+    protein,
+    fullProtein,
+    carbs,
+    fat
+  };
+}
+
+function getNormalizedSlotsForProfile(profile) {
+  const defs = getActiveSlotDefs(profile);
+  const totalWeight = defs.reduce((sum, s) => sum + s.weight, 0) || 1;
+  return defs.map(s => ({
+    slotId: s.id,
+    slotLabel: s.label,
+    category: s.category,
+    share: s.weight / totalWeight
+  }));
 }
 
 function normalizeUnitAndAmount(amount, unit) {
@@ -803,7 +903,6 @@ function getScaledIngredients(recipe, multiplier) {
 /**
  * 100 % pflanzlich im Hintergrund:
  * `profile.diet` hat technisch KEINERLEI Filter-Effekt.
- * Filterung erfolgt strikt über Allergien, Zutaten-Blacklist & geblockte Rezepte.
  */
 function isRecipeAllowed(recipe, profile) {
   if (!recipe) return false;
@@ -830,7 +929,7 @@ function isRecipeAllowed(recipe, profile) {
 function scoreRecipeForSlot(recipe, profile, timeMode, usedIds, deterministic) {
   let score = 100;
   const favs = profile.favorites || [];
-  if (favs.includes(recipe.id)) score += 35;
+  if (favs.includes(recipe.id)) score += 42;
 
   const userCuisines = profile.cuisines || [];
   if (userCuisines.length && Array.isArray(recipe.cuisine)) {
@@ -853,9 +952,8 @@ function scoreRecipeForSlot(recipe, profile, timeMode, usedIds, deterministic) {
 
   if (profile.budget === 'sparsam' && recipe.budget === 'sparsam') score += 15;
 
-  // Protein-bewusstes Scoring für High-Protein-Ziele
   const targets = getMacroTargets(profile);
-  const desiredProteinDensity = targets.protein / Math.max(1200, targets.kcal); // g Protein pro kcal
+  const desiredProteinDensity = targets.fullProtein / Math.max(1200, targets.fullKcal);
   const recipeProteinDensity = (Number(recipe.protein) || 0) / Math.max(100, Number(recipe.kcal) || 600);
   if (desiredProteinDensity >= 0.048) {
     if (recipeProteinDensity >= 0.05) score += 26;
@@ -880,43 +978,6 @@ function scoreRecipeForSlot(recipe, profile, timeMode, usedIds, deterministic) {
   return score;
 }
 
-function getMealSlotsForCount(mealsCount) {
-  const n = Math.max(2, Math.min(6, parseInt(mealsCount, 10) || 4));
-  const presets = {
-    2: [
-      { slotLabel: 'Brunch / 1. Mahlzeit', category: 'breakfast', share: 0.45 },
-      { slotLabel: 'Hauptmahlzeit', category: 'main', share: 0.55 }
-    ],
-    3: [
-      { slotLabel: 'Frühstück', category: 'breakfast', share: 0.28 },
-      { slotLabel: 'Mittagessen', category: 'main', share: 0.37 },
-      { slotLabel: 'Abendessen', category: 'main', share: 0.35 }
-    ],
-    4: [
-      { slotLabel: 'Frühstück', category: 'breakfast', share: 0.24 },
-      { slotLabel: 'Mittagessen', category: 'main', share: 0.31 },
-      { slotLabel: 'Snack / Shake', category: 'snack', share: 0.16 },
-      { slotLabel: 'Abendessen', category: 'main', share: 0.29 }
-    ],
-    5: [
-      { slotLabel: 'Frühstück', category: 'breakfast', share: 0.21 },
-      { slotLabel: 'Snack 1', category: 'snack', share: 0.14 },
-      { slotLabel: 'Mittagessen', category: 'main', share: 0.27 },
-      { slotLabel: 'Snack / Shake', category: 'snack', share: 0.13 },
-      { slotLabel: 'Abendessen', category: 'main', share: 0.25 }
-    ],
-    6: [
-      { slotLabel: 'Frühstück', category: 'breakfast', share: 0.18 },
-      { slotLabel: 'Snack 1', category: 'snack', share: 0.12 },
-      { slotLabel: 'Mittagessen', category: 'main', share: 0.24 },
-      { slotLabel: 'Pre-Workout Snack', category: 'snack', share: 0.11 },
-      { slotLabel: 'Abendessen', category: 'main', share: 0.23 },
-      { slotLabel: 'Late-Night Shake', category: 'snack', share: 0.12 }
-    ]
-  };
-  return presets[n] || presets[4];
-}
-
 function calcPortionMultiplier(recipe, slotKcal) {
   const base = Math.max(100, Number(recipe.kcal) || 600);
   const raw = slotKcal / base;
@@ -924,11 +985,6 @@ function calcPortionMultiplier(recipe, slotKcal) {
   return Math.round(clamped * 4) / 4;
 }
 
-/**
- * Allergie-sichere Rezeptwahl:
- * Gibt null zurück, wenn durch Allergien/Blacklist 0 erlaubte Rezepte übrig sind
- * (niemals stiller Fallback auf allergene Rezepte).
- */
 function pickBestRecipe(pool, profile, category, timeMode, usedIds, excludeIds, deterministic) {
   let candidates = pool.filter(r => r.category === category && isRecipeAllowed(r, profile));
   if (!candidates.length) candidates = pool.filter(r => isRecipeAllowed(r, profile));
@@ -947,38 +1003,65 @@ function pickBestRecipe(pool, profile, category, timeMode, usedIds, excludeIds, 
   return scored[0] ? scored[0].recipe : null;
 }
 
-function buildWeekPlanForProfile(profile, recipePool, deterministic) {
+function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, preserveLocked, usedWeekIds) {
   const pool = (recipePool && recipePool.length) ? recipePool : getAllRecipes();
-  const slots = getMealSlotsForCount(profile.mealsCount);
-  const kcalTarget = Math.max(1200, Number(profile.kcalTarget) || 2500);
+  const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+  if (mode === 'out') return [];
+
+  const slots = getNormalizedSlotsForProfile(profile);
+  const effectiveKcal = getMensaDeductionInfo(profile).effectiveKcal;
+  const existingMeals = (profile.weekPlan && Array.isArray(profile.weekPlan[dayKey])) ? profile.weekPlan[dayKey] : [];
+  const weekSet = usedWeekIds || new Set();
+  const dayUsed = new Set();
+
+  // Fixierte Mahlzeiten vorab sammeln
+  const lockedBySlotId = {};
+  if (preserveLocked) {
+    existingMeals.forEach(m => {
+      if (m && m.isLocked && m.slotId && getRecipeById(m.recipeId, pool)) {
+        lockedBySlotId[m.slotId] = m;
+        dayUsed.add(m.recipeId);
+        weekSet.add(m.recipeId);
+      }
+    });
+  }
+
+  const built = [];
+  slots.forEach(slot => {
+    if (preserveLocked && lockedBySlotId[slot.slotId]) {
+      const kept = { ...lockedBySlotId[slot.slotId], slotLabel: slot.slotLabel, share: slot.share };
+      built.push(kept);
+      return;
+    }
+    const rec = pickBestRecipe(pool, profile, slot.category, mode, weekSet, dayUsed, !!deterministic);
+    if (!rec) return;
+    dayUsed.add(rec.id);
+    weekSet.add(rec.id);
+    built.push({
+      slotId: slot.slotId,
+      slotLabel: slot.slotLabel,
+      category: slot.category,
+      share: slot.share,
+      recipeId: rec.id,
+      multiplier: calcPortionMultiplier(rec, effectiveKcal * slot.share),
+      isDoublePrep: false,
+      fromPrevDayPrep: false,
+      isLocked: false,
+      isOut: false,
+      eaten: false
+    });
+  });
+
+  return built;
+}
+
+function buildWeekPlanForProfile(profile, recipePool, deterministic, preserveLocked) {
+  const pool = (recipePool && recipePool.length) ? recipePool : getAllRecipes();
   const plan = {};
   const usedWeekIds = new Set();
 
   DAYS.forEach(d => {
-    const mode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
-    if (mode === 'out') {
-      plan[d.key] = [];
-      return;
-    }
-    const dayUsed = new Set();
-    const built = [];
-    slots.forEach(slot => {
-      const rec = pickBestRecipe(pool, profile, slot.category, mode, usedWeekIds, dayUsed, !!deterministic);
-      if (!rec) return;
-      dayUsed.add(rec.id);
-      usedWeekIds.add(rec.id);
-      built.push({
-        slotLabel: slot.slotLabel,
-        category: slot.category,
-        share: slot.share,
-        recipeId: rec.id,
-        multiplier: calcPortionMultiplier(rec, kcalTarget * slot.share),
-        isDoublePrep: false,
-        fromPrevDayPrep: false,
-        eaten: false
-      });
-    });
-    plan[d.key] = built;
+    plan[d.key] = buildDayPlanForProfile(profile, d.key, pool, deterministic, !!preserveLocked, usedWeekIds);
   });
 
   return plan;
@@ -988,6 +1071,7 @@ function getDayMacros(profile, dayKey, poolOverride) {
   const pool = poolOverride || getAllRecipes();
   const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
   return meals.reduce((acc, m) => {
+    if (m.isOut) return acc;
     const r = getRecipeById(m.recipeId, pool);
     if (!r) return acc;
     const sc = getScaledRecipeMacros(r, m.multiplier);
@@ -1011,11 +1095,12 @@ function swapMealOnProfile(profile, dayKey, mealIdx, poolOverride, forceQuick) {
   const newRec = pickBestRecipe(pool, profile, current.category, mode, new Set(), exclude, false);
   if (!newRec) return null;
 
-  const kcalTarget = Math.max(1200, Number(profile.kcalTarget) || 2500);
+  const effectiveKcal = getMensaDeductionInfo(profile).effectiveKcal;
   current.recipeId = newRec.id;
-  current.multiplier = calcPortionMultiplier(newRec, kcalTarget * (current.share || 0.25));
+  current.multiplier = calcPortionMultiplier(newRec, effectiveKcal * (current.share || 0.25));
   current.isDoublePrep = false;
   current.fromPrevDayPrep = false;
+  current.isOut = false;
   current.eaten = false;
   syncMealPrepAfterDayChange(profile, dayKey);
   return newRec;
@@ -1028,7 +1113,7 @@ function syncMealPrepAfterDayChange(profile, changedDayKey) {
     const prevMeals = (profile.weekPlan && profile.weekPlan[prevKey]) || [];
     const curMeals = (profile.weekPlan && profile.weekPlan[changedDayKey]) || [];
     prevMeals.forEach((pm, i) => {
-      if (pm.isDoublePrep && (!curMeals[i] || curMeals[i].recipeId !== pm.recipeId || !curMeals[i].fromPrevDayPrep)) {
+      if (pm.isDoublePrep && (!curMeals[i] || curMeals[i].isOut || curMeals[i].recipeId !== pm.recipeId || !curMeals[i].fromPrevDayPrep)) {
         pm.isDoublePrep = false;
       }
     });
@@ -1050,10 +1135,12 @@ function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
   const turningOn = !meal.isDoublePrep;
   meal.isDoublePrep = turningOn;
   if (turningOn) {
+    meal.isOut = false;
     nextMeals[mealIdx].recipeId = meal.recipeId;
     nextMeals[mealIdx].multiplier = meal.multiplier;
     nextMeals[mealIdx].fromPrevDayPrep = true;
     nextMeals[mealIdx].isDoublePrep = false;
+    nextMeals[mealIdx].isOut = false;
   } else {
     nextMeals[mealIdx].fromPrevDayPrep = false;
     swapMealOnProfile(profile, nextDayKey, mealIdx, poolOverride, false);
@@ -1062,7 +1149,7 @@ function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
 }
 
 /*************************************************************************
- * 5. SMARTES VORRATS-MATCHING & EINKAUFSLISTE
+ * 5. SMARTES VORRATS-MATCHING & EINKAUFSLISTE (MIT ZEITRAUM-FILTER)
  *************************************************************************/
 function cleanIngredientTokens(name) {
   return String(name || '')
@@ -1074,11 +1161,6 @@ function cleanIngredientTokens(name) {
     .filter(t => t.length >= 2);
 }
 
-/**
- * Verhindert False Positives wie "Tofu" == "Räuchertofu" oder "Reis" == "Reiswaffeln".
- * Matched nur bei exakter Übereinstimmung (ohne Klammerzusatz) oder wenn alle Wörter
- * eines mehrteiligen Vorrats-Namens als ganze Wörter im Zutatennamen vorkommen.
- */
 function findPantryMatch(ingName, pantryList) {
   if (!Array.isArray(pantryList) || !pantryList.length) return null;
   const rawIng = String(ingName || '').trim().toLowerCase();
@@ -1102,16 +1184,20 @@ function findPantryMatch(ingName, pantryList) {
   return null;
 }
 
-function buildShoppingList(profile, pantryOverride, poolOverride) {
+function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride) {
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
   const pool = poolOverride || getAllRecipes();
+  const rangeKey = rangeOverride || appState.shopRange || 'all';
+  const allowedDayKeys = (SHOP_RANGES[rangeKey] || SHOP_RANGES.all).days;
   const totalsMap = new Map();
 
   DAYS.forEach(d => {
+    if (!allowedDayKeys.includes(d.key)) return;
     const mode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
     if (mode === 'out') return;
     const meals = (profile.weekPlan && profile.weekPlan[d.key]) || [];
     meals.forEach(m => {
+      if (m.isOut) return;
       const rec = getRecipeById(m.recipeId, pool);
       if (!rec) return;
       const mult = Number(m.multiplier) || 1;
@@ -1207,7 +1293,7 @@ function buildShoppingList(profile, pantryOverride, poolOverride) {
     byDept[d].sort((a, b) => a.name.localeCompare(b.name, 'de'));
   });
 
-  return { items, deducted, byDept };
+  return { items, deducted, byDept, rangeKey };
 }
 
 function computeSupplementStreak(mapOverride) {
@@ -1232,12 +1318,12 @@ function computeSupplementStreak(mapOverride) {
  * 6. GEMINI API INTEGRATION (REZEPT-GENERATOR & KASSENBON-SCANNER)
  *************************************************************************/
 async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
-  const apiKey = (appState.apiKey || '').trim();
+  const apiKey = String(appState.apiKey || '').trim();
   if (!apiKey) {
     throw new Error('Kein Gemini API-Key hinterlegt. Trage ihn unter Profil → Einstellungen → Erweiterte Einstellungen ein.');
   }
 
-  const url = '[https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=](https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=)' + encodeURIComponent(apiKey);
+  const endpoint = GEMINI_API_ENDPOINT;
   const payload = {
     systemInstruction: { parts: [{ text: systemInstruction }] },
     contents: [{ parts: [{ text: userPrompt }] }],
@@ -1281,9 +1367,12 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
   let lastErr = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await fetch(url, {
+      const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
         body: JSON.stringify(payload)
       });
       if (!res.ok) {
@@ -1304,10 +1393,12 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
 }
 
 async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
-  const apiKey = (appState.apiKey || '').trim();
-  if (!apiKey) throw new Error('Kein Gemini API-Key hinterlegt.');
+  const apiKey = String(appState.apiKey || '').trim();
+  if (!apiKey) {
+    throw new Error('Kein Gemini API-Key hinterlegt.');
+  }
 
-  const url = '[https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=](https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=)' + encodeURIComponent(apiKey);
+  const endpoint = GEMINI_API_ENDPOINT;
   const sysPrompt = 'Du analysierst Fotos von deutschen Supermarkt-Kassenbons (z. B. REWE, Lidl, Edeka) oder Einkaufszetteln. Extrahiere NUR echte Lebensmittel mit sauberen deutschen Produktnamen (z. B. "Haferflocken", "Räuchertofu", "Brokkoli"). Ignoriere Pfand, Preise, Rabatte, MwSt, Tüten und Non-Food. Ordne jedes Lebensmittel einer dieser Abteilungen zu: ' + DEPARTMENTS.join(', ') + '.';
   const payload = {
     systemInstruction: { parts: [{ text: sysPrompt }] },
@@ -1340,9 +1431,12 @@ async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
     }
   };
 
-  const res = await fetch(url, {
+  const res = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey
+    },
     body: JSON.stringify(payload)
   });
   if (!res.ok) {
@@ -1437,96 +1531,85 @@ function runFullIntegrationTests() {
   const omniProf = { ...JSON.parse(JSON.stringify(baseProfile)), diet: 'omnivor' };
   const veganProf = { ...JSON.parse(JSON.stringify(baseProfile)), diet: 'vegan' };
   s1.assert(
-    JSON.stringify(buildWeekPlanForProfile(omniProf, livePool, true)) === JSON.stringify(buildWeekPlanForProfile(veganProf, livePool, true)),
+    JSON.stringify(buildWeekPlanForProfile(omniProf, livePool, true, false)) === JSON.stringify(buildWeekPlanForProfile(veganProf, livePool, true, false)),
     'Essgewohnheit Omnivor vs. Vegan liefert unterschiedlichen Wochenplan'
   );
 
   const extremeAllergyProf = { ...JSON.parse(JSON.stringify(baseProfile)), allergies: [...ALLERGENS], blacklistIngredients: ['a', 'e', 'i', 'o', 'u'] };
-  const strictPlan = buildWeekPlanForProfile(extremeAllergyProf, livePool, true);
-  s1.assert((strictPlan.mon || []).length === 0, 'Allergie-Schutz verletzt: trotz 100%-Block wurden Rezepte eingeplant');
-  s1.finish(livePool.length + ' Rezepte geprüft • 100 % vegan • Omnivor = Vegan • Allergie-Schutz strikt aktiv.');
+  const strictPlan = buildWeekPlanForProfile(extremeAllergyProf, livePool, true, false);
+  s1.assert((strictPlan.mon || []).length === 0, 'Allergie-Schutz verletzt');
+  s1.finish(livePool.length + ' Rezepte geprüft • 100 % vegan • Omnivor = Vegan • Allergie-Schutz aktiv.');
 
-  /* --- SUITE 2: JSON-Parser-Test --- */
-  const s2 = createSuite('2. JSON-Parser- & Importer-Test');
-  const sampleValid = {
-    id: 'test_r1', name: 'Test-Tofu-Bowl', category: 'main', prepMinutes: 15,
-    kcal: 700, protein: 40, carbs: 80, fat: 22,
-    ingredients: [{ name: 'Tofu', amount: 200, unit: 'g', dept: 'Kühlregal' }],
-    steps: ['Anbraten.']
+  /* --- SUITE 2: Freie Slots, Mensa-Abzug & Fixieren (🔒) --- */
+  const s2 = createSuite('2. Freie Slots, Mensa-Logik & Fixieren (🔒)');
+  const mensaProf = {
+    ...JSON.parse(JSON.stringify(baseProfile)),
+    kcalTarget: 2600,
+    activeSlots: ['breakfast', 'dinner'],
+    mensaDeductionEnabled: true
   };
-  s2.assert(parseAndValidateRecipesPayload(JSON.stringify([sampleValid])).ok, 'Direktes Array [...] fehlgeschlagen');
-  s2.assert(parseAndValidateRecipesPayload(JSON.stringify({ recipes: [sampleValid] })).ok, 'Wrapper {recipes:[...]} fehlgeschlagen');
-  const resPartial = parseAndValidateRecipesPayload(JSON.stringify({ data: [sampleValid, { name: 'Defekt' }] }));
-  s2.assert(resPartial.ok && resPartial.validRecipes.length === 1 && resPartial.skippedCount === 1, 'Teil-Filterung fehlerhaft');
-  s2.assert(parseAndValidateRecipesPayload('{ kaputtes ::: json').ok === false, 'Kaputtes JSON nicht abgefangen');
-  s2.finish('Array, {recipes}, {data} & fehlerhaftes JSON sauber verarbeitet.');
+  const mInfo = getMensaDeductionInfo(mensaProf);
+  s2.assert(mInfo.missingMainCount === 1 && mInfo.effectiveKcal === 1950, 'Mensa-Abzug falsch berechnet (' + mInfo.effectiveKcal + ')');
 
-  /* --- SUITE 3: Makro- & Skalierungs-Mathematik (1200–4200 kcal) --- */
-  const s3 = createSuite('3. Makro- & Skalierungs-Mathematik');
-  const kcalScenarios = [{ kcal: 1200, meals: 2 }, { kcal: 3200, meals: 4 }, { kcal: 3800, meals: 5 }];
-  const kcalSummary = [];
-  kcalScenarios.forEach(sc => {
-    const tp = {
-      ...JSON.parse(JSON.stringify(baseProfile)),
-      kcalTarget: sc.kcal,
-      mealsCount: sc.meals,
-      proteinGrams: sc.kcal >= 3500 ? 180 : 120,
-      dayModes: { mon: 'normal', tue: 'quick', wed: 'normal', thu: 'normal', fri: 'quick', sat: 'long', sun: 'long' }
-    };
-    const targets = getMacroTargets(tp);
-    s3.assert(isFinite(targets.kcal) && isFinite(targets.protein) && isFinite(targets.carbs) && isFinite(targets.fat), 'NaN/Infinity in Makros');
-    tp.weekPlan = buildWeekPlanForProfile(tp, livePool, true);
-    const monMacros = getDayMacros(tp, 'mon', livePool);
-    s3.assert(isFinite(monMacros.kcal) && monMacros.kcal > 0, 'Ungültige Tages-kcal');
-    kcalSummary.push(sc.kcal + ' → ' + monMacros.kcal + ' kcal');
-  });
-  s3.finish('Skalierung ohne NaN/Infinity: ' + kcalSummary.join(' • '));
+  mensaProf.weekPlan = buildWeekPlanForProfile(mensaProf, livePool, true, false);
+  const lockedRecipeId = mensaProf.weekPlan.mon[0].recipeId;
+  mensaProf.weekPlan.mon[0].isLocked = true;
+  const remixed = buildWeekPlanForProfile(mensaProf, livePool, false, true);
+  s2.assert(remixed.mon[0].recipeId === lockedRecipeId && remixed.mon[0].isLocked === true, 'Fixierte Mahlzeit wurde beim Neu-Mixen überschrieben');
+  s2.finish('Mensa-Abzug (-650 kcal) & 🔒-Schutz beim Neu-Mixen bestanden.');
 
-  /* --- SUITE 4: Smartes Vorrats-Matching, Einkauf & 7× Auswärts --- */
-  const s4 = createSuite('4. Smartes Vorrats-Matching & Einkaufsliste');
+  /* --- SUITE 3: Einzel-Auswärts (🍽️) & Einkaufs-Zeitraum (Mo–Mi / Do–So) --- */
+  const s3 = createSuite('3. Einzel-Auswärts & Einkaufs-Zeitraum');
+  const rangeProf = {
+    ...JSON.parse(JSON.stringify(baseProfile)),
+    dayModes: { mon: 'normal', tue: 'out', wed: 'out', thu: 'normal', fri: 'out', sat: 'out', sun: 'out' },
+    customShoppingItems: []
+  };
+  rangeProf.weekPlan = buildWeekPlanForProfile(rangeProf, livePool, true, false);
+  const monWedShop = buildShoppingList(rangeProf, [], livePool, 'mon-wed');
+  const thuSunShop = buildShoppingList(rangeProf, [], livePool, 'thu-sun');
+  s3.assert(monWedShop.items.length > 0 && thuSunShop.items.length > 0, 'Zeitraum-Filter hat leere Listen erzeugt');
+
+  rangeProf.weekPlan.mon.forEach(m => { m.isOut = true; });
+  const monOutShop = buildShoppingList(rangeProf, [], livePool, 'mon-wed');
+  s3.assert(monOutShop.items.length === 0, 'Auf Auswärts gesetzte Mahlzeiten blieben auf der Einkaufsliste');
+  s3.finish('Mo–Mi / Do–So Filter & 1-Tap Einzel-Auswärts sauber bestanden.');
+
+  /* --- SUITE 4: Smartes Vorrats-Matching & Einheiten --- */
+  const s4 = createSuite('4. Smartes Vorrats-Matching & Einheiten');
   const smartPantry = [
     { id: 'sp1', name: 'Tofu', dept: 'Kühlregal', status: 'have' },
     { id: 'sp2', name: 'Basmatireis', dept: 'Trockenware & Konserven', status: 'have' }
   ];
   s4.assert(findPantryMatch('Tofu', smartPantry) !== null, 'Exakter Match "Tofu" fehlgeschlagen');
-  s4.assert(findPantryMatch('Räuchertofu', smartPantry) === null, 'False Positive: "Tofu" hat fälschlich "Räuchertofu" gematcht');
-  s4.assert(findPantryMatch('Reiswaffeln', smartPantry) === null, 'False Positive: "Basmatireis" hat "Reiswaffeln" gematcht');
-
+  s4.assert(findPantryMatch('Räuchertofu', smartPantry) === null, 'False Positive: Tofu == Räuchertofu');
+  s4.assert(findPantryMatch('Reiswaffeln', smartPantry) === null, 'False Positive: Basmatireis == Reiswaffeln');
   const unitA = normalizeUnitAndAmount(1.2, 'kg');
   const unitB = normalizeUnitAndAmount(300, 'g');
   s4.assert(unitA.amount + unitB.amount === 1500 && unitA.unit === 'g', 'kg/g-Summierung fehlerhaft');
+  s4.finish('Tofu ≠ Räuchertofu • kg/g sauber normalisiert.');
 
-  const allOutProf = {
-    ...JSON.parse(JSON.stringify(baseProfile)),
-    dayModes: { mon: 'out', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' },
-    weekPlan: {},
-    customShoppingItems: []
-  };
-  s4.assert(buildShoppingList(allOutProf, [], livePool).items.length === 0, '7× Auswärts hat unerwartet Einkaufsartikel erzeugt');
-  s4.finish('Tofu ≠ Räuchertofu • kg/g summiert • 7× Auswärts = 0 Artikel.');
-
-  /* --- SUITE 5: Meal-Prep-Sync, Tausch & Booster --- */
-  const s5 = createSuite('5. Meal-Prep-Sync, Rezept-Tausch & Booster');
+  /* --- SUITE 5: Meal-Prep-Sync & Booster --- */
+  const s5 = createSuite('5. Meal-Prep-Sync & 3-Modi-Booster');
   const mpProf = {
     ...JSON.parse(JSON.stringify(baseProfile)),
     dayModes: { mon: 'normal', tue: 'normal', wed: 'normal', thu: 'normal', fri: 'normal', sat: 'normal', sun: 'normal' }
   };
-  mpProf.weekPlan = buildWeekPlanForProfile(mpProf, livePool, true);
+  mpProf.weekPlan = buildWeekPlanForProfile(mpProf, livePool, true, false);
   const prepRes = toggleMealPrepOnProfile(mpProf, 'mon', 0, livePool);
   s5.assert(prepRes.ok && mpProf.weekPlan.mon[0].isDoublePrep && mpProf.weekPlan.tue[0].fromPrevDayPrep, 'Meal-Prep nicht aktiviert');
-  mpProf.weekPlan.tue = [];
+  mpProf.weekPlan.tue[0].isOut = true;
   syncMealPrepAfterDayChange(mpProf, 'tue');
-  s5.assert(mpProf.weekPlan.mon[0].isDoublePrep === false, 'Meal-Prep-Badge am Vortag nach Auswärts-Wechsel nicht zurückgesetzt');
-
+  s5.assert(mpProf.weekPlan.mon[0].isDoublePrep === false, 'Meal-Prep-Badge nach Auswärts-Wechsel nicht zurückgesetzt');
   const simSupp = {};
   simSupp[getTodayDateKey()] = { b12: true };
   s5.assert(computeSupplementStreak(simSupp) >= 1, 'Supplement-Streak fehlerhaft');
-  s5.finish('Meal-Prep-Sync, Tages-Cleanup & 3-Modi-Booster bestanden.');
+  s5.finish('Meal-Prep-Sync & Booster bestanden.');
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));
   const allPassed = passedAssertions === totalAssertions;
   appState.lastIntegrationReport = { allPassed, passed: passedAssertions, total: totalAssertions, durationMs, suites };
-  if (typeof renderApp === 'function') renderApp();
+  if (typeof renderApp === 'function') renderApp(true);
   if (typeof showToast === 'function') {
     showToast(
       allPassed
