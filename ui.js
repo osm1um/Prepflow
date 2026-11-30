@@ -1258,10 +1258,10 @@ async function handleAIGeneration(btnId, prompt, sys) {
   const origTxt = btn ? btn.textContent : '';
   if (btn) {
     btn.disabled = true;
-    btn.textContent = '⏳ KI denkt nach...';
+    btn.textContent = '👨‍🍳 Rezept wird zusammengestellt...';
   }
-  setAIChefFeedback('loading', '⏳ KI denkt nach und erstellt dein Rezept...');
-  showToast('⏳ KI denkt nach...', 'info');
+  setAIChefFeedback('loading', '👨‍🍳 Rezept wird zusammengestellt...');
+  showToast('👨‍🍳 Rezept wird zusammengestellt...', 'info');
 
   try {
     const rec = await callGeminiRecipeAPI(prompt, sys);
@@ -2274,7 +2274,7 @@ function openReceiptScannerModal() {
 
       <div id="receipt-scan-status" class="hidden text-center py-4 space-y-2">
         <div class="text-2xl animate-pulse">✨</div>
-        <div class="text-xs font-bold text-slate-600 dark:text-slate-300">⏳ KI liest deinen Kassenbon aus...</div>
+        <div class="text-xs font-bold text-slate-600 dark:text-slate-300">⏳ Bon wird ausgelesen...</div>
       </div>
 
       <div id="receipt-scan-results" class="hidden space-y-3"></div>
@@ -2290,7 +2290,7 @@ function compressImageToBase64(file) {
       const img = new Image();
       img.onerror = () => reject(new Error('Ungültiges Bildformat.'));
       img.onload = function() {
-        const maxDim = 1400;
+        const maxDim = 1280;
         let w = img.width;
         let h = img.height;
         if (w > maxDim || h > maxDim) {
@@ -2303,7 +2303,7 @@ function compressImageToBase64(file) {
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
         resolve({ base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
       };
       img.src = ev.target.result;
@@ -2319,7 +2319,7 @@ async function handleReceiptImageSelect(e) {
   const resultsEl = document.getElementById('receipt-scan-results');
   if (statusEl) statusEl.classList.remove('hidden');
   if (resultsEl) resultsEl.classList.add('hidden');
-  showToast('⏳ KI liest Kassenbon...', 'info');
+  showToast('⏳ Bon wird ausgelesen...', 'info');
 
   try {
     const { base64, mimeType } = await compressImageToBase64(file);

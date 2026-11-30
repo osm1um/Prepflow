@@ -8,7 +8,9 @@ const STORAGE_KEY = 'prepflow_state_v4';
 const EXTERNAL_RECIPES_CACHE_KEY = 'prepflow_external_recipes_v1';
 const MENSA_DEDUCTION_KCAL = 650;
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const GEMINI_MODEL_CACHE_KEY = 'prepflow_gemini_working_model_v1';
+const GEMINI_MODEL_CACHE_KEY_PREFIX = 'prepflow_gemini_working_model_v2_';
+const GEMINI_MODELS_LIST_CACHE_KEY = 'prepflow_gemini_models_list_v1';
+const GEMINI_MODELS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const DAYS = [
   { key: 'mon', short: 'Mo', label: 'Montag' },
@@ -280,7 +282,7 @@ const BOOSTER_NUTRITION_TIPS = [
  *************************************************************************/
 let externalRecipesList = [];
 let lastRecipesDiagnostic = null;
-let cachedWorkingGeminiModel = null;
+const cachedWorkingGeminiModels = { fast: null, quality: null };
 const pwaStatus = { manifestReady: false, iconReady: false, storageReady: false };
 
 function escHtml(str) {
@@ -1317,25 +1319,49 @@ function computeSupplementStreak(mapOverride) {
 }
 
 /*************************************************************************
- * 6. GEMINI API INTEGRATION (AUTO-MODELL, 503-FALLBACK & ROBUSTES JSON)
+ * 6. GEMINI API INTEGRATION (FAST/QUALITY ROUTING, 24h-CACHE & FALLBACKS)
  *************************************************************************/
-function getCachedGeminiModel() {
-  if (cachedWorkingGeminiModel) return cachedWorkingGeminiModel;
+function getCachedGeminiModel(mode) {
+  const m = mode === 'fast' ? 'fast' : 'quality';
+  if (cachedWorkingGeminiModels[m]) return cachedWorkingGeminiModels[m];
   try {
-    const stored = sessionStorage.getItem(GEMINI_MODEL_CACHE_KEY);
+    const stored = sessionStorage.getItem(GEMINI_MODEL_CACHE_KEY_PREFIX + m);
     if (stored && stored.trim()) {
-      cachedWorkingGeminiModel = stored.trim();
-      return cachedWorkingGeminiModel;
+      cachedWorkingGeminiModels[m] = stored.trim();
+      return cachedWorkingGeminiModels[m];
     }
   } catch (e) {}
   return null;
 }
 
-function setCachedGeminiModel(modelName) {
-  cachedWorkingGeminiModel = modelName || null;
+function setCachedGeminiModel(mode, modelName) {
+  const m = mode === 'fast' ? 'fast' : 'quality';
+  cachedWorkingGeminiModels[m] = modelName || null;
   try {
-    if (modelName) sessionStorage.setItem(GEMINI_MODEL_CACHE_KEY, modelName);
-    else sessionStorage.removeItem(GEMINI_MODEL_CACHE_KEY);
+    if (modelName) sessionStorage.setItem(GEMINI_MODEL_CACHE_KEY_PREFIX + m, modelName);
+    else sessionStorage.removeItem(GEMINI_MODEL_CACHE_KEY_PREFIX + m);
+  } catch (e) {}
+}
+
+function loadCachedGeminiModelsList() {
+  try {
+    const raw = localStorage.getItem(GEMINI_MODELS_LIST_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.models) || !parsed.models.length) return null;
+    if (!parsed.ts || (Date.now() - Number(parsed.ts)) > GEMINI_MODELS_CACHE_TTL_MS) return null;
+    return parsed.models;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveCachedGeminiModelsList(models) {
+  try {
+    localStorage.setItem(GEMINI_MODELS_LIST_CACHE_KEY, JSON.stringify({
+      ts: Date.now(),
+      models: models
+    }));
   } catch (e) {}
 }
 
@@ -1371,7 +1397,6 @@ function extractAndParseGeminiJSON(rawText) {
     throw new Error('KI hat keinen JSON-Inhalt zurückgegeben.');
   }
 
-  // Markdown-Codeblöcke (```json ... ``` oder ``` ... ```) entfernen
   const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fenceMatch && fenceMatch[1]) {
     cleaned = fenceMatch[1].trim();
@@ -1383,7 +1408,6 @@ function extractAndParseGeminiJSON(rawText) {
     return JSON.parse(cleaned);
   } catch (_) {}
 
-  // Fallback: Erstes gültiges {...} oder [...] extrahieren
   const firstObj = cleaned.indexOf('{');
   const firstArr = cleaned.indexOf('[');
   const candidates = [];
@@ -1406,61 +1430,82 @@ function extractAndParseGeminiJSON(rawText) {
   throw new Error('KI-Antwort konnte nicht als JSON gelesen werden. Bitte nochmal probieren.');
 }
 
-async function resolveGeminiModels(apiKey) {
+async function resolveGeminiModels(apiKey, mode) {
   const key = String(apiKey || '').trim();
   if (!key) throw new Error('Kein Gemini API-Key hinterlegt.');
+  const targetMode = mode === 'fast' ? 'fast' : 'quality';
 
-  const res = await fetch(GEMINI_API_BASE + '/models', {
-    method: 'GET',
-    headers: {
-      'x-goog-api-key': key
+  let modelNames = loadCachedGeminiModelsList();
+  if (!modelNames) {
+    const res = await fetch(GEMINI_API_BASE + '/models', {
+      method: 'GET',
+      headers: {
+        'x-goog-api-key': key
+      }
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      if (res.status === 400 || res.status === 401 || res.status === 403) {
+        throw new Error('Gemini API-Key ungültig oder ohne Berechtigung (HTTP ' + res.status + ').');
+      }
+      throw new Error('Modell-Abfrage fehlgeschlagen (Status ' + res.status + '): ' + errTxt.slice(0, 140));
     }
-  });
-  if (!res.ok) {
-    const errTxt = await res.text().catch(() => '');
-    if (res.status === 400 || res.status === 401 || res.status === 403) {
-      throw new Error('Gemini API-Key ungültig oder ohne Berechtigung (HTTP ' + res.status + ').');
+
+    const data = await res.json();
+    const rawModels = Array.isArray(data.models) ? data.models : [];
+    const excludedTerms = ['tts', 'audio', 'image', 'live', 'embedding', 'robotics', 'computer-use'];
+
+    modelNames = rawModels
+      .filter(m => {
+        if (!m || typeof m.name !== 'string') return false;
+        const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+        if (!methods.includes('generateContent')) return false;
+        const lower = m.name.toLowerCase();
+        if (!lower.includes('gemini') || !lower.includes('flash')) return false;
+        if (excludedTerms.some(term => lower.includes(term))) return false;
+        return true;
+      })
+      .map(m => (m.name.startsWith('models/') ? m.name : ('models/' + m.name)));
+
+    if (modelNames.length) {
+      saveCachedGeminiModelsList(modelNames);
     }
-    throw new Error('Modell-Abfrage fehlgeschlagen (Status ' + res.status + '): ' + errTxt.slice(0, 140));
   }
 
-  const data = await res.json();
-  const rawModels = Array.isArray(data.models) ? data.models : [];
-  const excludedTerms = ['tts', 'audio', 'image', 'live', 'embedding', 'robotics', 'computer-use'];
-
-  const filtered = rawModels
-    .filter(m => {
-      if (!m || typeof m.name !== 'string') return false;
-      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
-      if (!methods.includes('generateContent')) return false;
-      const lower = m.name.toLowerCase();
-      if (!lower.includes('gemini') || !lower.includes('flash')) return false;
-      if (excludedTerms.some(term => lower.includes(term))) return false;
-      return true;
-    })
-    .map(m => {
-      const normalizedName = m.name.startsWith('models/') ? m.name : ('models/' + m.name);
-      return parseGeminiModelMeta(normalizedName);
-    });
-
-  filtered.sort((a, b) => {
+  const parsedMeta = modelNames.map(parseGeminiModelMeta);
+  parsedMeta.sort((a, b) => {
+    if (targetMode === 'fast') {
+      // fast: flash-lite VOR regulärem flash, jeweils höchste Version zuerst
+      if (a.isLite !== b.isLite) return a.isLite ? -1 : 1;
+    } else {
+      // quality: reguläres flash VOR flash-lite, jeweils höchste Version zuerst
+      if (a.isLite !== b.isLite) return a.isLite ? 1 : -1;
+    }
     if (b.version !== a.version) return b.version - a.version;
-    if (a.isLite !== b.isLite) return a.isLite ? 1 : -1;
     if (a.isUnstable !== b.isUnstable) return a.isUnstable ? 1 : -1;
     return a.name.localeCompare(b.name);
   });
 
-  const sortedNames = filtered.map(m => m.name);
-  const cached = getCachedGeminiModel();
+  const sortedNames = parsedMeta.map(m => m.name);
+  const cached = getCachedGeminiModel(targetMode);
   if (cached && sortedNames.includes(cached)) {
     return [cached, ...sortedNames.filter(n => n !== cached)];
   }
   return sortedNames;
 }
 
-async function postGeminiWithAutoModel(apiKey, payload) {
+function clonePayloadWithoutThinkingConfig(payload) {
+  const copy = JSON.parse(JSON.stringify(payload));
+  if (copy && copy.generationConfig && copy.generationConfig.thinkingConfig) {
+    delete copy.generationConfig.thinkingConfig;
+  }
+  return copy;
+}
+
+async function postGeminiWithAutoModel(apiKey, payload, mode) {
   const key = String(apiKey || '').trim();
-  const models = await resolveGeminiModels(key);
+  const targetMode = mode === 'fast' ? 'fast' : 'quality';
+  const models = await resolveGeminiModels(key, targetMode);
 
   if (!models.length) {
     throw new Error('Kein passendes Gemini-Flash-Modell für diesen API-Key gefunden.');
@@ -1475,16 +1520,20 @@ async function postGeminiWithAutoModel(apiKey, payload) {
     const modelName = models[i];
     const endpoint = GEMINI_API_BASE + '/' + modelName + ':generateContent';
 
-    let res;
-    try {
-      res = await fetch(endpoint, {
+    const sendRequest = async (bodyObj) => {
+      return await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-goog-api-key': key
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(bodyObj)
       });
+    };
+
+    let res;
+    try {
+      res = await sendRequest(payload);
     } catch (netErr) {
       hadOverloadError = true;
       lastErrorSnippet = netErr && netErr.message ? netErr.message : 'Netzwerkfehler';
@@ -1495,13 +1544,28 @@ async function postGeminiWithAutoModel(apiKey, payload) {
       throw new Error('Netzwerkfehler bei der Verbindung zu Google KI: ' + lastErrorSnippet);
     }
 
+    // Fallback bei HTTP 400: ohne thinkingConfig erneut probieren (für Modelle, die thinkingConfig nicht unterstützen)
+    if (res.status === 400 && payload && payload.generationConfig && payload.generationConfig.thinkingConfig) {
+      try {
+        res = await sendRequest(clonePayloadWithoutThinkingConfig(payload));
+      } catch (netErr) {
+        hadOverloadError = true;
+        lastErrorSnippet = netErr && netErr.message ? netErr.message : 'Netzwerkfehler';
+        if (i < models.length - 1) {
+          await new Promise(r => setTimeout(r, 600));
+          continue;
+        }
+        throw new Error('Netzwerkfehler bei der Verbindung zu Google KI: ' + lastErrorSnippet);
+      }
+    }
+
     if (retryableStatuses.includes(res.status)) {
       lastStatus = res.status;
       if (res.status === 503 || res.status === 429 || res.status === 500) {
         hadOverloadError = true;
       }
-      if (getCachedGeminiModel() === modelName) {
-        setCachedGeminiModel(null);
+      if (getCachedGeminiModel(targetMode) === modelName) {
+        setCachedGeminiModel(targetMode, null);
       }
       lastErrorSnippet = (await res.text().catch(() => '')).slice(0, 100);
       if (i < models.length - 1) {
@@ -1515,7 +1579,7 @@ async function postGeminiWithAutoModel(apiKey, payload) {
       throw new Error('API-Status ' + res.status + ' (' + modelName + '): ' + errTxt.slice(0, 140));
     }
 
-    setCachedGeminiModel(modelName);
+    setCachedGeminiModel(targetMode, modelName);
     return await res.json();
   }
 
@@ -1538,6 +1602,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
     contents: [{ parts: [{ text: userPrompt }] }],
     generationConfig: {
       responseMimeType: 'application/json',
+      thinkingConfig: { thinkingLevel: 'MEDIUM' },
       responseSchema: {
         type: 'OBJECT',
         properties: {
@@ -1573,7 +1638,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
     }
   };
 
-  const data = await postGeminiWithAutoModel(apiKey, payload);
+  const data = await postGeminiWithAutoModel(apiKey, payload, 'quality');
   const text = extractGeminiResponseText(data);
   let parsed = extractAndParseGeminiJSON(text);
   if (Array.isArray(parsed)) parsed = parsed[0];
@@ -1603,6 +1668,7 @@ async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
     }],
     generationConfig: {
       responseMimeType: 'application/json',
+      thinkingConfig: { thinkingLevel: 'LOW' },
       responseSchema: {
         type: 'OBJECT',
         properties: {
@@ -1623,7 +1689,7 @@ async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
     }
   };
 
-  const data = await postGeminiWithAutoModel(apiKey, payload);
+  const data = await postGeminiWithAutoModel(apiKey, payload, 'fast');
   const text = extractGeminiResponseText(data);
   const parsed = extractAndParseGeminiJSON(text);
   if (Array.isArray(parsed)) return parsed;
