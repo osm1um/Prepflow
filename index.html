@@ -46,6 +46,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <style>
+    html, body {
+      overflow-x: hidden;
+      max-width: 100vw;
+      width: 100%;
+    }
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       -webkit-tap-highlight-color: transparent;
@@ -73,23 +78,23 @@
     <div id="fatal-error-text" style="white-space:pre-wrap; word-break:break-word;"></div>
   </div>
 
-  <!-- ==================== TOP HEADER ==================== -->
-  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
-    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+  <!-- ==================== TOP HEADER (MOBILE-SAFE) ==================== -->
+  <header class="sticky top-0 z-30 w-full max-w-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-5xl w-full mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-2 box-border">
       <!-- Logo -->
-      <div class="flex items-center gap-2.5 shrink-0">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center text-white shadow-sm shadow-brand-500/30 font-extrabold text-lg">
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center text-white shadow-sm shadow-brand-500/30 font-extrabold text-lg shrink-0">
           🥗
         </div>
-        <div class="leading-tight">
-          <div class="font-extrabold text-base tracking-tight text-slate-900 dark:text-white">PrepFlow</div>
+        <div class="leading-tight hidden xs:block sm:block">
+          <div class="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white">PrepFlow</div>
           <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:block">Zero-Mental-Load Planer</div>
         </div>
       </div>
 
       <!-- Active Profile Quick Switcher -->
-      <button onclick="openProfileSwitcherModal()" class="flex-1 max-w-xs sm:max-w-sm flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 transition text-left border border-slate-200/60 dark:border-slate-700/60 min-h-[44px]">
-        <div class="min-w-0">
+      <button onclick="openProfileSwitcherModal()" class="min-w-0 flex-1 max-w-xs sm:max-w-sm flex items-center justify-between gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 transition text-left border border-slate-200/60 dark:border-slate-700/60 min-h-[44px] overflow-hidden">
+        <div class="min-w-0 flex-1 truncate">
           <div id="header-profile-name" class="text-xs sm:text-sm font-bold truncate text-slate-800 dark:text-slate-100">Lade Profil...</div>
           <div id="header-profile-meta" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">3200 kcal • REWE</div>
         </div>
@@ -97,16 +102,14 @@
       </button>
 
       <!-- Theme Toggle -->
-      <div class="flex items-center gap-1.5">
-        <button onclick="toggleTheme()" title="Dark/Light Mode wechseln" class="w-11 h-11 rounded-xl flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition text-lg" aria-label="Theme wechseln">
-          <span id="theme-icon">🌙</span>
-        </button>
-      </div>
+      <button onclick="toggleTheme()" title="Dark/Light Mode wechseln" class="shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition text-lg" aria-label="Theme wechseln">
+        <span id="theme-icon">🌙</span>
+      </button>
     </div>
 
     <!-- Desktop Tab Bar -->
     <div class="hidden md:block border-t border-slate-100 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/60">
-      <div class="max-w-5xl mx-auto px-4 flex gap-2 py-1.5">
+      <div class="max-w-5xl w-full mx-auto px-4 flex gap-2 py-1.5">
         <button onclick="switchTab('planner')" data-tab="planner" class="tab-btn-desktop px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2">📅 Planer</button>
         <button onclick="switchTab('shopping')" data-tab="shopping" class="tab-btn-desktop px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2">🛒 Einkauf <span id="desktop-shop-badge" class="text-xs px-1.5 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300">0</span></button>
         <button onclick="switchTab('recipes')" data-tab="recipes" class="tab-btn-desktop px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-2">✨ Rezepte & KI</button>
@@ -116,29 +119,29 @@
   </header>
 
   <!-- ==================== MAIN CONTENT ==================== -->
-  <main id="app-content" class="max-w-5xl mx-auto px-4 pt-4 safe-pb">
+  <main id="app-content" class="max-w-5xl w-full mx-auto px-3 sm:px-4 pt-4 safe-pb box-border">
     <!-- Dynamic Tab Views Rendered Here -->
   </main>
 
   <!-- ==================== MOBILE BOTTOM NAVIGATION ==================== -->
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 nav-safe-pb">
-    <div class="grid grid-cols-4 h-16 max-w-lg mx-auto px-1">
-      <button onclick="switchTab('planner')" data-tab="planner" class="tab-btn-mobile flex flex-col items-center justify-center gap-0.5 rounded-xl transition">
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 w-full max-w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 nav-safe-pb">
+    <div class="grid grid-cols-4 h-16 max-w-lg w-full mx-auto px-1">
+      <button onclick="switchTab('planner')" data-tab="planner" class="tab-btn-mobile flex flex-col items-center justify-center gap-0.5 rounded-xl transition min-w-0">
         <span class="text-xl leading-none">📅</span>
-        <span class="text-[11px] font-semibold">Planer</span>
+        <span class="text-[11px] font-semibold truncate">Planer</span>
       </button>
-      <button onclick="switchTab('shopping')" data-tab="shopping" class="tab-btn-mobile relative flex flex-col items-center justify-center gap-0.5 rounded-xl transition">
+      <button onclick="switchTab('shopping')" data-tab="shopping" class="tab-btn-mobile relative flex flex-col items-center justify-center gap-0.5 rounded-xl transition min-w-0">
         <span class="text-xl leading-none">🛒</span>
-        <span class="text-[11px] font-semibold">Einkauf</span>
-        <span id="mobile-shop-badge" class="absolute top-1.5 right-4 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        <span class="text-[11px] font-semibold truncate">Einkauf</span>
+        <span id="mobile-shop-badge" class="absolute top-1.5 right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
       </button>
-      <button onclick="switchTab('recipes')" data-tab="recipes" class="tab-btn-mobile flex flex-col items-center justify-center gap-0.5 rounded-xl transition">
+      <button onclick="switchTab('recipes')" data-tab="recipes" class="tab-btn-mobile flex flex-col items-center justify-center gap-0.5 rounded-xl transition min-w-0">
         <span class="text-xl leading-none">✨</span>
-        <span class="text-[11px] font-semibold">Rezepte & KI</span>
+        <span class="text-[11px] font-semibold truncate">Rezepte & KI</span>
       </button>
-      <button onclick="switchTab('profile')" data-tab="profile" class="tab-btn-mobile flex flex-col items-center justify-center gap-0.5 rounded-xl transition">
+      <button onclick="switchTab('profile')" data-tab="profile" class="tab-btn-mobile flex flex-col items-center justify-center gap-0.5 rounded-xl transition min-w-0">
         <span class="text-xl leading-none">⚙️</span>
-        <span class="text-[11px] font-semibold">Profil</span>
+        <span class="text-[11px] font-semibold truncate">Profil</span>
       </button>
     </div>
   </nav>
@@ -185,7 +188,7 @@
     'use strict';
 
     /*************************************************************************
-     * 1. CONSTANTS, FALLBACK RECIPES (5 BASIS-REZEPTE) & CONFIG
+     * 1. CONSTANTS, 5 FALLBACK RECIPES & CONFIGURATION
      *************************************************************************/
     const DAYS = [
       { key: 'mon', short: 'Mo', label: 'Montag' },
@@ -398,14 +401,16 @@
     ];
 
     /*************************************************************************
-     * 2. STATE MANAGEMENT, SANITIZATION & EXTERNAL RECIPES (recipes.json)
+     * 2. STATE, FLEXIBLE JSON PARSER & EXTERNAL RECIPES LOADER
      *************************************************************************/
     const STORAGE_KEY = 'prepflow_state_v4';
     const EXTERNAL_RECIPES_CACHE_KEY = 'prepflow_external_recipes_v1';
 
     let externalRecipesList = [];
     let scannedReceiptItems = [];
-    const pwaStatus = { manifestReady: false, iconReady: false, swStatus: 'prüfe...', storageReady: false };
+    let armedResetAction = null;
+    let armedResetTimer = null;
+    const pwaStatus = { manifestReady: false, iconReady: false, storageReady: false };
 
     function escHtml(str) {
       return String(str == null ? '' : str)
@@ -427,19 +432,42 @@
       return Math.floor((now - start) / 86400000);
     }
 
+    /**
+     * Prüft ein einzelnes Rezept sauber auf alle Pflichtfelder:
+     * Name, Zutaten, Makros (kcal > 0, protein/carbs/fat >= 0) und Zeit.
+     */
     function validateRecipeObject(r) {
-      if (!r || typeof r !== 'object') return false;
+      if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
       if (typeof r.name !== 'string' || !r.name.trim()) return false;
-      if (!Array.isArray(r.ingredients) || !r.ingredients.length) return false;
-      if (!Array.isArray(r.steps) || !r.steps.length) return false;
-      if (typeof r.kcal !== 'number' || !isFinite(r.kcal) || r.kcal <= 0) return false;
+      if (!Array.isArray(r.ingredients) || r.ingredients.length === 0) return false;
+      const hasValidIng = r.ingredients.some(i => i && typeof i.name === 'string' && i.name.trim().length > 0);
+      if (!hasValidIng) return false;
+
+      const kcal = Number(r.kcal);
+      const protein = Number(r.protein);
+      const carbs = Number(r.carbs);
+      const fat = Number(r.fat);
+      if (!isFinite(kcal) || kcal <= 0) return false;
+      if (!isFinite(protein) || protein < 0 || !isFinite(carbs) || carbs < 0 || !isFinite(fat) || fat < 0) return false;
+
+      const mins = Number(r.prepMinutes);
+      const hasValidTime = (isFinite(mins) && mins > 0) || ['quick', 'normal', 'long'].includes(r.timeBucket);
+      if (!hasValidTime) return false;
+
       return true;
     }
 
     function normalizeImportedRecipe(r, idx) {
-      const mins = Math.max(1, parseInt(r.prepMinutes, 10) || 20);
+      const rawMins = Number(r.prepMinutes);
+      const mins = (isFinite(rawMins) && rawMins > 0)
+        ? Math.round(rawMins)
+        : (r.timeBucket === 'quick' ? 8 : (r.timeBucket === 'long' ? 35 : 20));
+      const steps = Array.isArray(r.steps)
+        ? r.steps.map(s => String(s || '').trim()).filter(Boolean)
+        : [];
+
       return {
-        id: (typeof r.id === 'string' && r.id.trim()) ? r.id.trim() : ('ext_' + Date.now() + '_' + idx),
+        id: (typeof r.id === 'string' && r.id.trim()) ? r.id.trim() : ('imp_' + Date.now() + '_' + idx),
         name: String(r.name).trim(),
         category: ['breakfast', 'main', 'snack'].includes(r.category) ? r.category : 'main',
         diet: 'vegan',
@@ -449,21 +477,86 @@
         equipment: Array.isArray(r.equipment) ? r.equipment.map(String) : [],
         budget: ['sparsam', 'normal', 'egal'].includes(r.budget) ? r.budget : 'normal',
         allergens: Array.isArray(r.allergens) ? r.allergens.map(String) : [],
-        kcal: Math.max(50, Math.round(Number(r.kcal) || 600)),
-        protein: Math.max(0, Math.round(Number(r.protein) || 25)),
-        carbs: Math.max(0, Math.round(Number(r.carbs) || 60)),
-        fat: Math.max(0, Math.round(Number(r.fat) || 20)),
-        ingredients: r.ingredients.filter(i => i && i.name).map(i => ({
-          name: String(i.name).trim(),
-          amount: Math.max(0.1, Number(i.amount) || 1),
-          unit: String(i.unit || 'g').trim(),
-          dept: DEPARTMENTS.includes(i.dept) ? i.dept : 'Trockenware & Konserven'
-        })),
-        steps: r.steps.map(s => String(s).trim()).filter(Boolean),
+        kcal: Math.max(50, Math.round(Number(r.kcal))),
+        protein: Math.max(0, Math.round(Number(r.protein))),
+        carbs: Math.max(0, Math.round(Number(r.carbs))),
+        fat: Math.max(0, Math.round(Number(r.fat))),
+        ingredients: r.ingredients
+          .filter(i => i && typeof i.name === 'string' && i.name.trim())
+          .map(i => ({
+            name: String(i.name).trim(),
+            amount: (isFinite(Number(i.amount)) && Number(i.amount) > 0) ? Number(i.amount) : 1,
+            unit: String(i.unit || 'g').trim(),
+            dept: DEPARTMENTS.includes(i.dept) ? i.dept : 'Trockenware & Konserven'
+          })),
+        steps: steps.length ? steps : ['Alle Zutaten frisch zubereiten und nach Geschmack abschmecken.'],
         isCustom: !!r.isCustom,
         isAI: !!r.isAI,
         isExternal: !!r.isExternal
       };
+    }
+
+    /**
+     * Flexibler JSON-Extraktor & Validator:
+     * Akzeptiert direktes Array [...], { "recipes": [...] }, { "data": [...] }, { "items": [...] }
+     * sowie Roh-Text (inkl. BOM- oder versehentlichem Markdown-Fence-Cleanup).
+     * Wirft niemals einen unbehandelten Fehler.
+     */
+    function parseAndValidateRecipesPayload(rawOrParsed, flags) {
+      const opts = flags || {};
+      let parsed = rawOrParsed;
+      if (typeof rawOrParsed === 'string') {
+        let cleaned = rawOrParsed.replace(/^\uFEFF/, '').trim();
+        // Optional versehentlich kopierte Markdown-Codeblöcke entfernen
+        if (cleaned.startsWith('```')) {
+          cleaned = cleaned.replace(/^```[a-zA-Z0-9_-]*\s*/, '').replace(/```$/, '').trim();
+        }
+        try {
+          parsed = JSON.parse(cleaned);
+        } catch (err) {
+          return { ok: false, validRecipes: [], skippedCount: 0, error: 'Ungültiges JSON-Format: ' + err.message };
+        }
+      }
+
+      let rawList = null;
+      if (Array.isArray(parsed)) {
+        rawList = parsed;
+      } else if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.recipes)) rawList = parsed.recipes;
+        else if (Array.isArray(parsed.data)) rawList = parsed.data;
+        else if (Array.isArray(parsed.items)) rawList = parsed.items;
+        else if (validateRecipeObject(parsed)) rawList = [parsed];
+      }
+
+      if (!rawList) {
+        return {
+          ok: false,
+          validRecipes: [],
+          skippedCount: 0,
+          error: 'Keine Rezeptliste gefunden (erwartet Array [...], { "recipes": [...] } oder { "data": [...] }).'
+        };
+      }
+
+      const validRecipes = [];
+      let skippedCount = 0;
+      rawList.forEach((entry, idx) => {
+        if (validateRecipeObject(entry)) {
+          validRecipes.push(normalizeImportedRecipe({ ...entry, ...opts }, idx));
+        } else {
+          skippedCount++;
+        }
+      });
+
+      if (!validRecipes.length) {
+        return {
+          ok: false,
+          validRecipes: [],
+          skippedCount: skippedCount,
+          error: 'Keine gültigen Rezepte mit Pflichtfeldern (Name, Zutaten, Makros, Zeit) gefunden.'
+        };
+      }
+
+      return { ok: true, validRecipes, skippedCount, error: null };
     }
 
     function createDefaultProfiles() {
@@ -487,7 +580,7 @@
           budget: 'normal',
           supermarket: 'REWE',
           dayModes: { mon: 'normal', tue: 'quick', wed: 'normal', thu: 'normal', fri: 'quick', sat: 'long', sun: 'long' },
-          favorites: ['fb03', 'fb01'],
+          favorites: ['r15', 'r01', 'fb03', 'fb01'],
           blacklistedRecipes: [],
           weekPlan: {},
           checkedShopping: {},
@@ -523,6 +616,7 @@
 
     function createDefaultState() {
       const profiles = createDefaultProfiles();
+      const pool = externalRecipesList.length ? [...externalRecipesList] : [...FALLBACK_RECIPES];
       const state = {
         activeProfileId: profiles[0].id,
         profiles: profiles,
@@ -538,18 +632,19 @@
         showAllDays: false,
         shopHideChecked: false,
         recipeFilter: { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false },
-        lastSystemCheck: null,
+        lastIntegrationReport: null,
         booster: {
           mode: ['supplements', 'funfact', 'tip'][getDayOfYearIndex() % 3],
           tipIndex: getDayOfYearIndex(),
           supplementsByDate: {}
         },
-        externalRecipesSource: 'fallback (5)'
+        externalRecipesSource: externalRecipesList.length
+          ? ('Offline-Cache (' + externalRecipesList.length + ' Rezepte geladen)')
+          : 'Basis-Fallback (5 Rezepte)'
       };
 
-      const initialPool = externalRecipesList.length ? [...externalRecipesList] : [...FALLBACK_RECIPES];
       state.profiles.forEach(p => {
-        p.weekPlan = buildWeekPlanForProfile(p, initialPool);
+        p.weekPlan = buildWeekPlanForProfile(p, pool);
       });
       return state;
     }
@@ -603,7 +698,7 @@
       if (!Array.isArray(parsed.customRecipes)) {
         parsed.customRecipes = [];
       } else {
-        parsed.customRecipes = parsed.customRecipes.filter(validateRecipeObject);
+        parsed.customRecipes = parsed.customRecipes.filter(validateRecipeObject).map((r, i) => normalizeImportedRecipe({ ...r, isCustom: true }, i));
       }
       if (!Array.isArray(parsed.pantry)) {
         parsed.pantry = JSON.parse(JSON.stringify(DEFAULT_PANTRY));
@@ -623,7 +718,7 @@
         if (typeof parsed.booster.tipIndex !== 'number') parsed.booster.tipIndex = getDayOfYearIndex();
         if (!['supplements', 'funfact', 'tip'].includes(parsed.booster.mode)) parsed.booster.mode = 'supplements';
       }
-      if (!parsed.externalRecipesSource) parsed.externalRecipesSource = 'fallback (5)';
+      if (!parsed.externalRecipesSource) parsed.externalRecipesSource = fallback.externalRecipesSource;
       return parsed;
     }
 
@@ -631,9 +726,8 @@
       try {
         const raw = localStorage.getItem(EXTERNAL_RECIPES_CACHE_KEY);
         if (!raw) return [];
-        const arr = JSON.parse(raw);
-        if (!Array.isArray(arr)) return [];
-        return arr.filter(validateRecipeObject).map((r, i) => normalizeImportedRecipe({ ...r, isExternal: true }, i));
+        const res = parseAndValidateRecipesPayload(raw, { isExternal: true });
+        return res.ok ? res.validRecipes : [];
       } catch (e) {
         return [];
       }
@@ -662,11 +756,12 @@
       }
     }
 
-    function getActiveProfile() {
-      return appState.profiles.find(p => p.id === appState.activeProfileId) || appState.profiles[0];
+    function getActiveProfile(stateObj) {
+      const st = stateObj || appState;
+      return st.profiles.find(p => p.id === st.activeProfileId) || st.profiles[0];
     }
 
-    function getAllRecipes() {
+    function getAllRecipes(customOverride, externalOverride) {
       const seen = new Set();
       const merged = [];
       const addList = (arr) => {
@@ -678,48 +773,54 @@
           }
         });
       };
-      addList(appState.customRecipes);
-      if (externalRecipesList.length > 0) {
-        addList(externalRecipesList);
+      addList(customOverride !== undefined ? customOverride : appState.customRecipes);
+      const ext = externalOverride !== undefined ? externalOverride : externalRecipesList;
+      if (ext && ext.length > 0) {
+        addList(ext);
       }
       addList(FALLBACK_RECIPES);
       return merged;
     }
 
-    function getRecipeById(id) {
-      return getAllRecipes().find(r => r.id === id) || null;
+    function getRecipeById(id, poolOverride) {
+      const list = poolOverride || getAllRecipes();
+      return list.find(r => r.id === id) || null;
     }
 
-    function repairProfileWeekPlansIfNeeded(rebuildFallbackOnly) {
-      const all = getAllRecipes();
+    function repairWeekPlanForProfile(profile, pool, rebuildFallbackOnly) {
       const fallbackIds = new Set(FALLBACK_RECIPES.map(r => r.id));
-      let changed = false;
+      const plan = profile.weekPlan || {};
+      let usesOnlyFallback = true;
+      let hasInvalidId = false;
 
-      appState.profiles.forEach(p => {
-        const plan = p.weekPlan || {};
-        let usesOnlyFallback = true;
-        let hasInvalidId = false;
-
-        DAYS.forEach(d => {
-          const items = plan[d.key] || [];
-          items.forEach(m => {
-            if (!getRecipeById(m.recipeId)) hasInvalidId = true;
-            if (!fallbackIds.has(m.recipeId)) usesOnlyFallback = false;
-          });
+      DAYS.forEach(d => {
+        const items = plan[d.key] || [];
+        items.forEach(m => {
+          if (!getRecipeById(m.recipeId, pool)) hasInvalidId = true;
+          if (!fallbackIds.has(m.recipeId)) usesOnlyFallback = false;
         });
-
-        if (hasInvalidId || (rebuildFallbackOnly && usesOnlyFallback && all.length > FALLBACK_RECIPES.length)) {
-          p.weekPlan = buildWeekPlanForProfile(p, all);
-          changed = true;
-        }
       });
 
+      if (hasInvalidId || (rebuildFallbackOnly && usesOnlyFallback && pool.length > FALLBACK_RECIPES.length)) {
+        profile.weekPlan = buildWeekPlanForProfile(profile, pool);
+        return true;
+      }
+      return false;
+    }
+
+    function repairAllProfilePlans(rebuildFallbackOnly) {
+      const all = getAllRecipes();
+      let changed = false;
+      appState.profiles.forEach(p => {
+        if (repairWeekPlanForProfile(p, all, rebuildFallbackOnly)) changed = true;
+      });
       if (changed) saveState();
+      return changed;
     }
 
     async function loadExternalRecipes() {
       if (externalRecipesList.length > 0) {
-        appState.externalRecipesSource = 'Offline-Cache (' + externalRecipesList.length + ')';
+        appState.externalRecipesSource = 'Offline-Cache (' + externalRecipesList.length + ' Rezepte geladen)';
       }
       try {
         if (window.location.protocol === 'file:') {
@@ -728,22 +829,21 @@
         }
         const res = await fetch('./recipes.json', { cache: 'no-cache' });
         if (!res.ok) return;
-        const data = await res.json();
-        const list = Array.isArray(data) ? data : (Array.isArray(data.recipes) ? data.recipes : null);
-        if (!list) return;
-        const valid = list.filter(validateRecipeObject).map((r, i) => normalizeImportedRecipe({ ...r, isExternal: true }, i));
-        if (valid.length > 0) {
-          externalRecipesList = valid;
-          try {
-            localStorage.setItem(EXTERNAL_RECIPES_CACHE_KEY, JSON.stringify(valid));
-          } catch (e) {
-            // Ignore storage quota
-          }
-          appState.externalRecipesSource = 'recipes.json (' + valid.length + ')';
-          repairProfileWeekPlansIfNeeded(true);
-          saveState();
-          renderApp();
+        const rawText = await res.text();
+        const parsedRes = parseAndValidateRecipesPayload(rawText, { isExternal: true });
+        if (!parsedRes.ok || !parsedRes.validRecipes.length) return;
+
+        externalRecipesList = parsedRes.validRecipes;
+        try {
+          localStorage.setItem(EXTERNAL_RECIPES_CACHE_KEY, JSON.stringify(externalRecipesList));
+        } catch (e) {
+          // Ignore storage quota
         }
+        appState.externalRecipesSource = 'recipes.json (' + externalRecipesList.length + ' Rezepte geladen)';
+        repairAllProfilePlans(true);
+        saveState();
+        renderApp();
+        showToast('📚 ' + externalRecipesList.length + ' Rezepte geladen!', 'success');
       } catch (e) {
         // Silent fallback to cache or 5 embedded recipes
       }
@@ -753,7 +853,8 @@
      * 3. REALISTIC UNITS, ROUNDING & SHOPPING LIST ENGINE
      *************************************************************************/
     function normalizeUnitAndAmount(amount, unit) {
-      let val = Number(amount) || 0;
+      let val = Number(amount);
+      if (!isFinite(val) || val < 0) val = 0;
       let u = String(unit || '').trim();
       const lower = u.toLowerCase();
       if (lower === 'kg') { val *= 1000; u = 'g'; }
@@ -817,14 +918,16 @@
 
     function findPantryMatch(ingName, pantryList) {
       const clean = String(ingName || '').toLowerCase().trim();
-      if (!clean) return null;
+      if (!clean || !Array.isArray(pantryList)) return null;
       return pantryList.find(p => {
         const pn = String(p.name || '').toLowerCase().trim();
         return pn === clean || (pn.length >= 4 && (clean.includes(pn) || pn.includes(clean)));
       }) || null;
     }
 
-    function buildShoppingList(profile) {
+    function buildShoppingList(profile, pantryOverride, poolOverride) {
+      const pantry = pantryOverride !== undefined ? pantryOverride : appState.pantry;
+      const pool = poolOverride || getAllRecipes();
       const map = new Map();
       const deducted = [];
       const plan = profile.weekPlan || {};
@@ -833,9 +936,9 @@
         if ((profile.dayModes && profile.dayModes[d.key]) === 'out') return;
         const meals = plan[d.key] || [];
         meals.forEach(m => {
-          const recipe = getRecipeById(m.recipeId);
+          const recipe = getRecipeById(m.recipeId, pool);
           if (!recipe) return;
-          const mult = Number(m.multiplier) || 1;
+          const mult = (isFinite(Number(m.multiplier)) && Number(m.multiplier) > 0) ? Number(m.multiplier) : 1;
           recipe.ingredients.forEach(ing => {
             const norm = normalizeUnitAndAmount(ing.amount * mult, ing.unit);
             const key = ing.name.toLowerCase().trim() + '|' + norm.unit;
@@ -861,7 +964,7 @@
         item.displayAmount = formatDisplayAmount(rounded, item.unit);
         item.packHint = getPackHintText(item.name, rounded, item.unit);
 
-        const pantryItem = findPantryMatch(item.name, appState.pantry);
+        const pantryItem = findPantryMatch(item.name, pantry);
         if (pantryItem && pantryItem.status === 'have') {
           deducted.push({ name: item.name, displayAmount: item.displayAmount });
         } else {
@@ -872,8 +975,7 @@
         }
       });
 
-      // Add pantry items marked as low/empty that are not yet on the list
-      appState.pantry.forEach(p => {
+      pantry.forEach(p => {
         if (p.status === 'low' || p.status === 'empty') {
           const exists = items.some(it => it.name.toLowerCase().trim() === p.name.toLowerCase().trim());
           if (!exists) {
@@ -892,7 +994,6 @@
         }
       });
 
-      // Add user custom shopping items
       (profile.customShoppingItems || []).forEach(c => {
         items.push({
           key: 'custom_' + c.id,
@@ -961,19 +1062,18 @@
     /**
      * Essgewohnheiten-Auswahl (Omnivor/Vegetarisch/Pescetarisch/Vegan) hat technisch
      * KEINERLEI Auswirkung – die App bleibt immer 100 % vegan.
-     * Steuerung läuft rein über Lieblingsküchen, Allergien, Blacklist & Geräte.
      */
     function isRecipeAllowed(recipe, profile) {
       if (!recipe) return false;
       if ((profile.blacklistedRecipes || []).includes(recipe.id)) return false;
 
-      const userAllergies = (profile.allergies || []).map(a => a.toLowerCase());
+      const userAllergies = (profile.allergies || []).map(a => String(a).toLowerCase());
       if (userAllergies.length && Array.isArray(recipe.allergens)) {
         const hitAllergy = recipe.allergens.some(a => userAllergies.includes(String(a).toLowerCase()));
         if (hitAllergy) return false;
       }
 
-      const blIngs = (profile.blacklistIngredients || []).map(x => x.toLowerCase().trim()).filter(Boolean);
+      const blIngs = (profile.blacklistIngredients || []).map(x => String(x).toLowerCase().trim()).filter(Boolean);
       if (blIngs.length && Array.isArray(recipe.ingredients)) {
         const hitBl = recipe.ingredients.some(ing => {
           const n = String(ing.name || '').toLowerCase();
@@ -984,7 +1084,7 @@
       return true;
     }
 
-    function scoreRecipe(recipe, profile, dayMode, usedIds, slotTargetKcal) {
+    function scoreRecipe(recipe, profile, dayMode, usedIds, slotTargetKcal, deterministic) {
       let score = 10;
       const favs = profile.favorites || [];
       const cuisines = profile.cuisines || [];
@@ -993,7 +1093,6 @@
       if (favs.includes(recipe.id)) score += 6;
       if (Array.isArray(recipe.cuisine) && recipe.cuisine.some(c => cuisines.includes(c))) score += 5;
 
-      // Time match
       if (dayMode === 'quick') {
         if (recipe.timeBucket === 'quick') score += 12;
         else if (recipe.timeBucket === 'normal') score -= 8;
@@ -1007,50 +1106,40 @@
         else if (recipe.timeBucket === 'normal') score += 5;
       }
 
-      // Equipment check
       if (Array.isArray(recipe.equipment) && recipe.equipment.length) {
         const missingEquip = recipe.equipment.some(eq => !equip.includes(eq));
         if (missingEquip) score -= 12;
       }
 
-      // Budget preference
       if (profile.budget === 'sparsam' && recipe.budget === 'sparsam') score += 3;
-
-      // High-calorie friendliness (avoid tiny snacks for 3200+ kcal targets)
-      if (profile.kcalTarget >= 2900 && recipe.kcal >= slotTargetKcal * 0.72) {
-        score += 5;
-      }
-
-      // Anti-boredom penalty
+      if (profile.kcalTarget >= 2900 && recipe.kcal >= slotTargetKcal * 0.72) score += 5;
       if (usedIds.has(recipe.id)) score -= 18;
-
-      // Small randomness for freshness
-      score += Math.random() * 3.5;
+      if (!deterministic) score += Math.random() * 3.5;
       return score;
     }
 
-    function pickRecipeForSlot(pool, profile, category, dayMode, usedIds, slotTargetKcal, excludeId) {
+    function pickRecipeForSlot(pool, profile, category, dayMode, usedIds, slotTargetKcal, excludeId, deterministic) {
       let candidates = pool.filter(r => r.category === category && isRecipeAllowed(r, profile) && r.id !== excludeId);
-      if (!candidates.length) {
-        candidates = pool.filter(r => r.category === category && r.id !== excludeId);
-      }
-      if (!candidates.length) {
-        candidates = pool.filter(r => isRecipeAllowed(r, profile) && r.id !== excludeId);
-      }
-      if (!candidates.length) {
-        candidates = pool;
-      }
-      candidates.sort((a, b) => scoreRecipe(b, profile, dayMode, usedIds, slotTargetKcal) - scoreRecipe(a, profile, dayMode, usedIds, slotTargetKcal));
+      if (!candidates.length) candidates = pool.filter(r => r.category === category && r.id !== excludeId);
+      if (!candidates.length) candidates = pool.filter(r => isRecipeAllowed(r, profile) && r.id !== excludeId);
+      if (!candidates.length) candidates = pool;
+
+      candidates.sort((a, b) =>
+        scoreRecipe(b, profile, dayMode, usedIds, slotTargetKcal, deterministic) -
+        scoreRecipe(a, profile, dayMode, usedIds, slotTargetKcal, deterministic)
+      );
       return candidates[0] || FALLBACK_RECIPES[0];
     }
 
     function computeMultiplier(recipeKcal, slotTargetKcal) {
-      const raw = slotTargetKcal / Math.max(150, recipeKcal);
-      const clamped = Math.max(0.5, Math.min(2.25, raw));
-      return Math.round(clamped * 4) / 4; // 0.25er Schritte
+      const safeKcal = (isFinite(Number(recipeKcal)) && Number(recipeKcal) > 0) ? Number(recipeKcal) : 500;
+      const safeTarget = (isFinite(Number(slotTargetKcal)) && Number(slotTargetKcal) > 0) ? Number(slotTargetKcal) : 600;
+      const raw = safeTarget / safeKcal;
+      const clamped = Math.max(0.5, Math.min(2.5, raw));
+      return Math.round(clamped * 4) / 4;
     }
 
-    function buildWeekPlanForProfile(profile, pool) {
+    function buildWeekPlanForProfile(profile, pool, deterministic) {
       const recipes = (pool && pool.length) ? pool : getAllRecipes();
       const slots = getMealSlots(profile.mealsCount);
       const targets = getMacroTargets(profile);
@@ -1065,7 +1154,7 @@
         }
         plan[d.key] = slots.map((slot, idx) => {
           const slotKcal = targets.kcal * slot.share;
-          const picked = pickRecipeForSlot(recipes, profile, slot.category, mode, usedIds, slotKcal, null);
+          const picked = pickRecipeForSlot(recipes, profile, slot.category, mode, usedIds, slotKcal, null, deterministic);
           usedIds.add(picked.id);
           return {
             slotIdx: idx,
@@ -1083,7 +1172,7 @@
     }
 
     function getScaledRecipeMacros(recipe, multiplier) {
-      const m = Number(multiplier) || 1;
+      const m = (isFinite(Number(multiplier)) && Number(multiplier) > 0) ? Number(multiplier) : 1;
       return {
         kcal: Math.round(recipe.kcal * m),
         protein: Math.round(recipe.protein * m),
@@ -1093,7 +1182,7 @@
     }
 
     function getScaledIngredients(recipe, multiplier) {
-      const m = Number(multiplier) || 1;
+      const m = (isFinite(Number(multiplier)) && Number(multiplier) > 0) ? Number(multiplier) : 1;
       return recipe.ingredients.map(ing => {
         const norm = normalizeUnitAndAmount(ing.amount * m, ing.unit);
         const rounded = roundRecipeAmount(norm.amount, norm.unit);
@@ -1107,10 +1196,11 @@
       });
     }
 
-    function getDayMacros(profile, dayKey) {
+    function getDayMacros(profile, dayKey, poolOverride) {
+      const pool = poolOverride || getAllRecipes();
       const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
       return meals.reduce((acc, m) => {
-        const r = getRecipeById(m.recipeId);
+        const r = getRecipeById(m.recipeId, pool);
         if (!r) return acc;
         const sc = getScaledRecipeMacros(r, m.multiplier);
         acc.kcal += sc.kcal;
@@ -1130,7 +1220,7 @@
         throw new Error('Kein Gemini API-Key hinterlegt. Du kannst ihn unter Profil → Einstellungen eintragen.');
       }
 
-      const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=' + encodeURIComponent(apiKey);
       const payload = {
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents: [{ parts: [{ text: userPrompt }] }],
@@ -1200,7 +1290,7 @@
       const apiKey = (appState.apiKey || '').trim();
       if (!apiKey) throw new Error('NO_API_KEY');
 
-      const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=' + encodeURIComponent(apiKey);
       const sysPrompt = 'Du analysierst Fotos von deutschen Supermarkt-Kassenbons (z. B. REWE, Lidl, Edeka) oder handgeschriebenen Einkaufszetteln. Extrahiere NUR echte Lebensmittel mit sauberen deutschen Produktnamen (z. B. "Haferflocken", "Räuchertofu", "Brokkoli", "Sojamilch"). Ignoriere strikt Pfand, Preise, Rabatte, MwSt, Tüten, Drogerie- und Non-Food-Artikel. Ordne jedes Lebensmittel einer dieser Abteilungen zu: ' + DEPARTMENTS.join(', ') + '.';
       const payload = {
         systemInstruction: { parts: [{ text: sysPrompt }] },
@@ -1335,10 +1425,10 @@
       showToast('✨ Neuer Wochenplan erstellt!', 'success');
     }
 
-    function swapMeal(dayKey, slotIdx) {
-      const profile = getActiveProfile();
+    function swapMealOnProfile(profile, dayKey, slotIdx, poolOverride) {
+      const pool = poolOverride || getAllRecipes();
       const dayMeals = profile.weekPlan[dayKey];
-      if (!dayMeals || !dayMeals[slotIdx]) return;
+      if (!dayMeals || !dayMeals[slotIdx]) return null;
       const current = dayMeals[slotIdx];
       const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
       const targets = getMacroTargets(profile);
@@ -1350,33 +1440,33 @@
         (profile.weekPlan[d.key] || []).forEach(m => usedIds.add(m.recipeId));
       });
 
-      const picked = pickRecipeForSlot(getAllRecipes(), profile, current.category, mode, usedIds, slotKcal, current.recipeId);
+      const picked = pickRecipeForSlot(pool, profile, current.category, mode, usedIds, slotKcal, current.recipeId);
       current.recipeId = picked.id;
       current.multiplier = computeMultiplier(picked.kcal, slotKcal);
       current.isDoublePrep = false;
       current.fromPrevDayPrep = false;
+      return picked;
+    }
 
+    function swapMeal(dayKey, slotIdx) {
+      const profile = getActiveProfile();
+      const picked = swapMealOnProfile(profile, dayKey, slotIdx);
+      if (!picked) return;
       saveState();
       renderApp();
       showToast('🔄 Getauscht: ' + picked.name, 'info');
     }
 
-    function toggleMealPrep(dayKey, slotIdx) {
-      const profile = getActiveProfile();
+    function toggleMealPrepOnProfile(profile, dayKey, slotIdx, poolOverride) {
       const dayIndex = DAYS.findIndex(d => d.key === dayKey);
       const dayMeals = profile.weekPlan[dayKey];
-      if (!dayMeals || !dayMeals[slotIdx]) return;
+      if (!dayMeals || !dayMeals[slotIdx]) return { ok: false, msg: 'Slot nicht gefunden.' };
       const meal = dayMeals[slotIdx];
 
-      if (dayIndex === DAYS.length - 1) {
-        showToast('Sonntag hat keinen Folgetag in dieser Woche.', 'info');
-        return;
-      }
-
+      if (dayIndex === DAYS.length - 1) return { ok: false, msg: 'Sonntag hat keinen Folgetag in dieser Woche.' };
       const nextDayKey = DAYS[dayIndex + 1].key;
       if ((profile.dayModes && profile.dayModes[nextDayKey]) === 'out') {
-        showToast('Folgetag ist auf "Auswärts/Frei" gestellt.', 'info');
-        return;
+        return { ok: false, msg: 'Folgetag ist auf "Auswärts/Frei" gestellt.' };
       }
 
       meal.isDoublePrep = !meal.isDoublePrep;
@@ -1388,15 +1478,25 @@
         targetSlot.multiplier = meal.multiplier;
         targetSlot.isDoublePrep = false;
         targetSlot.fromPrevDayPrep = true;
-        showToast('🍱 2× Prep aktiv: automatisch für ' + DAYS[dayIndex + 1].label + ' übernommen!', 'success');
+        return { ok: true, msg: '🍱 2× Prep aktiv: automatisch für ' + DAYS[dayIndex + 1].label + ' übernommen!' };
       } else if (!meal.isDoublePrep && targetSlot && targetSlot.fromPrevDayPrep) {
         targetSlot.fromPrevDayPrep = false;
-        swapMeal(nextDayKey, targetSlot.slotIdx);
+        swapMealOnProfile(profile, nextDayKey, targetSlot.slotIdx, poolOverride);
+        return { ok: true, msg: '2× Prep deaktiviert – Folgetag frisch belegt.' };
+      }
+      return { ok: true, msg: '' };
+    }
+
+    function toggleMealPrep(dayKey, slotIdx) {
+      const profile = getActiveProfile();
+      const res = toggleMealPrepOnProfile(profile, dayKey, slotIdx);
+      if (!res.ok) {
+        showToast(res.msg, 'info');
         return;
       }
-
       saveState();
       renderApp();
+      if (res.msg) showToast(res.msg, 'success');
     }
 
     function toggleFavorite(recipeId) {
@@ -1431,8 +1531,10 @@
     /*************************************************************************
      * 7. BOOSTER CARD LOGIC (SUPPLEMENTS + STREAK + FUN-FACTS + TIPS)
      *************************************************************************/
-    function computeSupplementStreak() {
-      const map = (appState.booster && appState.booster.supplementsByDate) || {};
+    function computeSupplementStreak(supplementsByDateOverride) {
+      const map = supplementsByDateOverride !== undefined
+        ? supplementsByDateOverride
+        : ((appState.booster && appState.booster.supplementsByDate) || {});
       let streak = 0;
       const d = new Date();
       for (let i = 0; i < 365; i++) {
@@ -1493,7 +1595,7 @@
       const nameEl = document.getElementById('header-profile-name');
       const metaEl = document.getElementById('header-profile-meta');
       if (nameEl) nameEl.textContent = profile.name;
-      if (metaEl) metaEl.textContent = profile.kcalTarget + ' kcal • ' + profile.supermarket + ' • ' + profile.mealsCount + ' Mahlzeiten';
+      if (metaEl) metaEl.textContent = profile.kcalTarget + ' kcal • ' + profile.supermarket + ' • ' + profile.mealsCount + ' Mahlz.';
 
       const shop = buildShoppingList(profile);
       const openCount = shop.items.filter(it => !(profile.checkedShopping && profile.checkedShopping[it.key])).length;
@@ -1513,7 +1615,7 @@
 
       document.querySelectorAll('.tab-btn-mobile').forEach(btn => {
         const active = btn.dataset.tab === appState.activeTab;
-        btn.className = 'tab-btn-mobile relative flex flex-col items-center justify-center gap-0.5 rounded-xl transition ' +
+        btn.className = 'tab-btn-mobile relative flex flex-col items-center justify-center gap-0.5 rounded-xl transition min-w-0 ' +
           (active ? 'text-brand-600 dark:text-brand-400' : 'text-slate-500 dark:text-slate-400');
       });
     }
@@ -1541,15 +1643,15 @@
       return `
         <div class="space-y-4 animate-in">
           <!-- 30-Sekunden Wochen-Zeitplaner -->
-          <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+          <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div class="min-w-0">
                 <h1 class="text-base sm:text-lg font-extrabold tracking-tight">Wochen-Zeitplaner</h1>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Tippe auf das Zeit-Badge eines Tages, um dein Koch-Budget umzuschalten.</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">${getAllRecipes().length} Rezepte aktiv • Tippe auf ein Zeit-Badge zum Wechseln.</p>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1.5 shrink-0">
                 <button onclick="toggleShowAllDays()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold transition min-h-[40px]">
-                  ${appState.showAllDays ? '📅 Einzeltag' : '📋 Ganze Woche'}
+                  ${appState.showAllDays ? '📅 Einzeltag' : '📋 Woche'}
                 </button>
                 <button onclick="regenerateWeekPlan()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white text-xs font-bold shadow-sm transition min-h-[40px]">
                   🎲 Neu würfeln
@@ -1564,13 +1666,13 @@
                 const mode = TIME_MODES[modeKey] || TIME_MODES.normal;
                 const isSelected = !appState.showAllDays && dayKey === d.key;
                 return `
-                  <div onclick="selectDay('${d.key}')" class="flex flex-col items-center gap-1 p-1.5 sm:p-2 rounded-xl border cursor-pointer transition select-none ${
+                  <div onclick="selectDay('${d.key}')" class="min-w-0 flex flex-col items-center gap-1 p-1 sm:p-2 rounded-xl border cursor-pointer transition select-none ${
                     isSelected
                       ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/50 ring-2 ring-brand-500/20'
                       : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-slate-300'
                   }">
                     <span class="text-xs font-extrabold ${isSelected ? 'text-brand-700 dark:text-brand-300' : 'text-slate-700 dark:text-slate-200'}">${d.short}</span>
-                    <button onclick="cycleDayMode('${d.key}', event)" title="${escHtml(mode.label + ' – ' + mode.desc)}" class="w-full py-1 px-0.5 rounded-lg border text-[10px] font-bold flex flex-col items-center justify-center leading-tight active:scale-95 transition ${mode.color}">
+                    <button onclick="cycleDayMode('${d.key}', event)" title="${escHtml(mode.label + ' – ' + mode.desc)}" class="w-full py-1 px-0.5 rounded-lg border text-[10px] font-bold flex flex-col items-center justify-center leading-tight active:scale-95 transition overflow-hidden ${mode.color}">
                       <span class="text-xs leading-none">${mode.icon}</span>
                       <span class="mt-0.5 truncate max-w-full">${mode.short}</span>
                     </button>
@@ -1594,7 +1696,6 @@
 
       return `
         <section class="space-y-3">
-          <!-- Tages-Header & Zeit-Quick-Selector -->
           <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="text-base font-extrabold">${dayObj.label}</h2>
@@ -1608,8 +1709,7 @@
             </div>
 
             ${modeKey !== 'out' ? `
-              <!-- Makro-Fortschrittsbalken -->
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                 <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
                   <div class="flex justify-between text-[11px] font-bold mb-1">
                     <span class="text-slate-500">Kalorien</span>
@@ -1684,7 +1784,7 @@
               ${meal.fromPrevDayPrep ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-bold shrink-0">🍱 Vom Vortag</span>` : ''}
             </div>
 
-            <h3 onclick="openRecipeModal('${recipe.id}', ${meal.multiplier})" class="text-base font-extrabold leading-snug cursor-pointer hover:text-brand-600 dark:hover:text-brand-400 transition">
+            <h3 onclick="openRecipeModal('${recipe.id}', ${meal.multiplier})" class="text-base font-extrabold leading-snug cursor-pointer hover:text-brand-600 dark:hover:text-brand-400 transition break-words">
               ${escHtml(recipe.name)}
             </h3>
 
@@ -1696,9 +1796,8 @@
             </div>
           </div>
 
-          <!-- 1-Klick-Aktionen -->
           <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <button onclick="openRecipeModal('${recipe.id}', ${meal.multiplier})" class="flex-1 min-w-[110px] py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition min-h-[40px]">
+            <button onclick="openRecipeModal('${recipe.id}', ${meal.multiplier})" class="flex-1 min-w-[100px] py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition min-h-[40px]">
               📖 Kochen
             </button>
             <button onclick="swapMeal('${dayKey}', ${meal.slotIdx})" title="Alternative im selben Zeitbudget" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold transition min-h-[40px]">
@@ -1734,7 +1833,7 @@
               <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <button onclick="selectDay('${d.key}')" class="font-extrabold text-sm hover:text-brand-600 transition">${d.label}</button>
-                  <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-2 shrink-0">
                     ${modeKey !== 'out' ? `<span class="text-xs font-bold text-slate-500">${macros.kcal} kcal • ${macros.protein}g P</span>` : ''}
                     <button onclick="cycleDayMode('${d.key}', event)" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold ${mode.color}">${mode.icon} ${mode.label}</button>
                   </div>
@@ -1748,7 +1847,7 @@
                         <div class="py-2 flex items-center justify-between gap-2">
                           <div onclick="openRecipeModal('${r.id}', ${m.multiplier})" class="min-w-0 cursor-pointer">
                             <span class="text-[10px] font-bold uppercase text-brand-600 dark:text-brand-400 mr-1.5">${escHtml(m.slotLabel)}</span>
-                            <span class="text-xs sm:text-sm font-bold">${escHtml(r.name)}</span>
+                            <span class="text-xs sm:text-sm font-bold break-words">${escHtml(r.name)}</span>
                             ${m.fromPrevDayPrep ? `<span class="text-[10px] text-indigo-500 font-bold ml-1">🍱 Prep</span>` : ''}
                           </div>
                           <button onclick="swapMeal('${d.key}', ${m.slotIdx})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold shrink-0">🔄</button>
@@ -1851,28 +1950,28 @@
         <div class="space-y-4 animate-in">
           <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div class="min-w-0">
                 <h1 class="text-base sm:text-lg font-extrabold">🛒 Einkaufsliste (${escHtml(profile.supermarket)})</h1>
                 <p class="text-xs text-slate-500 dark:text-slate-400">${openCount} offen von ${items.length} Artikeln • Vorrat automatisch abgezogen</p>
               </div>
               <div class="flex flex-wrap gap-1.5">
                 <button onclick="copyShoppingForWhatsApp()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition min-h-[40px]">
-                  💬 Für WhatsApp kopieren
+                  💬 WhatsApp
                 </button>
                 <button onclick="toggleShopHideChecked()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold min-h-[40px]">
-                  ${appState.shopHideChecked ? '👁️ Alle zeigen' : '✅ Nur offene'}
+                  ${appState.shopHideChecked ? '👁️ Alle' : '✅ Nur offene'}
                 </button>
                 <button onclick="clearCheckedShopping()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold min-h-[40px]">
-                  ↺ Häkchen leeren
+                  ↺ Häkchen
                 </button>
               </div>
             </div>
 
             <form onsubmit="addCustomShoppingItem(event)" class="flex gap-2">
-              <input id="custom-shop-name" type="text" required placeholder="Eigenen Artikel ergänzen (z. B. Hafermilch Barista)..."
-                class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
-              <input id="custom-shop-qty" type="text" placeholder="Menge" class="w-24 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
-              <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0">+ Neu</button>
+              <input id="custom-shop-name" type="text" required placeholder="Eigenen Artikel ergänzen..."
+                class="min-w-0 flex-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+              <input id="custom-shop-qty" type="text" placeholder="Menge" class="w-20 sm:w-24 px-2.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm shrink-0" />
+              <button type="submit" class="px-3.5 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0">+ Neu</button>
             </form>
           </section>
 
@@ -1900,7 +1999,7 @@
                           </div>
                         </div>
                       </label>
-                      <div class="flex items-center gap-2 shrink-0">
+                      <div class="flex items-center gap-1.5 shrink-0">
                         <span class="text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 ${checked ? 'opacity-50' : ''}">${escHtml(it.displayAmount)}</span>
                         ${it.isCustom ? `<button onclick="deleteCustomShoppingItem('${it.customId}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs">✕</button>` : ''}
                       </div>
@@ -2006,7 +2105,7 @@
           </div>
 
           ${sub === 'db' ? renderRecipeDbView(profile) : ''}
-          ${sub === 'ai' ? renderAISmartChefView(profile) : ''}
+          ${sub === 'ai' ? renderAISmartChefView() : ''}
           ${sub === 'new' ? renderCustomRecipeFormView() : ''}
         </div>
       `;
@@ -2027,6 +2126,10 @@
       return `
         <div class="space-y-3">
           <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <span>📚 Status: <strong class="text-brand-600 dark:text-brand-400">${escHtml(appState.externalRecipesSource || 'Basis-Fallback (5 Rezepte)')}</strong></span>
+              <span>${filtered.length} / ${all.length} angezeigt</span>
+            </div>
             <input type="search" value="${escHtml(f.search)}" oninput="appState.recipeFilter.search=this.value; renderApp();" placeholder="Suche nach Gericht oder Zutat (z. B. Tofu, Curry, Oats)..."
               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -2047,7 +2150,7 @@
                 ${CUISINES.map(c => `<option value="${escHtml(c)}" ${f.cuisine === c ? 'selected' : ''}>${escHtml(c)}</option>`).join('')}
               </select>
               <button onclick="appState.recipeFilter.favOnly=!appState.recipeFilter.favOnly; renderApp();" class="px-3 py-2 rounded-xl border text-xs font-bold transition ${f.favOnly ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'}">
-                ❤️ Nur Favoriten
+                ❤️ Favoriten
               </button>
             </div>
           </section>
@@ -2067,7 +2170,7 @@
                       </div>
                       <button onclick="toggleFavorite('${r.id}')" class="text-base">${isFav ? '❤️' : '🤍'}</button>
                     </div>
-                    <h3 onclick="openRecipeModal('${r.id}', 1)" class="text-sm sm:text-base font-extrabold cursor-pointer hover:text-brand-600 transition">${escHtml(r.name)}</h3>
+                    <h3 onclick="openRecipeModal('${r.id}', 1)" class="text-sm sm:text-base font-extrabold cursor-pointer hover:text-brand-600 transition break-words">${escHtml(r.name)}</h3>
                     <div class="text-xs text-slate-500 dark:text-slate-400 font-semibold">
                       ${r.kcal} kcal • ${r.protein}g Protein • ${(r.cuisine || []).join(', ')}
                     </div>
@@ -2097,7 +2200,6 @@
             </div>
           ` : ''}
 
-          <!-- 1. KI-Rezept-Wunsch -->
           <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
             <h2 class="text-sm font-extrabold">✨ 1. KI-Rezept-Wunsch</h2>
             <p class="text-xs text-slate-500">Beschreibe, worauf du Lust hast (z. B. "Was cremiges mit Erdnuss, unter 15 Min, viel Protein").</p>
@@ -2105,7 +2207,6 @@
             <button id="btn-ai-wish" onclick="runAIWish()" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold">✨ Rezept generieren & speichern</button>
           </section>
 
-          <!-- 2. Resteverwertung -->
           <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
             <h2 class="text-sm font-extrabold">♻️ 2. Resteverwertung</h2>
             <p class="text-xs text-slate-500">Welche 2–4 Zutaten müssen weg? (z. B. "halbe Zucchini, Kichererbsen, Kokosmilch")</p>
@@ -2113,7 +2214,6 @@
             <button id="btn-ai-leftovers" onclick="runAILeftovers()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">♻️ Reste-Rezept zaubern</button>
           </section>
 
-          <!-- 3. Rezept-Import per Text -->
           <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
             <h2 class="text-sm font-extrabold">📋 3. Rezept-Import per Text</h2>
             <p class="text-xs text-slate-500">Kopiere einfach einen Rezepttext (Instagram, Blog, WhatsApp) hier rein – die KI strukturiert Zutaten, Makros & Schritte.</p>
@@ -2134,6 +2234,7 @@
         const recipe = await callGeminiRecipeAPI('Wunsch: ' + input.trim(), sys);
         appState.customRecipes.unshift(recipe);
         saveState();
+        renderApp();
         showToast('✨ KI-Rezept "' + recipe.name + '" gespeichert!', 'success');
         openRecipeModal(recipe.id, 1);
       } catch (err) {
@@ -2153,6 +2254,7 @@
         const recipe = await callGeminiRecipeAPI('Vorhandene Reste: ' + input.trim(), sys);
         appState.customRecipes.unshift(recipe);
         saveState();
+        renderApp();
         showToast('♻️ Reste-Rezept "' + recipe.name + '" gespeichert!', 'success');
         openRecipeModal(recipe.id, 1);
       } catch (err) {
@@ -2172,6 +2274,7 @@
         const recipe = await callGeminiRecipeAPI(input.trim(), sys);
         appState.customRecipes.unshift(recipe);
         saveState();
+        renderApp();
         showToast('📥 Rezept "' + recipe.name + '" importiert!', 'success');
         openRecipeModal(recipe.id, 1);
       } catch (err) {
@@ -2267,10 +2370,10 @@
 
     function deleteCustomRecipe(recipeId) {
       appState.customRecipes = (appState.customRecipes || []).filter(r => r.id !== recipeId);
-      repairProfileWeekPlansIfNeeded(false);
+      repairAllProfilePlans(false);
       saveState();
       renderApp();
-      showToast('Rezept gelöscht.', 'info');
+      showToast('Rezept gelöscht & Wochenplan bereinigt.', 'info');
     }
 
     function addRecipeToTodayPlan(recipeId) {
@@ -2279,7 +2382,6 @@
       const profile = getActiveProfile();
       const dayKey = appState.selectedDay || 'mon';
       if ((profile.dayModes && profile.dayModes[dayKey]) === 'out') {
-        profile.dayModes[dayKey] = 'normal';
         setDayMode(dayKey, 'normal');
       }
       const meals = profile.weekPlan[dayKey] || [];
@@ -2321,7 +2423,6 @@
       const targets = getMacroTargets(profile);
       return `
         <div class="space-y-4">
-          <!-- 30-Sekunden Schnell-Setup -->
           <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
             <div>
               <h2 class="text-base font-extrabold">⚡ Schnell-Setup</h2>
@@ -2373,16 +2474,14 @@
             </div>
           </section>
 
-          <!-- Ausklappbare Erweiterte Einstellungen -->
           <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
             <button onclick="appState.advancedProfileOpen=!appState.advancedProfileOpen; saveState(); renderApp();" class="w-full p-4 flex items-center justify-between text-left font-extrabold text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
               <span>🎛️ Erweiterte Einstellungen (Makros, Allergien, Geräte & KI-Key)</span>
-              <span>${appState.advancedProfileOpen ? '▲' : '▼'}</span>
+              <span class="shrink-0 ml-2">${appState.advancedProfileOpen ? '▲' : '▼'}</span>
             </button>
 
             ${appState.advancedProfileOpen ? `
               <div class="p-4 pt-0 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                <!-- Makros -->
                 <div class="pt-3 space-y-2">
                   <div class="text-xs font-extrabold">Makro-Ziel (Aktuell: ${targets.protein}g P • ${targets.carbs}g KH • ${targets.fat}g F)</div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2397,7 +2496,6 @@
                   </div>
                 </div>
 
-                <!-- Ziel & Essgewohnheiten (rein kosmetisch, App bleibt 100% vegan) -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="text-[11px] font-bold text-slate-500">Ziel</label>
@@ -2413,7 +2511,6 @@
                   </div>
                 </div>
 
-                <!-- Allergien -->
                 <div>
                   <label class="text-[11px] font-bold text-slate-500 block mb-1.5">Allergien / Unverträglichkeiten ausschließen</label>
                   <div class="flex flex-wrap gap-1.5">
@@ -2424,12 +2521,11 @@
                   </div>
                 </div>
 
-                <!-- Blacklist Zutaten -->
                 <div>
                   <label class="text-[11px] font-bold text-slate-500 block mb-1">"Mag ich nicht"-Zutaten (Blacklist)</label>
                   <div class="flex gap-2">
-                    <input id="bl-ing-input" type="text" placeholder="z. B. Pilze, Oliven, Koriander..." class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
-                    <button onclick="addBlacklistIngredient()" class="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">+ Sperren</button>
+                    <input id="bl-ing-input" type="text" placeholder="z. B. Pilze, Oliven, Koriander..." class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
+                    <button onclick="addBlacklistIngredient()" class="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shrink-0">+ Sperren</button>
                   </div>
                   <div class="flex flex-wrap gap-1.5 mt-2">
                     ${(profile.blacklistIngredients || []).map((ing, idx) => `
@@ -2440,7 +2536,6 @@
                   </div>
                 </div>
 
-                <!-- Küchengeräte & Budget -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="text-[11px] font-bold text-slate-500 block mb-1.5">Vorhandene Küchengeräte</label>
@@ -2461,12 +2556,11 @@
                   </div>
                 </div>
 
-                <!-- Gemini API-Key -->
                 <div class="p-3.5 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-800/60 space-y-2">
-                  <div class="text-xs font-extrabold text-purple-900 dark:text-purple-200">✨ Optionaler Gemini API-Key (für KI Smart-Chef & Kassenbon-Scanner)</div>
+                  <div class="text-xs font-extrabold text-purple-900 dark:text-purple-200">✨ Optionaler Gemini API-Key (KI Smart-Chef & Kassenbon-Scanner)</div>
                   <div class="flex gap-2">
-                    <input id="api-key-input" type="password" value="${escHtml(appState.apiKey || '')}" placeholder="AIza..." class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800 text-xs" />
-                    <button onclick="saveApiKey()" class="px-4 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold">Speichern</button>
+                    <input id="api-key-input" type="password" value="${escHtml(appState.apiKey || '')}" placeholder="AIza..." class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800 text-xs" />
+                    <button onclick="saveApiKey()" class="px-4 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold shrink-0">Speichern</button>
                   </div>
                   <p class="text-[11px] text-purple-800/80 dark:text-purple-300/80">Wird nur lokal in deinem Browser gespeichert. Ohne Key bleibt die gesamte App 100 % offline nutzbar.</p>
                 </div>
@@ -2530,17 +2624,17 @@
         <div class="space-y-4">
           <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
             <div class="flex flex-wrap items-start justify-between gap-2">
-              <div>
+              <div class="min-w-0">
                 <h2 class="text-base font-extrabold">🥫 Intelligenter Vorratsschrank</h2>
                 <p class="text-xs text-slate-500 dark:text-slate-400">"Da" wird von der Einkaufsliste abgezogen. "Knapp" & "Leer" landen automatisch drauf.</p>
               </div>
               <button onclick="openReceiptScannerModal()" class="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 active:scale-95 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5 shrink-0">
-                📸 Kassenbon / Einkauf scannen
+                📸 Kassenbon scannen
               </button>
             </div>
             <form onsubmit="addPantryItem(event)" class="flex gap-2">
-              <input id="pantry-add-input" type="text" required placeholder="Vorratszutat hinzufügen (z. B. Mandelmus, Reis)..."
-                class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+              <input id="pantry-add-input" type="text" required placeholder="Vorratszutat hinzufügen..."
+                class="min-w-0 flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
               <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0">+ Neu</button>
             </form>
           </section>
@@ -2552,7 +2646,7 @@
                   <div class="text-sm font-bold">${escHtml(p.name)}</div>
                   <div class="text-[11px] text-slate-400">${escHtml(p.dept)}</div>
                 </div>
-                <div class="flex items-center gap-1">
+                <div class="flex items-center gap-1 shrink-0">
                   <button onclick="setPantryStatus('${p.id}', 'have')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'have' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">✅ Da</button>
                   <button onclick="setPantryStatus('${p.id}', 'low')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'low' ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">⚠️ Knapp</button>
                   <button onclick="setPantryStatus('${p.id}', 'empty')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'empty' ? 'bg-red-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">❌ Leer</button>
@@ -2748,16 +2842,18 @@
       showToast('🥫 Vorrat aktualisiert: ' + added + ' neu, ' + updated + ' auf "Da" gesetzt!', 'success');
     }
 
-    /* -------------------- PROFILE, BACKUP, RESET & SYSTEM-CHECK -------------------- */
+    /* -------------------- PROFILE, BACKUP, 2-KLICK-RESET & TEST-SUITE -------------------- */
     function renderProfilesAndSystemView(profile) {
-      const sc = appState.lastSystemCheck;
+      const report = appState.lastIntegrationReport;
+      const isArmed = (type) => armedResetAction === type;
+
       return `
         <div class="space-y-4">
           <!-- Profile verwalten -->
           <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
             <div class="flex items-center justify-between gap-2">
               <h2 class="text-base font-extrabold">👥 Profile (für dich & Freunde)</h2>
-              <button onclick="openNewProfileModal()" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">+ Neues Profil</button>
+              <button onclick="openNewProfileModal()" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0">+ Neues Profil</button>
             </div>
             <div class="space-y-2">
               ${appState.profiles.map(p => {
@@ -2766,7 +2862,7 @@
                   <div class="p-3 rounded-xl border flex items-center justify-between gap-2 ${active ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30' : 'border-slate-200 dark:border-slate-800'}">
                     <div class="min-w-0">
                       <div class="text-sm font-extrabold truncate">${escHtml(p.name)}</div>
-                      <div class="text-[11px] text-slate-500">${p.kcalTarget} kcal • ${p.mealsCount} Mahlzeiten • ${escHtml(p.supermarket)}</div>
+                      <div class="text-[11px] text-slate-500 truncate">${p.kcalTarget} kcal • ${p.mealsCount} Mahlzeiten • ${escHtml(p.supermarket)}</div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                       ${active
@@ -2786,71 +2882,98 @@
             <div>
               <h2 class="text-base font-extrabold">📚 Externe Rezept-Datenbank (recipes.json)</h2>
               <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Aktive Quelle: <strong>${escHtml(appState.externalRecipesSource || 'fallback (5)')}</strong> • Geladene Rezepte: <strong>${getAllRecipes().length}</strong>.
-                Legst du <code>recipes.json</code> neben die <code>index.html</code> auf GitHub Pages, lädt die App alle Rezepte automatisch und speichert sie für den Offline-Modus.
+                Status: <strong class="text-brand-600 dark:text-brand-400">${escHtml(appState.externalRecipesSource || 'Basis-Fallback (5 Rezepte)')}</strong> • Aktiv: <strong>${getAllRecipes().length} Rezepte</strong>.
+                Akzeptiert direktes Array <code>[...]</code>, <code>{"recipes":[...]}</code> und <code>{"data":[...]}</code>.
               </p>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button onclick="exportRecipesJSON()" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">📤 recipes.json herunterladen</button>
+              <button onclick="exportRecipesJSON()" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">📤 recipes.json exportieren</button>
               <label class="px-4 py-2.5 rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 text-xs font-bold cursor-pointer">
-                📥 Rezepte per JSON importieren/ergänzen
-                <input type="file" accept=".json" onchange="importRecipesJSON(event)" class="hidden" />
+                📥 Rezepte per JSON importieren
+                <input type="file" accept=".json,application/json" onchange="importRecipesJSON(event)" class="hidden" />
               </label>
             </div>
           </section>
 
-          <!-- Backup & Teilen -->
+          <!-- Komplettes Backup -->
           <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
             <h2 class="text-base font-extrabold">💾 Komplettes Backup (JSON)</h2>
             <p class="text-xs text-slate-500">Exportiere oder importiere alle Profile, Vorräte und eigenen Rezepte.</p>
             <div class="flex flex-wrap gap-2">
-              <button onclick="exportDataJSON()" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">📤 Backup herunterladen</button>
+              <button onclick="exportDataJSON()" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold">📤 Backup laden</button>
               <button onclick="copyDataJSON()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">📋 JSON kopieren</button>
               <label class="px-4 py-2.5 rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 text-xs font-bold cursor-pointer">
                 📥 Backup importieren
-                <input type="file" accept=".json" onchange="importDataJSON(event)" class="hidden" />
+                <input type="file" accept=".json,application/json" onchange="importDataJSON(event)" class="hidden" />
               </label>
             </div>
           </section>
 
-          <!-- Clean-State & Reset-Zentrale -->
+          <!-- Clean-State & Reset-Zentrale (2-Klick-Bestätigung direkt am Button, ohne window.confirm) -->
           <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-red-200/80 dark:border-red-900/60 shadow-sm space-y-3">
             <div>
-              <h2 class="text-base font-extrabold text-red-700 dark:text-red-400">🛡️ Reset & Daten (Clean-State-Zentrale)</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Geschützte Aktionen – jede Aktion fragt vorher sicher nach.</p>
+              <h2 class="text-base font-extrabold text-red-700 dark:text-red-400">🛡️ Reset & Daten (2-Klick-Schutz)</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">1. Klick entsichert den Button (5 Sek. aktiv) • 2. Klick führt den Reset direkt aus.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <button onclick="confirmResetAction('pantry')" class="px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 text-xs font-bold transition">
-                🥫 Nur Vorrat leeren
+              <button onclick="handleTwoClickReset('pantry')" class="px-3 py-3 rounded-xl text-xs font-bold transition min-h-[44px] ${
+                isArmed('pantry')
+                  ? 'bg-red-600 text-white ring-2 ring-red-400 shadow-md animate-pulse'
+                  : 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60'
+              }">
+                ${isArmed('pantry') ? '⚠️ Wirklich Vorrat leeren?' : '🥫 Vorrat leeren'}
               </button>
-              <button onclick="confirmResetAction('weekplan')" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition">
-                📅 Wochenplan zurücksetzen
+              <button onclick="handleTwoClickReset('weekplan')" class="px-3 py-3 rounded-xl text-xs font-bold transition min-h-[44px] ${
+                isArmed('weekplan')
+                  ? 'bg-red-600 text-white ring-2 ring-red-400 shadow-md animate-pulse'
+                  : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
+              }">
+                ${isArmed('weekplan') ? '⚠️ Wirklich Plan leeren?' : '📅 Wochenplan leeren'}
               </button>
-              <button onclick="confirmResetAction('factory')" class="px-3 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm transition">
-                ⚠️ Werkseinstellungen
+              <button onclick="handleTwoClickReset('factory')" class="px-3 py-3 rounded-xl text-xs font-bold transition min-h-[44px] ${
+                isArmed('factory')
+                  ? 'bg-red-700 text-white ring-2 ring-red-400 shadow-md animate-pulse'
+                  : 'bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900'
+              }">
+                ${isArmed('factory') ? '⚠️ Wirklich zurücksetzen?' : '🗑️ Werkseinstellungen'}
               </button>
             </div>
           </section>
 
-          <!-- PWA & System-Check -->
+          <!-- Automatisierte Unit- & Integration-Test-Suite -->
           <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-base font-extrabold">🧪 PWA & Interner System-Check</h2>
-                <p class="text-xs text-slate-500">Prüft 100-%-Vegan-Neutralität, Mengenrundung, Edge-Cases, PWA & alle Upgrades.</p>
+              <div class="min-w-0">
+                <h2 class="text-base font-extrabold">🧪 Unit- & Integration-Test-Suite</h2>
+                <p class="text-xs text-slate-500">Testet alle 5 Kernbereiche auf isolierten Kopien (deine Daten bleiben unberührt).</p>
               </div>
-              <button onclick="runSystemCheck()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm">🧪 Check starten</button>
+              <button onclick="runFullIntegrationTests()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm shrink-0">
+                ▶️ Alle Tests starten
+              </button>
             </div>
-            ${sc ? `
-              <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <div class="text-xs font-extrabold ${sc.allPassed ? 'text-emerald-600' : 'text-amber-600'}">Ergebnis: ${sc.passed}/${sc.total} Tests bestanden</div>
-                ${sc.checks.map(c => `
-                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-xs flex items-start gap-2">
-                    <span>${c.ok ? '✅' : '❌'}</span>
-                    <div>
-                      <div class="font-bold">${escHtml(c.name)}</div>
-                      <div class="text-[11px] text-slate-500 dark:text-slate-400">${escHtml(c.detail)}</div>
+
+            ${report ? `
+              <div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex items-center justify-between text-xs font-extrabold ${report.allPassed ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}">
+                  <span>${report.allPassed ? '✅ ALLE TESTS BESTANDEN' : '❌ FEHLER GEFUNDEN'} (${report.passed}/${report.total} Assertions)</span>
+                  <span class="text-[11px] font-semibold text-slate-400">${report.durationMs} ms</span>
+                </div>
+                ${report.suites.map(s => `
+                  <div class="p-3 rounded-xl border text-xs space-y-1 ${
+                    s.ok
+                      ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-900/50'
+                      : 'bg-red-50/70 dark:bg-red-950/30 border-red-200 dark:border-red-900'
+                  }">
+                    <div class="font-extrabold flex items-center justify-between gap-2">
+                      <span>${s.ok ? '✅' : '❌'} ${escHtml(s.title)}</span>
+                      <span class="text-[10px] px-2 py-0.5 rounded-md ${s.ok ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300' : 'bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300'}">${s.ok ? 'BESTANDEN' : 'FEHLGESCHLAGEN'}</span>
                     </div>
+                    <div class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">${escHtml(s.detail)}</div>
+                    ${s.failures && s.failures.length ? `
+                      <div class="mt-1 p-2 rounded-lg bg-red-100/80 dark:bg-red-900/40 text-red-800 dark:text-red-200 font-mono text-[11px]">
+                        ${s.failures.map(f => '• ' + escHtml(f)).join('<br/>')}
+                      </div>
+                    ` : ''}
                   </div>
                 `).join('')}
               </div>
@@ -2858,6 +2981,48 @@
           </section>
         </div>
       `;
+    }
+
+    function handleTwoClickReset(actionType) {
+      if (armedResetAction !== actionType) {
+        armedResetAction = actionType;
+        if (armedResetTimer) clearTimeout(armedResetTimer);
+        armedResetTimer = setTimeout(() => {
+          armedResetAction = null;
+          renderApp();
+        }, 5000);
+        renderApp();
+        return;
+      }
+
+      // 2. Klick -> sicher ausführen
+      if (armedResetTimer) clearTimeout(armedResetTimer);
+      armedResetAction = null;
+
+      if (actionType === 'pantry') {
+        appState.pantry.forEach(p => { p.status = 'empty'; });
+        saveState();
+        renderApp();
+        showToast('🥫 Alle Vorräte auf "Leer" gesetzt.', 'info');
+      } else if (actionType === 'weekplan') {
+        const profile = getActiveProfile();
+        profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes());
+        profile.checkedShopping = {};
+        saveState();
+        renderApp();
+        showToast('📅 Wochenplan & Einkaufs-Häkchen frisch zurückgesetzt!', 'success');
+      } else if (actionType === 'factory') {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(EXTERNAL_RECIPES_CACHE_KEY);
+        } catch (e) {}
+        externalRecipesList = [];
+        appState = createDefaultState();
+        saveState();
+        renderApp();
+        loadExternalRecipes();
+        showToast('✨ Werkseinstellungen wiederhergestellt (Clean State).', 'success');
+      }
     }
 
     function switchProfile(profileId) {
@@ -2950,7 +3115,7 @@
       showToast('👤 Profil "' + name + '" erstellt!', 'success');
     }
 
-    /* -------------------- JSON EXPORT / IMPORT & RESET-ZENTRALE -------------------- */
+    /* -------------------- JSON EXPORT & FLEXIBLER IMPORT -------------------- */
     function exportDataJSON() {
       const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -2972,7 +3137,7 @@
       const reader = new FileReader();
       reader.onload = function(ev) {
         try {
-          const parsed = JSON.parse(ev.target.result);
+          const parsed = JSON.parse(String(ev.target.result || '').replace(/^\uFEFF/, ''));
           if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.profiles) || !parsed.profiles.length) {
             throw new Error('Ungültiges Backup-Format (keine Profile gefunden).');
           }
@@ -3005,99 +3170,32 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = function(ev) {
-        try {
-          const parsed = JSON.parse(ev.target.result);
-          const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.recipes) ? parsed.recipes : null);
-          if (!list) throw new Error('JSON muss eine Liste aus Rezepten sein.');
-          const valid = list.filter(validateRecipeObject).map((r, i) => normalizeImportedRecipe({ ...r, isCustom: true }, i));
-          if (!valid.length) throw new Error('Keine gültigen Rezepte im JSON gefunden.');
-
-          const existingIds = new Set(getAllRecipes().map(r => r.id));
-          let addedCount = 0;
-          valid.forEach(r => {
-            if (!existingIds.has(r.id)) {
-              appState.customRecipes.unshift(r);
-              existingIds.add(r.id);
-              addedCount++;
-            }
-          });
-          saveState();
-          renderApp();
-          showToast('📚 ' + addedCount + ' neue Rezepte importiert!', 'success');
-        } catch (err) {
-          showToast('Rezept-Import fehlgeschlagen: ' + err.message, 'error');
+        const res = parseAndValidateRecipesPayload(String(ev.target.result || ''), { isCustom: true });
+        if (!res.ok) {
+          showToast('Rezept-Import fehlgeschlagen: ' + res.error, 'error');
+          return;
         }
+
+        const existingIds = new Set(getAllRecipes().map(r => r.id));
+        let addedCount = 0;
+        res.validRecipes.forEach(r => {
+          if (!existingIds.has(r.id)) {
+            appState.customRecipes.unshift(r);
+            existingIds.add(r.id);
+            addedCount++;
+          }
+        });
+
+        appState.externalRecipesSource = 'JSON-Import (' + getAllRecipes().length + ' Rezepte geladen)';
+        repairAllProfilePlans(true);
+        saveState();
+        renderApp();
+
+        const skipTxt = res.skippedCount > 0 ? (' • ' + res.skippedCount + ' unvollständige übersprungen') : '';
+        showToast('📚 ' + addedCount + ' neue Rezepte geladen (Gesamt: ' + getAllRecipes().length + ')' + skipTxt, 'success');
       };
       reader.readAsText(file);
       e.target.value = '';
-    }
-
-    function confirmResetAction(actionType) {
-      const cfg = {
-        pantry: {
-          title: '🥫 Nur Vorrat leeren?',
-          desc: 'Alle Artikel in deinem Vorratsschrank werden auf "Leer" gesetzt, sodass sie beim nächsten Einkauf berücksichtigt werden.',
-          btnLabel: 'Ja, Vorrat leeren',
-          btnClass: 'bg-amber-600 hover:bg-amber-700 text-white'
-        },
-        weekplan: {
-          title: '📅 Wochenplan zurücksetzen?',
-          desc: 'Der aktuelle Wochenplan und alle abgehakten Artikel auf der Einkaufsliste werden frisch neu generiert.',
-          btnLabel: 'Ja, neu starten',
-          btnClass: 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-        },
-        factory: {
-          title: '⚠️ Werkseinstellungen (Clean State)?',
-          desc: 'ACHTUNG: Löscht alle Profile, eigenen Rezepte, Vorräte, Streaks und den API-Key unwiderruflich aus dem lokalen Speicher und startet PrepFlow wie am ersten Tag.',
-          btnLabel: 'Ja, alles zurücksetzen',
-          btnClass: 'bg-red-600 hover:bg-red-700 text-white'
-        }
-      }[actionType];
-      if (!cfg) return;
-
-      openModal(`
-        <div class="p-5 space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-base font-extrabold">${cfg.title}</h2>
-            <button onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
-          </div>
-          <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">${cfg.desc}</p>
-          <div class="flex gap-2 pt-1">
-            <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Abbrechen</button>
-            <button onclick="executeResetAction('${actionType}')" class="flex-1 py-2.5 rounded-xl text-xs font-bold transition ${cfg.btnClass}">${cfg.btnLabel}</button>
-          </div>
-        </div>
-      `);
-    }
-
-    function executeResetAction(actionType) {
-      if (actionType === 'pantry') {
-        appState.pantry.forEach(p => { p.status = 'empty'; });
-        saveState();
-        closeModal();
-        renderApp();
-        showToast('🥫 Alle Vorräte auf "Leer" gesetzt.', 'info');
-      } else if (actionType === 'weekplan') {
-        const profile = getActiveProfile();
-        profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes());
-        profile.checkedShopping = {};
-        saveState();
-        closeModal();
-        renderApp();
-        showToast('📅 Wochenplan & Einkaufs-Häkchen zurückgesetzt!', 'success');
-      } else if (actionType === 'factory') {
-        try {
-          localStorage.removeItem(STORAGE_KEY);
-          localStorage.removeItem(EXTERNAL_RECIPES_CACHE_KEY);
-        } catch (e) {}
-        externalRecipesList = [];
-        appState = createDefaultState();
-        saveState();
-        closeModal();
-        renderApp();
-        loadExternalRecipes();
-        showToast('✨ Werkseinstellungen wiederhergestellt (Clean State).', 'success');
-      }
     }
 
     /*************************************************************************
@@ -3132,9 +3230,9 @@
       openModal(`
         <div class="p-5 space-y-4">
           <div class="flex items-start justify-between gap-2">
-            <div>
+            <div class="min-w-0">
               <div class="text-[11px] font-bold text-brand-600 dark:text-brand-400">⏱️ ${r.prepMinutes} Min • ${(r.cuisine || []).join(', ')}</div>
-              <h2 class="text-lg font-extrabold leading-snug mt-0.5">${escHtml(r.name)}</h2>
+              <h2 class="text-lg font-extrabold leading-snug mt-0.5 break-words">${escHtml(r.name)}</h2>
             </div>
             <button onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
           </div>
@@ -3151,7 +3249,7 @@
             <div class="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 px-3">
               ${ings.map(ing => `
                 <div class="py-2 flex justify-between gap-2 text-sm">
-                  <span class="font-medium">${escHtml(ing.name)}</span>
+                  <span class="font-medium break-words">${escHtml(ing.name)}</span>
                   <span class="font-extrabold shrink-0">${escHtml(ing.displayAmount)}</span>
                 </div>
               `).join('')}
@@ -3183,14 +3281,14 @@
           </div>
           <div class="space-y-2">
             ${appState.profiles.map(p => `
-              <button onclick="switchProfile('${p.id}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between transition ${
+              <button onclick="switchProfile('${p.id}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition ${
                 p.id === active.id ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/40' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
               }">
-                <div>
-                  <div class="text-sm font-extrabold">${escHtml(p.name)}</div>
-                  <div class="text-[11px] text-slate-500">${p.kcalTarget} kcal • ${p.mealsCount} Mahlzeiten • ${escHtml(p.supermarket)}</div>
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold truncate">${escHtml(p.name)}</div>
+                  <div class="text-[11px] text-slate-500 truncate">${p.kcalTarget} kcal • ${p.mealsCount} Mahlzeiten • ${escHtml(p.supermarket)}</div>
                 </div>
-                ${p.id === active.id ? '<span class="text-brand-600 font-bold text-xs">✓ Aktiv</span>' : ''}
+                ${p.id === active.id ? '<span class="text-brand-600 font-bold text-xs shrink-0">✓ Aktiv</span>' : ''}
               </button>
             `).join('')}
           </div>
@@ -3200,7 +3298,7 @@
     }
 
     /*************************************************************************
-     * 10. PWA SETUP & INTERNER SYSTEM-CHECK (6 TESTS)
+     * 10. PWA SETUP & AUTOMATED UNIT + INTEGRATION TEST SUITE
      *************************************************************************/
     function initPWA() {
       try {
@@ -3238,86 +3336,210 @@
       }
     }
 
-    function runSystemCheck() {
-      const checks = [];
-      const all = getAllRecipes();
-      const profile = getActiveProfile();
+    /**
+     * Echte, isolierte Unit- & Integration-Test-Suite (5 Suiten).
+     * Läuft komplett auf Deep-Clones und verändert niemals echte Nutzerdaten oder localStorage.
+     */
+    function runFullIntegrationTests() {
+      const t0 = performance.now();
+      const suites = [];
+      let totalAssertions = 0;
+      let passedAssertions = 0;
 
-      // 1. 100% Vegan & Diet Neutrality
-      const allVegan = all.every(r => r.diet === 'vegan');
-      const testOmni = { ...profile, diet: 'omnivor' };
-      const testVegan = { ...profile, diet: 'vegan' };
-      const sameCount = all.filter(r => isRecipeAllowed(r, testOmni)).length === all.filter(r => isRecipeAllowed(r, testVegan)).length;
-      checks.push({
-        name: '1. 100 % Vegan & Essgewohnheiten-Neutralität',
-        ok: allVegan && sameCount,
-        detail: all.length + ' Rezepte geprüft • Omnivor/Vegan liefern exakt dieselben Ergebnisse.'
+      function createSuite(title) {
+        const failures = [];
+        return {
+          title,
+          assert(cond, failMsg) {
+            totalAssertions++;
+            if (cond) passedAssertions++;
+            else failures.push(failMsg);
+          },
+          finish(detail) {
+            suites.push({ title, ok: failures.length === 0, detail, failures });
+          }
+        };
+      }
+
+      const livePool = JSON.parse(JSON.stringify(getAllRecipes()));
+      const baseProfile = JSON.parse(JSON.stringify(getActiveProfile()));
+
+      /* --- SUITE 1: Daten- & Vegan-Integrität --- */
+      const s1 = createSuite('1. Daten- & Vegan-Integrität');
+      const seenIds = new Set();
+      let dupIds = 0;
+      let invalidFields = 0;
+      let nonVegan = 0;
+      livePool.forEach(r => {
+        if (seenIds.has(r.id)) dupIds++;
+        seenIds.add(r.id);
+        if (!validateRecipeObject(r) || r.kcal <= 0 || r.protein < 0 || r.carbs < 0 || r.fat < 0 || r.prepMinutes <= 0) {
+          invalidFields++;
+        }
+        if (r.diet !== 'vegan') nonVegan++;
       });
+      s1.assert(livePool.length >= 5, 'Zu wenige Rezepte geladen (' + livePool.length + ')');
+      s1.assert(dupIds === 0, dupIds + ' doppelte Rezept-ID(s) gefunden');
+      s1.assert(invalidFields === 0, invalidFields + ' Rezept(e) mit fehlenden/negativen Feldern');
+      s1.assert(nonVegan === 0, nonVegan + ' Rezept(e) nicht als vegan markiert');
 
-      // 2. Realistische Mengen & Einheiten-Normalisierung
-      const r1 = roundShoppingAmount(137.4, 'g');
-      const r2 = roundShoppingAmount(0.63, 'Stk');
-      const n1 = normalizeUnitAndAmount(1.5, 'kg');
-      checks.push({
-        name: '2. Realistische Mengen & Einheiten-Normalisierung',
-        ok: r1 === 150 && r2 === 1 && n1.amount === 1500 && n1.unit === 'g',
-        detail: '137,4 g → ' + r1 + ' g • 0,63 Stk → ' + r2 + ' Stk • 1,5 kg → ' + n1.amount + ' g'
+      const omniProf = { ...JSON.parse(JSON.stringify(baseProfile)), diet: 'omnivor' };
+      const veganProf = { ...JSON.parse(JSON.stringify(baseProfile)), diet: 'vegan' };
+      const omniAllowed = livePool.filter(r => isRecipeAllowed(r, omniProf)).map(r => r.id).join(',');
+      const veganAllowed = livePool.filter(r => isRecipeAllowed(r, veganProf)).map(r => r.id).join(',');
+      s1.assert(omniAllowed === veganAllowed, 'Essgewohnheit "Omnivor" vs. "Vegan" liefert unterschiedliche Filter-Ergebnisse');
+
+      const omniPlan = buildWeekPlanForProfile(omniProf, livePool, true);
+      const veganPlan = buildWeekPlanForProfile(veganProf, livePool, true);
+      s1.assert(JSON.stringify(omniPlan) === JSON.stringify(veganPlan), 'Deterministischer Wochenplan unterscheidet sich zwischen Omnivor & Vegan');
+      s1.finish(livePool.length + ' Rezepte geprüft • 0 Duplikate • 100 % vegan • 0 % Unterschied bei Omnivor vs. Vegan.');
+
+      /* --- SUITE 2: JSON-Parser-Test --- */
+      const s2 = createSuite('2. JSON-Parser- & Importer-Test');
+      const sampleValid = {
+        id: 'test_r1', name: 'Test-Tofu-Bowl', category: 'main', prepMinutes: 15,
+        kcal: 700, protein: 40, carbs: 80, fat: 22,
+        ingredients: [{ name: 'Tofu', amount: 200, unit: 'g', dept: 'Kühlregal' }],
+        steps: ['Anbraten.']
+      };
+      const resArr = parseAndValidateRecipesPayload(JSON.stringify([sampleValid]));
+      s2.assert(resArr.ok && resArr.validRecipes.length === 1, 'Direktes Array [...] wurde nicht akzeptiert');
+
+      const resWrap1 = parseAndValidateRecipesPayload(JSON.stringify({ recipes: [sampleValid] }));
+      s2.assert(resWrap1.ok && resWrap1.validRecipes.length === 1, 'Wrapper { "recipes": [...] } wurde nicht akzeptiert');
+
+      const resWrap2 = parseAndValidateRecipesPayload(JSON.stringify({ data: [sampleValid, { name: 'Kaputt ohne Zutaten' }] }));
+      s2.assert(resWrap2.ok && resWrap2.validRecipes.length === 1 && resWrap2.skippedCount === 1, 'Wrapper { "data": [...] } mit 1 defektem Eintrag falsch verarbeitet');
+
+      let crashedOnBroken = false;
+      let resBroken = null;
+      try {
+        resBroken = parseAndValidateRecipesPayload('{ kaputtes ::: json');
+      } catch (e) {
+        crashedOnBroken = true;
+      }
+      s2.assert(!crashedOnBroken && resBroken && resBroken.ok === false, 'Kaputtes JSON hat gecrasht oder fälschlich ok=true geliefert');
+      s2.finish('Direktes Array, {recipes:[...]}, {data:[...]} (inkl. Teil-Filterung) & kaputtes JSON sauber bestanden.');
+
+      /* --- SUITE 3: Makro- & Skalierungs-Mathematik --- */
+      const s3 = createSuite('3. Makro- & Skalierungs-Mathematik');
+      const kcalScenarios = [
+        { kcal: 1600, meals: 3 },
+        { kcal: 3200, meals: 4 },
+        { kcal: 4200, meals: 5 }
+      ];
+      const kcalSummary = [];
+      kcalScenarios.forEach(sc => {
+        const tp = {
+          ...JSON.parse(JSON.stringify(baseProfile)),
+          kcalTarget: sc.kcal,
+          mealsCount: sc.meals,
+          dayModes: { mon: 'normal', tue: 'quick', wed: 'normal', thu: 'normal', fri: 'quick', sat: 'long', sun: 'long' }
+        };
+        const targets = getMacroTargets(tp);
+        s3.assert(isFinite(targets.kcal) && isFinite(targets.protein) && isFinite(targets.carbs) && isFinite(targets.fat), 'NaN/Infinity in Makro-Zielen für ' + sc.kcal + ' kcal');
+        tp.weekPlan = buildWeekPlanForProfile(tp, livePool, true);
+        const monMacros = getDayMacros(tp, 'mon', livePool);
+        s3.assert(isFinite(monMacros.kcal) && monMacros.kcal > 0, 'Ungültige Tages-Kalorien für ' + sc.kcal + ' kcal');
+        const diffRatio = Math.abs(monMacros.kcal - sc.kcal) / sc.kcal;
+        s3.assert(diffRatio <= 0.22, 'Skalierung für ' + sc.kcal + ' kcal weicht zu stark ab (' + monMacros.kcal + ' kcal, ' + Math.round(diffRatio * 100) + '%)');
+        kcalSummary.push(sc.kcal + ' → ' + monMacros.kcal + ' kcal');
       });
+      s3.finish('Skalierung ohne NaN/Infinity: ' + kcalSummary.join(' • '));
 
-      // 3. Rezept-Datenbank & recipes.json
-      checks.push({
-        name: '3. Rezept-Datenbank & Fallback-Architektur',
-        ok: all.length >= 5 && FALLBACK_RECIPES.length === 5,
-        detail: 'Quelle: ' + (appState.externalRecipesSource || 'fallback') + ' • Gesamt: ' + all.length + ' Rezepte verfügbar.'
-      });
+      /* --- SUITE 4: Einkaufslisten- & Vorrats-Integration --- */
+      const s4 = createSuite('4. Einkaufslisten- & Vorrats-Integration');
+      const unitA = normalizeUnitAndAmount(1.2, 'kg');
+      const unitB = normalizeUnitAndAmount(300, 'g');
+      const unitL = normalizeUnitAndAmount(0.5, 'l');
+      const unitMl = normalizeUnitAndAmount(250, 'ml');
+      s4.assert(unitA.amount + unitB.amount === 1500 && unitA.unit === 'g', 'kg/g-Summierung fehlerhaft');
+      s4.assert(unitL.amount + unitMl.amount === 750 && unitL.unit === 'ml', 'l/ml-Summierung fehlerhaft');
 
-      // 4. Edge-Cases (7x Auswärts, Extremwerte)
-      const allOutProf = { ...profile, dayModes: { mon: 'out', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' }, weekPlan: {} };
-      const outShop = buildShoppingList(allOutProf);
-      const hiTargets = getMacroTargets({ ...profile, kcalTarget: 4500 });
-      checks.push({
-        name: '4. Edge-Cases (7× Auswärts & 4500 kcal)',
-        ok: Array.isArray(outShop.items) && hiTargets.kcal === 4500,
-        detail: '7× Auswärts crashfrei • Extremwerte sauber skaliert.'
-      });
+      const shopProf = {
+        ...JSON.parse(JSON.stringify(baseProfile)),
+        dayModes: { mon: 'normal', tue: 'normal', wed: 'normal', thu: 'normal', fri: 'normal', sat: 'normal', sun: 'normal' },
+        customShoppingItems: []
+      };
+      shopProf.weekPlan = buildWeekPlanForProfile(shopProf, livePool, true);
+      const prepRes = toggleMealPrepOnProfile(shopProf, 'mon', 0, livePool);
+      s4.assert(prepRes.ok && shopProf.weekPlan.mon[0].isDoublePrep === true && shopProf.weekPlan.tue[0].fromPrevDayPrep === true, 'Meal-Prep (2× Portion) wurde nicht korrekt auf Folgetag übertragen');
 
-      // 5. PWA & Storage
-      checks.push({
-        name: '5. PWA-Manifest, App-Icon & Offline-Speicher',
-        ok: pwaStatus.manifestReady && pwaStatus.iconReady && pwaStatus.storageReady,
-        detail: 'Manifest: ' + (pwaStatus.manifestReady ? 'OK' : '–') + ' • Icon: ' + (pwaStatus.iconReady ? 'OK' : '–') + ' • Storage: ' + (pwaStatus.storageReady ? 'OK' : '–')
-      });
+      const firstRec = getRecipeById(shopProf.weekPlan.mon[0].recipeId, livePool);
+      const testIngName = firstRec.ingredients[0].name;
+      const testPantry = [
+        { id: 'tp1', name: testIngName, dept: 'Trockenware & Konserven', status: 'have' },
+        { id: 'tp2', name: 'Test-Spezial-Gewürz', dept: 'Gewürze & Sonstiges', status: 'empty' }
+      ];
+      const shopResult = buildShoppingList(shopProf, testPantry, livePool);
+      const stillOnList = shopResult.items.some(it => it.name.toLowerCase() === testIngName.toLowerCase());
+      const isDeducted = shopResult.deducted.some(d => d.name.toLowerCase() === testIngName.toLowerCase());
+      const emptyAdded = shopResult.items.some(it => it.name === 'Test-Spezial-Gewürz');
+      s4.assert(!stillOnList && isDeducted, 'Vorrat-Artikel "' + testIngName + '" (status=have) wurde nicht abgezogen');
+      s4.assert(emptyAdded, 'Leerer Vorrat-Artikel wurde nicht auf die Einkaufsliste gesetzt');
 
-      // 6. Upgrades
-      const okUpgrades = typeof confirmResetAction === 'function'
-        && typeof openReceiptScannerModal === 'function'
-        && typeof renderBoosterCard === 'function'
-        && validateRecipeObject(FALLBACK_RECIPES[0])
-        && !validateRecipeObject({ name: '' });
-      checks.push({
-        name: '6. Upgrades (Reset-Zentrale, Booster, recipes.json & Scanner)',
-        ok: okUpgrades,
-        detail: 'Alle 4 Upgrades aktiv • Aktueller Supplement-Streak: ' + computeSupplementStreak() + ' Tage.'
-      });
+      const allOutProf = {
+        ...JSON.parse(JSON.stringify(baseProfile)),
+        dayModes: { mon: 'out', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' },
+        weekPlan: {},
+        customShoppingItems: []
+      };
+      const allOutShop = buildShoppingList(allOutProf, [{ id: 'tp3', name: 'Salz', dept: 'Gewürze & Sonstiges', status: 'have' }], livePool);
+      s4.assert(allOutShop.items.length === 0, '7× Auswärts hat unerwartet Einkaufsartikel erzeugt (' + allOutShop.items.length + ')');
+      s4.finish('kg/g & l/ml summiert • 2× Meal-Prep aktiv • Vorrat "' + testIngName + '" abgezogen • 7× Auswärts = 0 Artikel.');
 
-      const passed = checks.filter(c => c.ok).length;
-      appState.lastSystemCheck = { allPassed: passed === checks.length, passed, total: checks.length, checks };
+      /* --- SUITE 5: State- & Reset-Integrität --- */
+      const s5 = createSuite('5. State-, Rezept-Lifecycle- & Booster-Integrität');
+      const simState = JSON.parse(JSON.stringify(appState));
+      const origProfId = simState.activeProfileId;
+      const secondProf = { ...JSON.parse(JSON.stringify(baseProfile)), id: 'sim_p2', name: 'Test-Profil 2' };
+      simState.profiles.push(secondProf);
+      simState.activeProfileId = secondProf.id;
+      s5.assert(getActiveProfile(simState).id === 'sim_p2' && origProfId !== 'sim_p2', 'Profil-Wechsel im isolierten State fehlgeschlagen');
+
+      const swapProf = JSON.parse(JSON.stringify(baseProfile));
+      swapProf.weekPlan = buildWeekPlanForProfile(swapProf, livePool, true);
+      const beforeSwapId = swapProf.weekPlan.mon[1].recipeId;
+      const swapped = swapMealOnProfile(swapProf, 'mon', 1, livePool);
+      s5.assert(swapped && swapped.id !== beforeSwapId, 'Rezept-Tausch hat kein anderes Rezept gewählt');
+
+      // Eigenes Rezept anlegen -> in Plan -> löschen -> Plan-Bereinigung prüfen
+      const tempCustom = normalizeImportedRecipe({ ...sampleValid, id: 'sim_custom_del', isCustom: true }, 0);
+      const poolWithCustom = [tempCustom, ...livePool];
+      swapProf.weekPlan.mon[1].recipeId = tempCustom.id;
+      const repaired = repairWeekPlanForProfile(swapProf, livePool, false);
+      const stillDangling = swapProf.weekPlan.mon.some(m => m.recipeId === tempCustom.id);
+      s5.assert(repaired && !stillDangling, 'Gelöschtes eigenes Rezept blieb als verwaister Eintrag im Wochenplan');
+
+      // 3-Modi-Booster-Logik
+      const simSupp = {};
+      simSupp[getTodayDateKey()] = { b12: true };
+      const simStreak = computeSupplementStreak(simSupp);
+      s5.assert(simStreak >= 1 && BOOSTER_FUN_FACTS.length >= 3 && BOOSTER_NUTRITION_TIPS.length >= 3, 'Booster-Streak oder Tipp-Listen fehlerhaft');
+      s5.finish('Profil-Wechsel, Rezept-Tausch, Custom-Delete-Cleanup & 3-Modi-Booster (Streak=' + simStreak + ') bestanden.');
+
+      const durationMs = Math.max(1, Math.round(performance.now() - t0));
+      const allPassed = passedAssertions === totalAssertions;
+      appState.lastIntegrationReport = {
+        allPassed,
+        passed: passedAssertions,
+        total: totalAssertions,
+        durationMs,
+        suites
+      };
       renderApp();
-      showToast('System-Check: ' + passed + '/' + checks.length + ' bestanden!', passed === checks.length ? 'success' : 'info');
+      showToast(
+        allPassed
+          ? ('✅ Integration-Tests: ' + passedAssertions + '/' + totalAssertions + ' bestanden (' + durationMs + ' ms)')
+          : ('❌ Tests: ' + passedAssertions + '/' + totalAssertions + ' bestanden – Details unten'),
+        allPassed ? 'success' : 'error'
+      );
     }
 
     /*************************************************************************
      * 11. UTILITIES (CLIPBOARD & TOASTS) & INITIALIZATION
      *************************************************************************/
     function copyTextToClipboard(text, successMsg) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'success')).catch(() => fallbackCopy(text, successMsg));
-      } else {
-        fallbackCopy(text, successMsg);
-      }
-    }
-
-    function fallbackCopy(text, successMsg) {
       try {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -3329,7 +3551,11 @@
         document.body.removeChild(ta);
         showToast(successMsg, 'success');
       } catch (e) {
-        showToast('Kopieren fehlgeschlagen.', 'error');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'success')).catch(() => showToast('Kopieren fehlgeschlagen.', 'error'));
+        } else {
+          showToast('Kopieren fehlgeschlagen.', 'error');
+        }
       }
     }
 
@@ -3349,7 +3575,7 @@
         el.style.opacity = '0';
         el.style.transition = 'opacity 0.25s';
         setTimeout(() => el.remove(), 260);
-      }, 2600);
+      }, 2800);
     }
 
     window.addEventListener('DOMContentLoaded', function() {
