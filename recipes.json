@@ -1,1 +1,3019 @@
-[{"[":"{"},{"[":"\"id\": \"r01\""},{"[":"\"name\": \"Schoko-Erdnuss-Overnight-Oats\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 5"},{"[":"\"cuisine\": [\"Süß\""},{"[":"\"equipment\": []"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 720"},{"[":"\"protein\": 39"},{"[":"\"carbs\": 78"},{"[":"\"fat\": 26"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Haferflocken\""},{"[":"{ \"name\": \"Sojamilch\""},{"[":"{ \"name\": \"Veganes Proteinpulver Schoko\""},{"[":"{ \"name\": \"Erdnussmus\""},{"[":"{ \"name\": \"Chiasamen\""},{"[":"{ \"name\": \"Banane\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Haferflocken"},{"[":"\"Mindestens 2 Stunden oder über Nacht im Kühlschrank quellen lassen.\""},{"[":"\"Morgens mit Bananenscheiben und cremigem Erdnussmus toppen.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r02\""},{"[":"\"name\": \"Beerige Protein-Pancakes mit Ahornsirup\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 15"},{"[":"\"cuisine\": [\"Süß\"]"},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 660"},{"[":"\"protein\": 36"},{"[":"\"carbs\": 88"},{"[":"\"fat\": 15"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Haferflocken\""},{"[":"{ \"name\": \"Banane\""},{"[":"{ \"name\": \"Veganes Proteinpulver Vanille\""},{"[":"{ \"name\": \"Sojamilch\""},{"[":"{ \"name\": \"TK-Beerenmix\""},{"[":"{ \"name\": \"Ahornsirup\""},{"[":"{ \"name\": \"Backpulver\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Banane zerdrücken und mit Haferflocken"},{"[":"\"In einer beschichteten Pfanne bei mittlerer Hitze 3–4 Pancakes je 2 Min. pro Seite goldbraun backen.\""},{"[":"\"TK-Beeren kurz erwärmen und mit Ahornsirup über die Pancakes geben.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r03\""},{"[":"\"name\": \"Würziges Tofu-Rührei (Scramble) auf Vollkorntoast\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 10"},{"[":"\"cuisine\": [\"Herzhaft\"]"},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Soja\""},{"[":"\"kcal\": 610"},{"[":"\"protein\": 35"},{"[":"\"carbs\": 56"},{"[":"\"fat\": 25"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Tofu\""},{"[":"{ \"name\": \"Vollkorntoast\""},{"[":"{ \"name\": \"Cherrytomaten\""},{"[":"{ \"name\": \"Babyspinat\""},{"[":"{ \"name\": \"Hefeflocken\""},{"[":"{ \"name\": \"Olivenöl\""},{"[":"{ \"name\": \"Kurkuma & Kala Namak\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Tofu mit den Fingern in einer heißen Pfanne mit Olivenöl grob zerkrümeln.\""},{"[":"\"Kurkuma"},{"[":"\"Halbierte Cherrytomaten und Spinat kurz mitgaren und auf geröstetem Vollkorntoast servieren.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r04\""},{"[":"\"name\": \"Apple-Pie Baked Oats aus dem Ofen\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"long\""},{"[":"\"prepMinutes\": 30"},{"[":"\"cuisine\": [\"Süß\"]"},{"[":"\"equipment\": [\"Ofen\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 690"},{"[":"\"protein\": 33"},{"[":"\"carbs\": 86"},{"[":"\"fat\": 22"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Haferflocken\""},{"[":"{ \"name\": \"Apfel\""},{"[":"{ \"name\": \"Sojamilch\""},{"[":"{ \"name\": \"Veganes Proteinpulver Vanille\""},{"[":"{ \"name\": \"Walnüsse\""},{"[":"{ \"name\": \"Zimt\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Ofen auf 180 °C Ober-/Unterhitze vorheizen.\""},{"[":"\"Apfel würfeln und mit Haferflocken"},{"[":"\"Gehackte Walnüsse darüberstreuen und 25 Min. goldbraun backen.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r05\""},{"[":"\"name\": \"Cremiger Beeren-Hafer-Power-Shake\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 4"},{"[":"\"cuisine\": [\"Süß\"]"},{"[":"\"equipment\": [\"Mixer\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 780"},{"[":"\"protein\": 44"},{"[":"\"carbs\": 94"},{"[":"\"fat\": 22"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Haferflocken\""},{"[":"{ \"name\": \"Sojamilch\""},{"[":"{ \"name\": \"Veganes Proteinpulver Vanille\""},{"[":"{ \"name\": \"TK-Beerenmix\""},{"[":"{ \"name\": \"Leinsamen (geschrotet)\""},{"[":"{ \"name\": \"Banane\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Alle Zutaten in den Mixer geben.\""},{"[":"\"45 Sekunden auf höchster Stufe cremig mixen und sofort genießen.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r06\""},{"[":"\"name\": \"Avocado-Hummus-Stulle mit Hanfsamen\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 6"},{"[":"\"cuisine\": [\"Herzhaft\""},{"[":"\"equipment\": []"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 640"},{"[":"\"protein\": 25"},{"[":"\"carbs\": 58"},{"[":"\"fat\": 32"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Vollkornbrot\""},{"[":"{ \"name\": \"Hummus\""},{"[":"{ \"name\": \"Avocado\""},{"[":"{ \"name\": \"Hanfsamen (geschält)\""},{"[":"{ \"name\": \"Cherrytomaten\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Vollkornbrot nach Wunsch kurz toasten und dick mit Hummus bestreichen.\""},{"[":"\"Avocado in Scheiben darauflegen"},{"[":"\"Cherrytomaten dazu servieren.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r07\""},{"[":"\"name\": \"Cremiger Protein-Grießbrei mit Zimt-Kirschen\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 12"},{"[":"\"cuisine\": [\"Süß\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 660"},{"[":"\"protein\": 36"},{"[":"\"carbs\": 92"},{"[":"\"fat\": 15"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Weichweizengrieß\""},{"[":"{ \"name\": \"Sojamilch\""},{"[":"{ \"name\": \"Veganes Proteinpulver Vanille\""},{"[":"{ \"name\": \"Schattenmorellen (Glas)\""},{"[":"{ \"name\": \"Mandelmus\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Sojamilch aufkochen"},{"[":"\"Topf vom Herd nehmen und Proteinpulver cremig unterrühren.\""},{"[":"\"Mit warmen Zimt-Kirschen und einem Klecks Mandelmus servieren.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r08\""},{"[":"\"name\": \"Soja-Skyr-Beeren-Crunch-Bowl mit Granola\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 5"},{"[":"\"cuisine\": [\"Süß\""},{"[":"\"equipment\": []"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Soja\""},{"[":"\"kcal\": 650"},{"[":"\"protein\": 34"},{"[":"\"carbs\": 74"},{"[":"\"fat\": 22"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Soja-Skyr\""},{"[":"{ \"name\": \"Knuspermüsli (Granola)\""},{"[":"{ \"name\": \"Heidelbeeren\""},{"[":"{ \"name\": \"Ahornsirup\""},{"[":"{ \"name\": \"Mandeln\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Soja-Skyr in einer Schüssel mit Ahornsirup cremig rühren.\""},{"[":"\"Mit Knuspermüsli"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r09\""},{"[":"\"name\": \"Würzige Kichererbsen-Tofu-Shakshuka mit Brot\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 18"},{"[":"\"cuisine\": [\"Herzhaft\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Soja\""},{"[":"\"kcal\": 640"},{"[":"\"protein\": 33"},{"[":"\"carbs\": 68"},{"[":"\"fat\": 24"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Gehackte Tomaten\""},{"[":"{ \"name\": \"Tofu\""},{"[":"{ \"name\": \"Kichererbsen (Dose)\""},{"[":"{ \"name\": \"Paprika\""},{"[":"{ \"name\": \"Vollkornbrot\""},{"[":"{ \"name\": \"Zwiebel\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Zwiebel und Paprika würfeln und in etwas Olivenöl 4 Min. anbraten.\""},{"[":"\"Gehackte Tomaten"},{"[":"\"Tofu darüberbröseln"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r10\""},{"[":"\"name\": \"Herzhafter Räuchertofu-Avocado-Frühstücks-Wrap\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 8"},{"[":"\"cuisine\": [\"Herzhaft\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 680"},{"[":"\"protein\": 35"},{"[":"\"carbs\": 64"},{"[":"\"fat\": 30"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Vollkorn-Wraps\""},{"[":"{ \"name\": \"Räuchertofu\""},{"[":"{ \"name\": \"Avocado\""},{"[":"{ \"name\": \"Hummus\""},{"[":"{ \"name\": \"Rucola\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Räuchertofu in Streifen schneiden und kurz in der Pfanne knusprig anbraten.\""},{"[":"\"Wraps mit Hummus bestreichen"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r11\""},{"[":"\"name\": \"Schoko-Bananen-Baked-Oats (High-Calorie)\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"long\""},{"[":"\"prepMinutes\": 30"},{"[":"\"cuisine\": [\"Süß\""},{"[":"\"equipment\": [\"Ofen\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 840"},{"[":"\"protein\": 42"},{"[":"\"carbs\": 102"},{"[":"\"fat\": 28"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Haferflocken\""},{"[":"{ \"name\": \"Banane\""},{"[":"{ \"name\": \"Sojamilch\""},{"[":"{ \"name\": \"Veganes Proteinpulver Schoko\""},{"[":"{ \"name\": \"Erdnussmus\""},{"[":"{ \"name\": \"Backpulver\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Ofen auf 180 °C vorheizen. Banane in einer Auflaufform zerdrücken.\""},{"[":"\"Haferflocken"},{"[":"\"25 Min. backen – innen wie warmer Schokokuchen mit flüssigem Erdnusskern.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r12\""},{"[":"\"name\": \"Mango-Kokos-Chia-Porridge mit Cashews\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 12"},{"[":"\"cuisine\": [\"Süß\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 710"},{"[":"\"protein\": 31"},{"[":"\"carbs\": 84"},{"[":"\"fat\": 26"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Haferflocken\""},{"[":"{ \"name\": \"Sojamilch\""},{"[":"{ \"name\": \"Kokosmilch\""},{"[":"{ \"name\": \"Veganes Proteinpulver Vanille\""},{"[":"{ \"name\": \"TK-Mango\""},{"[":"{ \"name\": \"Cashewkerne\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Haferflocken mit Sojamilch und Kokosmilch 5 Min. cremig einkochen.\""},{"[":"\"Vom Herd nehmen und Vanille-Proteinpulver glatt unterrühren.\""},{"[":"\"Mit aufgetauter Mango und gerösteten Cashewkernen servieren.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r13\""},{"[":"\"name\": \"Herzhafte Kichererbsen-Omelette-Pfanne (Socca)\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 15"},{"[":"\"cuisine\": [\"Herzhaft\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": []"},{"[":"\"kcal\": 620"},{"[":"\"protein\": 28"},{"[":"\"carbs\": 68"},{"[":"\"fat\": 24"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Kichererbsenmehl\""},{"[":"{ \"name\": \"Champignons\""},{"[":"{ \"name\": \"Babyspinat\""},{"[":"{ \"name\": \"Cherrytomaten\""},{"[":"{ \"name\": \"Olivenöl\""},{"[":"{ \"name\": \"Hefeflocken\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Kichererbsenmehl mit 180 ml Wasser"},{"[":"\"Champignons und Tomaten in Olivenöl 4 Min. anbraten"},{"[":"\"Teig darüber gießen und abgedeckt bei mittlerer Hitze 6 Min. stocken lassen"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r14\""},{"[":"\"name\": \"Zimt-French-Toast mit Soja-Skyr & Beeren\""},{"[":"\"category\": \"breakfast\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 14"},{"[":"\"cuisine\": [\"Süß\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 690"},{"[":"\"protein\": 36"},{"[":"\"carbs\": 92"},{"[":"\"fat\": 17"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Vollkorntoast\""},{"[":"{ \"name\": \"Sojamilch\""},{"[":"{ \"name\": \"Veganes Proteinpulver Vanille\""},{"[":"{ \"name\": \"Soja-Skyr\""},{"[":"{ \"name\": \"TK-Beerenmix\""},{"[":"{ \"name\": \"Zimt\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Sojamilch"},{"[":"\"Toastscheiben kurz darin wenden und in einer leicht geölten Pfanne goldbraun ausbacken.\""},{"[":"\"Mit Soja-Skyr und warmen Beeren toppen.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r15\""},{"[":"\"name\": \"Cremiges Erdnuss-Tofu-Curry mit Basmatireis\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 20"},{"[":"\"cuisine\": [\"Asiatisch\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Soja\""},{"[":"\"kcal\": 890"},{"[":"\"protein\": 44"},{"[":"\"carbs\": 92"},{"[":"\"fat\": 37"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Tofu\""},{"[":"{ \"name\": \"Basmatireis\""},{"[":"{ \"name\": \"Kokosmilch\""},{"[":"{ \"name\": \"Erdnussmus\""},{"[":"{ \"name\": \"Brokkoli\""},{"[":"{ \"name\": \"Rote Currypaste\""},{"[":"{ \"name\": \"Sojasauce\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Basmatireis nach Packungsanleitung in Salzwasser garen.\""},{"[":"\"Tofu würfeln und in einer großen Pfanne mit etwas Öl kross anbraten.\""},{"[":"\"Currypaste kurz mitrösten"},{"[":"\"8–10 Min. cremig einköcheln lassen und mit Limettensaft abschmecken.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r16\""},{"[":"\"name\": \"Creamy Rote-Linsen-Bolognese mit Vollkornpasta\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 22"},{"[":"\"cuisine\": [\"Pasta\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Gluten\"]"},{"[":"\"kcal\": 830"},{"[":"\"protein\": 40"},{"[":"\"carbs\": 122"},{"[":"\"fat\": 18"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Vollkornpasta\""},{"[":"{ \"name\": \"Rote Linsen\""},{"[":"{ \"name\": \"Gehackte Tomaten\""},{"[":"{ \"name\": \"Karotte\""},{"[":"{ \"name\": \"Zwiebel\""},{"[":"{ \"name\": \"Hafer-Cuisine\""},{"[":"{ \"name\": \"Hefeflocken\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Zwiebel und Karotte fein würfeln und in Olivenöl 4 Min. andünsten.\""},{"[":"\"Rote Linsen"},{"[":"\"Parallel Vollkornpasta al dente kochen.\""},{"[":"\"Hafer-Cuisine und Hefeflocken für extra Cremigkeit in die Bolognese rühren und servieren.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r17\""},{"[":"\"name\": \"Crispy Airfryer-Tempeh-Bowl mit Erdnuss-Limetten-Dip\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 20"},{"[":"\"cuisine\": [\"Bowls\""},{"[":"\"equipment\": [\"Airfryer\""},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Soja\""},{"[":"\"kcal\": 860"},{"[":"\"protein\": 48"},{"[":"\"carbs\": 88"},{"[":"\"fat\": 33"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Tempeh\""},{"[":"{ \"name\": \"Jasminreis\""},{"[":"{ \"name\": \"Edamame (TK)\""},{"[":"{ \"name\": \"Gurke\""},{"[":"{ \"name\": \"Karotte\""},{"[":"{ \"name\": \"Erdnussmus\""},{"[":"{ \"name\": \"Sojasauce\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Tempeh in Würfel schneiden"},{"[":"\"Jasminreis kochen"},{"[":"\"Aus Erdnussmus"},{"[":"\"Alles mit Gurke und geraspelter Karotte als Bowl anrichten.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r18\""},{"[":"\"name\": \"High-Protein Black-Bean-Burritos mit Guacamole\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 18"},{"[":"\"cuisine\": [\"Mexikanisch\"]"},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Gluten\"]"},{"[":"\"kcal\": 840"},{"[":"\"protein\": 36"},{"[":"\"carbs\": 104"},{"[":"\"fat\": 29"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Vollkorn-Wraps\""},{"[":"{ \"name\": \"Schwarze Bohnen (Dose)\""},{"[":"{ \"name\": \"Mais (Dose)\""},{"[":"{ \"name\": \"Avocado\""},{"[":"{ \"name\": \"Paprika\""},{"[":"{ \"name\": \"Tomatenmark\""},{"[":"{ \"name\": \"Sojajoghurt\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Paprika würfeln und mit schwarzen Bohnen"},{"[":"\"Avocado mit einer Gabel zerdrücken und mit Salz und Limette zu Guacamole verrühren.\""},{"[":"\"Wraps kurz erwärmen"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r19\""},{"[":"\"name\": \"Würzige Miso-Erdnuss-Ramen mit knusprigem Tofu\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 18"},{"[":"\"cuisine\": [\"Asiatisch\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 820"},{"[":"\"protein\": 41"},{"[":"\"carbs\": 88"},{"[":"\"fat\": 31"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Ramen-Nudeln\""},{"[":"{ \"name\": \"Räuchertofu\""},{"[":"{ \"name\": \"Misopaste\""},{"[":"{ \"name\": \"Erdnussmus\""},{"[":"{ \"name\": \"Pak Choi\""},{"[":"{ \"name\": \"Frühlingszwiebeln\""},{"[":"{ \"name\": \"Sesamöl\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Räuchertofu in Scheiben schneiden und in Sesamöl knusprig anbraten.\""},{"[":"\"450 ml Wasser erhitzen"},{"[":"\"Ramen-Nudeln und Pak Choi 4 Min. in der cremigen Brühe garen.\""},{"[":"\"In einer tiefen Schüssel mit krossem Tofu und Frühlingszwiebeln toppen.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r20\""},{"[":"\"name\": \"Mediterrane Kichererbsen-Spinat-Pfanne mit Couscous\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 15"},{"[":"\"cuisine\": [\"Mediterran\"]"},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Gluten\"]"},{"[":"\"kcal\": 790"},{"[":"\"protein\": 32"},{"[":"\"carbs\": 110"},{"[":"\"fat\": 22"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Couscous\""},{"[":"{ \"name\": \"Kichererbsen (Dose)\""},{"[":"{ \"name\": \"Babyspinat\""},{"[":"{ \"name\": \"Getrocknete Tomaten\""},{"[":"{ \"name\": \"Knoblauchzehe\""},{"[":"{ \"name\": \"Olivenöl\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Couscous mit 150 ml heißer Gemüsebrühe übergießen und 5 Min. abgedeckt quellen lassen.\""},{"[":"\"Kichererbsen"},{"[":"\"Spinat unterheben bis er zusammenfällt"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r21\""},{"[":"\"name\": \"5-Minuten Räuchertofu-Hummus-Power-Wrap\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 6"},{"[":"\"cuisine\": [\"Bowls\""},{"[":"\"equipment\": []"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 780"},{"[":"\"protein\": 44"},{"[":"\"carbs\": 74"},{"[":"\"fat\": 31"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Vollkorn-Wraps\""},{"[":"{ \"name\": \"Räuchertofu\""},{"[":"{ \"name\": \"Hummus\""},{"[":"{ \"name\": \"Paprika\""},{"[":"{ \"name\": \"Rucola\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Wraps großzügig mit Hummus bestreichen.\""},{"[":"\"Räuchertofu und Paprika in dünne Streifen schneiden.\""},{"[":"\"Mit Rucola und etwas Senf oder Sriracha belegen und straff aufrollen.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r22\""},{"[":"\"name\": \"Blitz-Kichererbsen-Smash-Bowl (Chickpea Tuna)\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 8"},{"[":"\"cuisine\": [\"Bowls\""},{"[":"\"equipment\": []"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Soja\""},{"[":"\"kcal\": 720"},{"[":"\"protein\": 29"},{"[":"\"carbs\": 86"},{"[":"\"fat\": 26"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Kichererbsen (Dose)\""},{"[":"{ \"name\": \"Sojajoghurt\""},{"[":"{ \"name\": \"Gurke\""},{"[":"{ \"name\": \"Avocado\""},{"[":"{ \"name\": \"Vollkornbrot\""},{"[":"{ \"name\": \"Senf\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Kichererbsen abgießen und mit einer Gabel grob zerdrücken.\""},{"[":"\"Mit Sojajoghurt"},{"[":"\"Mit Avocado toppen und mit geröstetem Vollkornbrot servieren.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r23\""},{"[":"\"name\": \"Schnelle Edamame-Udon-Nudeln mit Sesamsauce\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 9"},{"[":"\"cuisine\": [\"Asiatisch\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 810"},{"[":"\"protein\": 36"},{"[":"\"carbs\": 106"},{"[":"\"fat\": 25"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Udon-Nudeln (vorgegart)\""},{"[":"{ \"name\": \"Edamame (TK)\""},{"[":"{ \"name\": \"Tahini (Sesammus)\""},{"[":"{ \"name\": \"Sojasauce\""},{"[":"{ \"name\": \"Frühlingszwiebeln\""},{"[":"{ \"name\": \"Chiliflocken\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Udon-Nudeln und TK-Edamame zusammen 4 Min. in kochendem Wasser garen.\""},{"[":"\"Tahini"},{"[":"\"Nudeln und Edamame direkt in die Sauce schwenken und mit Frühlingszwiebeln toppen.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r24\""},{"[":"\"name\": \"Deftiges Chili sin Carne mit Sojagranulat & Reis\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"long\""},{"[":"\"prepMinutes\": 35"},{"[":"\"cuisine\": [\"Mexikanisch\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Soja\"]"},{"[":"\"kcal\": 860"},{"[":"\"protein\": 54"},{"[":"\"carbs\": 116"},{"[":"\"fat\": 16"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Sojagranulat (trocken)\""},{"[":"{ \"name\": \"Kidneybohnen (Dose)\""},{"[":"{ \"name\": \"Mais (Dose)\""},{"[":"{ \"name\": \"Gehackte Tomaten\""},{"[":"{ \"name\": \"Basmatireis\""},{"[":"{ \"name\": \"Zwiebel\""},{"[":"{ \"name\": \"Paprika\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Sojagranulat mit 180 ml heißer Gemüsebrühe und 1 EL Sojasauce 5 Min. einweichen.\""},{"[":"\"Zwiebel"},{"[":"\"Gehackte Tomaten"},{"[":"\"Mit gekochtem Basmatireis servieren.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r25\""},{"[":"\"name\": \"Ofen-Gnocchi mit gerösteten Tomaten & Cashew-Creme\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"long\""},{"[":"\"prepMinutes\": 30"},{"[":"\"cuisine\": [\"Pasta\""},{"[":"\"equipment\": [\"Ofen\""},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 850"},{"[":"\"protein\": 30"},{"[":"\"carbs\": 106"},{"[":"\"fat\": 33"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Gnocchi\""},{"[":"{ \"name\": \"Cherrytomaten\""},{"[":"{ \"name\": \"Cashewkerne\""},{"[":"{ \"name\": \"Weiße Bohnen (Dose)\""},{"[":"{ \"name\": \"Babyspinat\""},{"[":"{ \"name\": \"Knoblauchzehe\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Gnocchi"},{"[":"\"Cashews"},{"[":"\"Geröstete Gnocchi"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r26\""},{"[":"\"name\": \"Indisches Kichererbsen-Spinat-Dal (Palak Chana)\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"long\""},{"[":"\"prepMinutes\": 32"},{"[":"\"cuisine\": [\"Currys\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": []"},{"[":"\"kcal\": 830"},{"[":"\"protein\": 36"},{"[":"\"carbs\": 110"},{"[":"\"fat\": 25"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Rote Linsen\""},{"[":"{ \"name\": \"Kichererbsen (Dose)\""},{"[":"{ \"name\": \"Kokosmilch\""},{"[":"{ \"name\": \"Babyspinat\""},{"[":"{ \"name\": \"Basmatireis\""},{"[":"{ \"name\": \"Ingwer & Knoblauch\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Ingwer"},{"[":"\"Rote Linsen"},{"[":"\"Spinat unterheben und mit duftendem Basmatireis servieren.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r27\""},{"[":"\"name\": \"Deftiger Linsen-Kartoffel-Eintopf (Hausmannskost)\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"long\""},{"[":"\"prepMinutes\": 35"},{"[":"\"cuisine\": [\"Hausmannskost\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Soja\"]"},{"[":"\"kcal\": 790"},{"[":"\"protein\": 42"},{"[":"\"carbs\": 104"},{"[":"\"fat\": 19"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Braune Linsen\""},{"[":"{ \"name\": \"Kartoffeln\""},{"[":"{ \"name\": \"Karotte\""},{"[":"{ \"name\": \"Räuchertofu\""},{"[":"{ \"name\": \"Zwiebel\""},{"[":"{ \"name\": \"Gemüsebrühe\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Räuchertofu und Zwiebel würfeln und kräftig anbraten.\""},{"[":"\"Gewürfelte Kartoffeln"},{"[":"\"25 Min. köcheln lassen und mit einem Schuss Apfelessig und Majoran abschmecken.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r28\""},{"[":"\"name\": \"Knuspriger Sesam-Tofu (Airfryer) mit Brokkoli & Reis\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 20"},{"[":"\"cuisine\": [\"Asiatisch\""},{"[":"\"equipment\": [\"Airfryer\""},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Soja\""},{"[":"\"kcal\": 810"},{"[":"\"protein\": 44"},{"[":"\"carbs\": 96"},{"[":"\"fat\": 25"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Tofu\""},{"[":"{ \"name\": \"Jasminreis\""},{"[":"{ \"name\": \"Brokkoli\""},{"[":"{ \"name\": \"Sojasauce\""},{"[":"{ \"name\": \"Ahornsirup\""},{"[":"{ \"name\": \"Sesam\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Tofu würfeln"},{"[":"\"Jasminreis kochen und Brokkoli 5 Min. dämpfen.\""},{"[":"\"Sojasauce"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r29\""},{"[":"\"name\": \"Cremige Pilz-Rahm-Pasta mit weißen Bohnen\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 20"},{"[":"\"cuisine\": [\"Pasta\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Gluten\"]"},{"[":"\"kcal\": 810"},{"[":"\"protein\": 35"},{"[":"\"carbs\": 110"},{"[":"\"fat\": 24"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Vollkornpasta\""},{"[":"{ \"name\": \"Champignons\""},{"[":"{ \"name\": \"Weiße Bohnen (Dose)\""},{"[":"{ \"name\": \"Hafer-Cuisine\""},{"[":"{ \"name\": \"Zwiebel\""},{"[":"{ \"name\": \"Hefeflocken\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Vollkornpasta in Salzwasser al dente kochen.\""},{"[":"\"Champignons und Zwiebel in etwas Öl kräftig anbraten.\""},{"[":"\"Weiße Bohnen"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r30\""},{"[":"\"name\": \"High-Protein Linsen-Pesto-Pasta mit Räuchertofu\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 12"},{"[":"\"cuisine\": [\"Pasta\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Soja\""},{"[":"\"kcal\": 840"},{"[":"\"protein\": 52"},{"[":"\"carbs\": 82"},{"[":"\"fat\": 30"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Rote-Linsen-Pasta\""},{"[":"{ \"name\": \"Räuchertofu\""},{"[":"{ \"name\": \"Veganes Pesto Rosso\""},{"[":"{ \"name\": \"Cherrytomaten\""},{"[":"{ \"name\": \"Rucola\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Linsenpasta 7 Min. bissfest kochen.\""},{"[":"\"Räuchertofu würfeln und mit halbierten Cherrytomaten 5 Min. anbraten.\""},{"[":"\"Alles mit Pesto"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r31\""},{"[":"\"name\": \"Süßkartoffel-Kichererbsen-Blech mit Tahini-Dip\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"long\""},{"[":"\"prepMinutes\": 35"},{"[":"\"cuisine\": [\"Bowls\""},{"[":"\"equipment\": [\"Ofen\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Sesam\"]"},{"[":"\"kcal\": 820"},{"[":"\"protein\": 31"},{"[":"\"carbs\": 108"},{"[":"\"fat\": 27"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Süßkartoffel\""},{"[":"{ \"name\": \"Kichererbsen (Dose)\""},{"[":"{ \"name\": \"Brokkoli\""},{"[":"{ \"name\": \"Tahini (Sesammus)\""},{"[":"{ \"name\": \"Olivenöl\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Süßkartoffel würfeln"},{"[":"\"25 Min. bei 200 °C knusprig backen.\""},{"[":"\"Tahini mit Zitronensaft"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r32\""},{"[":"\"name\": \"Thai-Green-Curry mit Tofu & Zuckerschoten\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 20"},{"[":"\"cuisine\": [\"Asiatisch\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Soja\"]"},{"[":"\"kcal\": 870"},{"[":"\"protein\": 40"},{"[":"\"carbs\": 96"},{"[":"\"fat\": 34"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Tofu\""},{"[":"{ \"name\": \"Jasminreis\""},{"[":"{ \"name\": \"Kokosmilch\""},{"[":"{ \"name\": \"Grüne Currypaste\""},{"[":"{ \"name\": \"Zuckerschoten\""},{"[":"{ \"name\": \"Paprika\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Jasminreis nach Packungsanleitung kochen.\""},{"[":"\"Tofu anbraten"},{"[":"\"Paprika und Zuckerschoten 6 Min. knackig mitgaren und mit Reis servieren.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r33\""},{"[":"\"name\": \"Mexikanische Quinoa-Tofu-Power-Bowl\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 22"},{"[":"\"cuisine\": [\"Mexikanisch\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Soja\"]"},{"[":"\"kcal\": 850"},{"[":"\"protein\": 44"},{"[":"\"carbs\": 92"},{"[":"\"fat\": 31"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Quinoa\""},{"[":"{ \"name\": \"Räuchertofu\""},{"[":"{ \"name\": \"Schwarze Bohnen (Dose)\""},{"[":"{ \"name\": \"Mais (Dose)\""},{"[":"{ \"name\": \"Avocado\""},{"[":"{ \"name\": \"Cherrytomaten\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Quinoa heiß abspülen und 15 Min. in leicht gesalzenem Wasser garen.\""},{"[":"\"Räuchertofu würfeln und mit Kreuzkümmel und Paprikapulver kross anbraten.\""},{"[":"\"Alles mit Bohnen"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r34\""},{"[":"\"name\": \"Schnelle Sojageschnetzeltes-Gyros-Pfanne mit Reis\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 20"},{"[":"\"cuisine\": [\"Mediterran\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Soja\"]"},{"[":"\"kcal\": 830"},{"[":"\"protein\": 56"},{"[":"\"carbs\": 98"},{"[":"\"fat\": 21"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Sojaschnetzel (trocken)\""},{"[":"{ \"name\": \"Basmatireis\""},{"[":"{ \"name\": \"Sojajoghurt\""},{"[":"{ \"name\": \"Gurke\""},{"[":"{ \"name\": \"Zwiebel\""},{"[":"{ \"name\": \"Olivenöl\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Sojaschnetzel 8 Min. in Gemüsebrühe einweichen"},{"[":"\"Aus Sojajoghurt"},{"[":"\"Mit gekochtem Basmatireis servieren.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r35\""},{"[":"\"name\": \"One-Pot Cremige Tomaten-Kichererbsen-Orzo\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 18"},{"[":"\"cuisine\": [\"Pasta\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Gluten\"]"},{"[":"\"kcal\": 800"},{"[":"\"protein\": 31"},{"[":"\"carbs\": 116"},{"[":"\"fat\": 21"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Orzo (Kritharaki)\""},{"[":"{ \"name\": \"Kichererbsen (Dose)\""},{"[":"{ \"name\": \"Gehackte Tomaten\""},{"[":"{ \"name\": \"Babyspinat\""},{"[":"{ \"name\": \"Hafer-Cuisine\""},{"[":"{ \"name\": \"Hefeflocken\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Orzo"},{"[":"\"Hafer-Cuisine"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r36\""},{"[":"\"name\": \"Bratkartoffel-Räuchertofu-Pfanne mit Bohnen\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 25"},{"[":"\"cuisine\": [\"Hausmannskost\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Soja\"]"},{"[":"\"kcal\": 780"},{"[":"\"protein\": 41"},{"[":"\"carbs\": 92"},{"[":"\"fat\": 25"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Kartoffeln\""},{"[":"{ \"name\": \"Räuchertofu\""},{"[":"{ \"name\": \"Grüne Bohnen (TK)\""},{"[":"{ \"name\": \"Zwiebel\""},{"[":"{ \"name\": \"Rapsöl\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Kartoffeln in dünne Scheiben schneiden und in Rapsöl 12 Min. goldbraun anbraten.\""},{"[":"\"Gewürfelten Räuchertofu"},{"[":"\"Kräftig mit Salz"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r37\""},{"[":"\"name\": \"Teriyaki-Linsen-Tofu-Stir-Fry mit Reisnudeln\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 15"},{"[":"\"cuisine\": [\"Asiatisch\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Soja\""},{"[":"\"kcal\": 840"},{"[":"\"protein\": 42"},{"[":"\"carbs\": 112"},{"[":"\"fat\": 22"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Reisnudeln\""},{"[":"{ \"name\": \"Tofu\""},{"[":"{ \"name\": \"TK-Wokgemüse\""},{"[":"{ \"name\": \"Teriyaki-Sauce\""},{"[":"{ \"name\": \"Sesam\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Reisnudeln nach Packungsanleitung in heißem Wasser einweichen.\""},{"[":"\"Tofu würfeln"},{"[":"\"Nudeln und Teriyaki-Sauce untermischen und mit Sesam bestreuen.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r38\""},{"[":"\"name\": \"Cremiges Blumenkohl-Kichererbsen-Tikka-Masala\""},{"[":"\"category\": \"main\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"long\""},{"[":"\"prepMinutes\": 30"},{"[":"\"cuisine\": [\"Currys\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": []"},{"[":"\"kcal\": 820"},{"[":"\"protein\": 30"},{"[":"\"carbs\": 108"},{"[":"\"fat\": 27"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Blumenkohl\""},{"[":"{ \"name\": \"Kichererbsen (Dose)\""},{"[":"{ \"name\": \"Gehackte Tomaten\""},{"[":"{ \"name\": \"Kokosmilch\""},{"[":"{ \"name\": \"Basmatireis\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Basmatireis kochen.\""},{"[":"\"Blumenkohlröschen mit Garam Masala"},{"[":"\"Gehackte Tomaten"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r39\""},{"[":"\"name\": \"High-Calorie Erdnuss-Banane-Mass-Shake\""},{"[":"\"category\": \"snack\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 3"},{"[":"\"cuisine\": [\"Süß\"]"},{"[":"\"equipment\": [\"Mixer\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Soja\""},{"[":"\"kcal\": 620"},{"[":"\"protein\": 36"},{"[":"\"carbs\": 62"},{"[":"\"fat\": 24"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Sojamilch\""},{"[":"{ \"name\": \"Veganes Proteinpulver Schoko\""},{"[":"{ \"name\": \"Erdnussmus\""},{"[":"{ \"name\": \"Haferflocken\""},{"[":"{ \"name\": \"Banane\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Alle Zutaten in den Mixer geben und 40 Sekunden fein pürieren.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r40\""},{"[":"\"name\": \"Soja-Skyr mit Apfel"},{"[":"\"category\": \"snack\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 4"},{"[":"\"cuisine\": [\"Süß\""},{"[":"\"equipment\": []"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Soja\""},{"[":"\"kcal\": 430"},{"[":"\"protein\": 24"},{"[":"\"carbs\": 38"},{"[":"\"fat\": 19"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Soja-Skyr\""},{"[":"{ \"name\": \"Apfel\""},{"[":"{ \"name\": \"Walnüsse\""},{"[":"{ \"name\": \"Zimt\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Apfel würfeln"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r41\""},{"[":"\"name\": \"Hummus-Knäckebrot mit Räuchertofu-Scheiben\""},{"[":"\"category\": \"snack\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 4"},{"[":"\"cuisine\": [\"Herzhaft\"]"},{"[":"\"equipment\": []"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 460"},{"[":"\"protein\": 26"},{"[":"\"carbs\": 42"},{"[":"\"fat\": 20"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Vollkorn-Knäckebrot\""},{"[":"{ \"name\": \"Hummus\""},{"[":"{ \"name\": \"Räuchertofu\""},{"[":"{ \"name\": \"Gurke\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Knäckebrot mit Hummus bestreichen und mit dünnen Räuchertofu- und Gurkenscheiben belegen.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r42\""},{"[":"\"name\": \"Protein-Erdnuss-Reiswaffeln mit Banane\""},{"[":"\"category\": \"snack\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 3"},{"[":"\"cuisine\": [\"Süß\"]"},{"[":"\"equipment\": []"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Erdnüsse\"]"},{"[":"\"kcal\": 440"},{"[":"\"protein\": 15"},{"[":"\"carbs\": 56"},{"[":"\"fat\": 17"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Reiswaffeln\""},{"[":"{ \"name\": \"Erdnussmus\""},{"[":"{ \"name\": \"Banane\""},{"[":"{ \"name\": \"Hanfsamen (geschält)\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Reiswaffeln mit Erdnussmus bestreichen"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r43\""},{"[":"\"name\": \"Geröstete Paprika-Kichererbsen (Airfryer-Snack)\""},{"[":"\"category\": \"snack\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"normal\""},{"[":"\"prepMinutes\": 15"},{"[":"\"cuisine\": [\"Herzhaft\"]"},{"[":"\"equipment\": [\"Airfryer\"]"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": []"},{"[":"\"kcal\": 380"},{"[":"\"protein\": 18"},{"[":"\"carbs\": 48"},{"[":"\"fat\": 12"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Kichererbsen (Dose)\""},{"[":"{ \"name\": \"Olivenöl\""},{"[":"{ \"name\": \"Paprikapulver geräuchert\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Kichererbsen abgießen"},{"[":"\"12 Min. bei 195 °C im Airfryer knusprig rösten.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r44\""},{"[":"\"name\": \"Edamame mit Meersalz & Sesamöl\""},{"[":"\"category\": \"snack\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 6"},{"[":"\"cuisine\": [\"Asiatisch\""},{"[":"\"equipment\": [\"Herd\"]"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Soja\""},{"[":"\"kcal\": 360"},{"[":"\"protein\": 28"},{"[":"\"carbs\": 20"},{"[":"\"fat\": 18"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Edamame (TK)\""},{"[":"{ \"name\": \"Sesamöl\""},{"[":"{ \"name\": \"Sesam\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"TK-Edamame 4 Min. in kochendem Salzwasser garen"},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r45\""},{"[":"\"name\": \"Studentenfutter-Protein-Mix-Bowl\""},{"[":"\"category\": \"snack\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 2"},{"[":"\"cuisine\": [\"Süß\"]"},{"[":"\"equipment\": []"},{"[":"\"budget\": \"normal\""},{"[":"\"allergens\": [\"Nüsse\""},{"[":"\"kcal\": 510"},{"[":"\"protein\": 22"},{"[":"\"carbs\": 40"},{"[":"\"fat\": 29"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Cashewkerne\""},{"[":"{ \"name\": \"Mandeln\""},{"[":"{ \"name\": \"Sojacrispies\""},{"[":"{ \"name\": \"Rosinen oder Cranberries\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Alle Zutaten in einer kleinen Schüssel oder Dose für unterwegs mischen.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r46\""},{"[":"\"name\": \"Schoko-Chia-Protein-Pudding\""},{"[":"\"category\": \"snack\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 5"},{"[":"\"cuisine\": [\"Süß\""},{"[":"\"equipment\": []"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Soja\"]"},{"[":"\"kcal\": 410"},{"[":"\"protein\": 31"},{"[":"\"carbs\": 26"},{"[":"\"fat\": 19"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Chiasamen\""},{"[":"{ \"name\": \"Sojamilch\""},{"[":"{ \"name\": \"Veganes Proteinpulver Schoko\""},{"[":"{ \"name\": \"TK-Beerenmix\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Chiasamen"},{"[":"\"Mindestens 30 Min. im Kühlschrank quellen lassen und mit Beeren toppen.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r47\""},{"[":"\"name\": \"Gemüsesticks mit Protein-Hummus-Dip\""},{"[":"\"category\": \"snack\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 5"},{"[":"\"cuisine\": [\"Herzhaft\""},{"[":"\"equipment\": []"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Sesam\"]"},{"[":"\"kcal\": 370"},{"[":"\"protein\": 15"},{"[":"\"carbs\": 34"},{"[":"\"fat\": 19"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Hummus\""},{"[":"{ \"name\": \"Karotte\""},{"[":"{ \"name\": \"Paprika\""},{"[":"{ \"name\": \"Kürbiskerne\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Karotten und Paprika in Sticks schneiden.\""},{"[":"\"Hummus mit Kürbiskernen toppen und direkt dippen.\""},{"[":"]"},{"[":"}"},{"[":"{"},{"[":"\"id\": \"r48\""},{"[":"\"name\": \"No-Bake Hafer-Erdnuss-Energy-Balls\""},{"[":"\"category\": \"snack\""},{"[":"\"diet\": \"vegan\""},{"[":"\"timeBucket\": \"quick\""},{"[":"\"prepMinutes\": 8"},{"[":"\"cuisine\": [\"Süß\"]"},{"[":"\"equipment\": []"},{"[":"\"budget\": \"sparsam\""},{"[":"\"allergens\": [\"Gluten\""},{"[":"\"kcal\": 520"},{"[":"\"protein\": 26"},{"[":"\"carbs\": 52"},{"[":"\"fat\": 23"},{"[":"\"ingredients\": ["},{"[":"{ \"name\": \"Haferflocken\""},{"[":"{ \"name\": \"Erdnussmus\""},{"[":"{ \"name\": \"Veganes Proteinpulver Vanille\""},{"[":"{ \"name\": \"Ahornsirup\""},{"[":"]"},{"[":"\"steps\": ["},{"[":"\"Alle Zutaten mit 2 EL Wasser zu einer formbaren Masse verkneten.\""},{"[":"\"Zu 4–5 mundgerechten Kugeln rollen und kurz kühl stellen.\""},{"[":"]"},{"[":"}"},{"[":"]"}]
+[
+  {
+    "id": "r01",
+    "name": "Schoko-Erdnuss-Overnight-Oats",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 5,
+    "cuisine": [
+      "Süß",
+      "Bowls"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Erdnüsse",
+      "Soja"
+    ],
+    "kcal": 720,
+    "protein": 39,
+    "carbs": 78,
+    "fat": 26,
+    "ingredients": [
+      {
+        "name": "Haferflocken",
+        "amount": 85,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 250,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Veganes Proteinpulver Schoko",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Chiasamen",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Banane",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Haferflocken, Proteinpulver, Chiasamen und Sojamilch in einem Glas glatt rühren.",
+      "Mindestens 2 Stunden oder über Nacht im Kühlschrank quellen lassen.",
+      "Morgens mit Bananenscheiben und cremigem Erdnussmus toppen."
+    ]
+  },
+  {
+    "id": "r02",
+    "name": "Beerige Protein-Pancakes mit Ahornsirup",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Süß"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 660,
+    "protein": 36,
+    "carbs": 88,
+    "fat": 15,
+    "ingredients": [
+      {
+        "name": "Haferflocken",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Banane",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Veganes Proteinpulver Vanille",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 150,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "TK-Beerenmix",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Backpulver",
+        "amount": 5,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Banane zerdrücken und mit Haferflocken, Proteinpulver, Backpulver und Sojamilch zu einem glatten Teig mischen.",
+      "In einer beschichteten Pfanne bei mittlerer Hitze 3–4 Pancakes je 2 Min. pro Seite goldbraun backen.",
+      "TK-Beeren kurz erwärmen und mit Ahornsirup über die Pancakes geben."
+    ]
+  },
+  {
+    "id": "r03",
+    "name": "Würziges Tofu-Rührei (Scramble) auf Vollkorntoast",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 10,
+    "cuisine": [
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja",
+      "Gluten"
+    ],
+    "kcal": 610,
+    "protein": 35,
+    "carbs": 56,
+    "fat": 25,
+    "ingredients": [
+      {
+        "name": "Tofu",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Vollkorntoast",
+        "amount": 3,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Cherrytomaten",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Babyspinat",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Kurkuma & Kala Namak",
+        "amount": 5,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Tofu mit den Fingern in einer heißen Pfanne mit Olivenöl grob zerkrümeln.",
+      "Kurkuma, Kala Namak, Pfeffer und Hefeflocken einrühren und 4 Min. anbraten.",
+      "Halbierte Cherrytomaten und Spinat kurz mitgaren und auf geröstetem Vollkorntoast servieren."
+    ]
+  },
+  {
+    "id": "r04",
+    "name": "Apple-Pie Baked Oats aus dem Ofen",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 30,
+    "cuisine": [
+      "Süß"
+    ],
+    "equipment": [
+      "Ofen"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Nüsse",
+      "Soja"
+    ],
+    "kcal": 690,
+    "protein": 33,
+    "carbs": 86,
+    "fat": 22,
+    "ingredients": [
+      {
+        "name": "Haferflocken",
+        "amount": 85,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Apfel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 200,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Veganes Proteinpulver Vanille",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Walnüsse",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Zimt",
+        "amount": 5,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Ofen auf 180 °C Ober-/Unterhitze vorheizen.",
+      "Apfel würfeln und mit Haferflocken, Proteinpulver, Zimt und Sojamilch in einer kleinen Auflaufform mischen.",
+      "Gehackte Walnüsse darüberstreuen und 25 Min. goldbraun backen."
+    ]
+  },
+  {
+    "id": "r05",
+    "name": "Cremiger Beeren-Hafer-Power-Shake",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 4,
+    "cuisine": [
+      "Süß"
+    ],
+    "equipment": [
+      "Mixer"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 780,
+    "protein": 44,
+    "carbs": 94,
+    "fat": 22,
+    "ingredients": [
+      {
+        "name": "Haferflocken",
+        "amount": 90,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 350,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Veganes Proteinpulver Vanille",
+        "amount": 35,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "TK-Beerenmix",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Leinsamen (geschrotet)",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Banane",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Alle Zutaten in den Mixer geben.",
+      "45 Sekunden auf höchster Stufe cremig mixen und sofort genießen."
+    ]
+  },
+  {
+    "id": "r06",
+    "name": "Avocado-Hummus-Stulle mit Hanfsamen",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 6,
+    "cuisine": [
+      "Herzhaft",
+      "Mediterran"
+    ],
+    "equipment": [],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Sesam"
+    ],
+    "kcal": 640,
+    "protein": 25,
+    "carbs": 58,
+    "fat": 32,
+    "ingredients": [
+      {
+        "name": "Vollkornbrot",
+        "amount": 3,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Hummus",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Avocado",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Hanfsamen (geschält)",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Cherrytomaten",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Vollkornbrot nach Wunsch kurz toasten und dick mit Hummus bestreichen.",
+      "Avocado in Scheiben darauflegen, mit Hanfsamen, Salz, Pfeffer und Chiliflocken toppen.",
+      "Cherrytomaten dazu servieren."
+    ]
+  },
+  {
+    "id": "r07",
+    "name": "Cremiger Protein-Grießbrei mit Zimt-Kirschen",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 12,
+    "cuisine": [
+      "Süß",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 660,
+    "protein": 36,
+    "carbs": 92,
+    "fat": 15,
+    "ingredients": [
+      {
+        "name": "Weichweizengrieß",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 350,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Veganes Proteinpulver Vanille",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Schattenmorellen (Glas)",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Mandelmus",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Sojamilch aufkochen, Grieß einrieseln lassen und 4 Min. bei kleiner Hitze rühren.",
+      "Topf vom Herd nehmen und Proteinpulver cremig unterrühren.",
+      "Mit warmen Zimt-Kirschen und einem Klecks Mandelmus servieren."
+    ]
+  },
+  {
+    "id": "r08",
+    "name": "Soja-Skyr-Beeren-Crunch-Bowl mit Granola",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 5,
+    "cuisine": [
+      "Süß",
+      "Bowls"
+    ],
+    "equipment": [],
+    "budget": "normal",
+    "allergens": [
+      "Soja",
+      "Gluten",
+      "Nüsse"
+    ],
+    "kcal": 650,
+    "protein": 34,
+    "carbs": 74,
+    "fat": 22,
+    "ingredients": [
+      {
+        "name": "Soja-Skyr",
+        "amount": 300,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Knuspermüsli (Granola)",
+        "amount": 75,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Heidelbeeren",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Mandeln",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Soja-Skyr in einer Schüssel mit Ahornsirup cremig rühren.",
+      "Mit Knuspermüsli, frischen Heidelbeeren und gehackten Mandeln toppen."
+    ]
+  },
+  {
+    "id": "r09",
+    "name": "Würzige Kichererbsen-Tofu-Shakshuka mit Brot",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 18,
+    "cuisine": [
+      "Herzhaft",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Soja",
+      "Gluten"
+    ],
+    "kcal": 640,
+    "protein": 33,
+    "carbs": 68,
+    "fat": 24,
+    "ingredients": [
+      {
+        "name": "Gehackte Tomaten",
+        "amount": 300,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Tofu",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Paprika",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Vollkornbrot",
+        "amount": 2,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Zwiebel und Paprika würfeln und in etwas Olivenöl 4 Min. anbraten.",
+      "Gehackte Tomaten, Kichererbsen, Kreuzkümmel, Paprikapulver und Salz zugeben und 6 Min. einkochen.",
+      "Tofu darüberbröseln, 4 Min. mit Deckel ziehen lassen und mit geröstetem Vollkornbrot dippen."
+    ]
+  },
+  {
+    "id": "r10",
+    "name": "Herzhafter Räuchertofu-Avocado-Frühstücks-Wrap",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 8,
+    "cuisine": [
+      "Herzhaft",
+      "Mexikanisch"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 680,
+    "protein": 35,
+    "carbs": 64,
+    "fat": 30,
+    "ingredients": [
+      {
+        "name": "Vollkorn-Wraps",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Avocado",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Hummus",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Rucola",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Räuchertofu in Streifen schneiden und kurz in der Pfanne knusprig anbraten.",
+      "Wraps mit Hummus bestreichen, mit Rucola, Avocado und heißem Räuchertofu belegen und fest einrollen."
+    ]
+  },
+  {
+    "id": "r11",
+    "name": "Schoko-Bananen-Baked-Oats (High-Calorie)",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 30,
+    "cuisine": [
+      "Süß",
+      "Bowls"
+    ],
+    "equipment": [
+      "Ofen"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Erdnüsse",
+      "Soja"
+    ],
+    "kcal": 840,
+    "protein": 42,
+    "carbs": 102,
+    "fat": 28,
+    "ingredients": [
+      {
+        "name": "Haferflocken",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Banane",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 250,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Veganes Proteinpulver Schoko",
+        "amount": 35,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Backpulver",
+        "amount": 5,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Ofen auf 180 °C vorheizen. Banane in einer Auflaufform zerdrücken.",
+      "Haferflocken, Proteinpulver, Backpulver und Sojamilch einrühren, Erdnussmus in die Mitte drücken.",
+      "25 Min. backen – innen wie warmer Schokokuchen mit flüssigem Erdnusskern."
+    ]
+  },
+  {
+    "id": "r12",
+    "name": "Mango-Kokos-Chia-Porridge mit Cashews",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 12,
+    "cuisine": [
+      "Süß",
+      "Asiatisch",
+      "Bowls"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Nüsse",
+      "Soja"
+    ],
+    "kcal": 710,
+    "protein": 31,
+    "carbs": 84,
+    "fat": 26,
+    "ingredients": [
+      {
+        "name": "Haferflocken",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 250,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Kokosmilch",
+        "amount": 60,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Veganes Proteinpulver Vanille",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "TK-Mango",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Cashewkerne",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Haferflocken mit Sojamilch und Kokosmilch 5 Min. cremig einkochen.",
+      "Vom Herd nehmen und Vanille-Proteinpulver glatt unterrühren.",
+      "Mit aufgetauter Mango und gerösteten Cashewkernen servieren."
+    ]
+  },
+  {
+    "id": "r13",
+    "name": "Herzhafte Kichererbsen-Omelette-Pfanne (Socca)",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Herzhaft",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [],
+    "kcal": 620,
+    "protein": 28,
+    "carbs": 68,
+    "fat": 24,
+    "ingredients": [
+      {
+        "name": "Kichererbsenmehl",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Champignons",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Babyspinat",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Cherrytomaten",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Kichererbsenmehl mit 180 ml Wasser, Hefeflocken, Salz und Kurkuma klümpchenfrei verrühren.",
+      "Champignons und Tomaten in Olivenöl 4 Min. anbraten, Spinat zugeben.",
+      "Teig darüber gießen und abgedeckt bei mittlerer Hitze 6 Min. stocken lassen, dann wenden."
+    ]
+  },
+  {
+    "id": "r14",
+    "name": "Zimt-French-Toast mit Soja-Skyr & Beeren",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 14,
+    "cuisine": [
+      "Süß",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 690,
+    "protein": 36,
+    "carbs": 92,
+    "fat": 17,
+    "ingredients": [
+      {
+        "name": "Vollkorntoast",
+        "amount": 4,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 150,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Veganes Proteinpulver Vanille",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Soja-Skyr",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "TK-Beerenmix",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Zimt",
+        "amount": 5,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Sojamilch, Vanille-Proteinpulver und Zimt in einem tiefen Teller verquirlen.",
+      "Toastscheiben kurz darin wenden und in einer leicht geölten Pfanne goldbraun ausbacken.",
+      "Mit Soja-Skyr und warmen Beeren toppen."
+    ]
+  },
+  {
+    "id": "r15",
+    "name": "Cremiges Erdnuss-Tofu-Curry mit Basmatireis",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 20,
+    "cuisine": [
+      "Asiatisch",
+      "Currys"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja",
+      "Erdnüsse"
+    ],
+    "kcal": 890,
+    "protein": 44,
+    "carbs": 92,
+    "fat": 37,
+    "ingredients": [
+      {
+        "name": "Tofu",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Basmatireis",
+        "amount": 110,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kokosmilch",
+        "amount": 200,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 35,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Brokkoli",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Rote Currypaste",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Basmatireis nach Packungsanleitung in Salzwasser garen.",
+      "Tofu würfeln und in einer großen Pfanne mit etwas Öl kross anbraten.",
+      "Currypaste kurz mitrösten, dann Kokosmilch, Erdnussmus, Sojasauce und Brokkoliröschen zugeben.",
+      "8–10 Min. cremig einköcheln lassen und mit Limettensaft abschmecken."
+    ]
+  },
+  {
+    "id": "r16",
+    "name": "Creamy Rote-Linsen-Bolognese mit Vollkornpasta",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 22,
+    "cuisine": [
+      "Pasta",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 830,
+    "protein": 40,
+    "carbs": 122,
+    "fat": 18,
+    "ingredients": [
+      {
+        "name": "Vollkornpasta",
+        "amount": 130,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Rote Linsen",
+        "amount": 85,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Gehackte Tomaten",
+        "amount": 300,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Karotte",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Hafer-Cuisine",
+        "amount": 75,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Zwiebel und Karotte fein würfeln und in Olivenöl 4 Min. andünsten.",
+      "Rote Linsen, gehackte Tomaten, 150 ml Wasser und italienische Kräuter zugeben und 14 Min. köcheln.",
+      "Parallel Vollkornpasta al dente kochen.",
+      "Hafer-Cuisine und Hefeflocken für extra Cremigkeit in die Bolognese rühren und servieren."
+    ]
+  },
+  {
+    "id": "r17",
+    "name": "Crispy Airfryer-Tempeh-Bowl mit Erdnuss-Limetten-Dip",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 20,
+    "cuisine": [
+      "Bowls",
+      "Asiatisch"
+    ],
+    "equipment": [
+      "Airfryer",
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Soja",
+      "Erdnüsse",
+      "Sesam"
+    ],
+    "kcal": 860,
+    "protein": 48,
+    "carbs": 88,
+    "fat": 33,
+    "ingredients": [
+      {
+        "name": "Tempeh",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Jasminreis",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Edamame (TK)",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Gurke",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Karotte",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 25,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Tempeh in Würfel schneiden, mit Sojasauce mischen und 14 Min. bei 195 °C im Airfryer knusprig backen.",
+      "Jasminreis kochen, Edamame die letzten 4 Min. im Reiswasser mitgaren.",
+      "Aus Erdnussmus, Sojasauce, etwas warmem Wasser und Limette einen cremigen Dip rühren.",
+      "Alles mit Gurke und geraspelter Karotte als Bowl anrichten."
+    ]
+  },
+  {
+    "id": "r18",
+    "name": "High-Protein Black-Bean-Burritos mit Guacamole",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 18,
+    "cuisine": [
+      "Mexikanisch"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 840,
+    "protein": 36,
+    "carbs": 104,
+    "fat": 29,
+    "ingredients": [
+      {
+        "name": "Vollkorn-Wraps",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Schwarze Bohnen (Dose)",
+        "amount": 240,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Mais (Dose)",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Avocado",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Paprika",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Tomatenmark",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojajoghurt",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Kühlregal"
+      }
+    ],
+    "steps": [
+      "Paprika würfeln und mit schwarzen Bohnen, Mais, Tomatenmark, Kreuzkümmel und geräuchertem Paprikapulver 6 Min. anbraten.",
+      "Avocado mit einer Gabel zerdrücken und mit Salz und Limette zu Guacamole verrühren.",
+      "Wraps kurz erwärmen, mit Bohnenfüllung, Guacamole und Sojajoghurt füllen und fest einrollen."
+    ]
+  },
+  {
+    "id": "r19",
+    "name": "Würzige Miso-Erdnuss-Ramen mit knusprigem Tofu",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 18,
+    "cuisine": [
+      "Asiatisch",
+      "Pasta"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Erdnüsse",
+      "Sesam"
+    ],
+    "kcal": 820,
+    "protein": 41,
+    "carbs": 88,
+    "fat": 31,
+    "ingredients": [
+      {
+        "name": "Ramen-Nudeln",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Misopaste",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Pak Choi",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Frühlingszwiebeln",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sesamöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Räuchertofu in Scheiben schneiden und in Sesamöl knusprig anbraten.",
+      "450 ml Wasser erhitzen, Misopaste, Erdnussmus, Knoblauch und Chili darin glatt rühren.",
+      "Ramen-Nudeln und Pak Choi 4 Min. in der cremigen Brühe garen.",
+      "In einer tiefen Schüssel mit krossem Tofu und Frühlingszwiebeln toppen."
+    ]
+  },
+  {
+    "id": "r20",
+    "name": "Mediterrane Kichererbsen-Spinat-Pfanne mit Couscous",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Mediterran"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 790,
+    "protein": 32,
+    "carbs": 110,
+    "fat": 22,
+    "ingredients": [
+      {
+        "name": "Couscous",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 240,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Babyspinat",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Getrocknete Tomaten",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Couscous mit 150 ml heißer Gemüsebrühe übergießen und 5 Min. abgedeckt quellen lassen.",
+      "Kichererbsen, gehackten Knoblauch und getrocknete Tomaten in Olivenöl 5 Min. würzig anbraten.",
+      "Spinat unterheben bis er zusammenfällt, mit Zitronensaft abschmecken und mit Couscous mischen."
+    ]
+  },
+  {
+    "id": "r21",
+    "name": "5-Minuten Räuchertofu-Hummus-Power-Wrap",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 6,
+    "cuisine": [
+      "Bowls",
+      "Herzhaft"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 780,
+    "protein": 44,
+    "carbs": 74,
+    "fat": 31,
+    "ingredients": [
+      {
+        "name": "Vollkorn-Wraps",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Hummus",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Paprika",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Rucola",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Wraps großzügig mit Hummus bestreichen.",
+      "Räuchertofu und Paprika in dünne Streifen schneiden.",
+      "Mit Rucola und etwas Senf oder Sriracha belegen und straff aufrollen."
+    ]
+  },
+  {
+    "id": "r22",
+    "name": "Blitz-Kichererbsen-Smash-Bowl (Chickpea Tuna)",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 8,
+    "cuisine": [
+      "Bowls",
+      "Herzhaft"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja",
+      "Gluten"
+    ],
+    "kcal": 720,
+    "protein": 29,
+    "carbs": 86,
+    "fat": 26,
+    "ingredients": [
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 240,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojajoghurt",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Gurke",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Avocado",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Vollkornbrot",
+        "amount": 2,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Senf",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Kichererbsen abgießen und mit einer Gabel grob zerdrücken.",
+      "Mit Sojajoghurt, Senf, Zitronensaft, Salz, Pfeffer und fein gewürfelter Gurke mischen.",
+      "Mit Avocado toppen und mit geröstetem Vollkornbrot servieren."
+    ]
+  },
+  {
+    "id": "r23",
+    "name": "Schnelle Edamame-Udon-Nudeln mit Sesamsauce",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 9,
+    "cuisine": [
+      "Asiatisch",
+      "Pasta"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 810,
+    "protein": 36,
+    "carbs": 106,
+    "fat": 25,
+    "ingredients": [
+      {
+        "name": "Udon-Nudeln (vorgegart)",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Edamame (TK)",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Tahini (Sesammus)",
+        "amount": 35,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 25,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Frühlingszwiebeln",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Chiliflocken",
+        "amount": 5,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Udon-Nudeln und TK-Edamame zusammen 4 Min. in kochendem Wasser garen.",
+      "Tahini, Sojasauce, 3 EL Nudelwasser und Chiliflocken in der Schüssel cremig rühren.",
+      "Nudeln und Edamame direkt in die Sauce schwenken und mit Frühlingszwiebeln toppen."
+    ]
+  },
+  {
+    "id": "r24",
+    "name": "Deftiges Chili sin Carne mit Sojagranulat & Reis",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 35,
+    "cuisine": [
+      "Mexikanisch",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja"
+    ],
+    "kcal": 860,
+    "protein": 54,
+    "carbs": 116,
+    "fat": 16,
+    "ingredients": [
+      {
+        "name": "Sojagranulat (trocken)",
+        "amount": 75,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kidneybohnen (Dose)",
+        "amount": 160,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Mais (Dose)",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Gehackte Tomaten",
+        "amount": 400,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Basmatireis",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Paprika",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Sojagranulat mit 180 ml heißer Gemüsebrühe und 1 EL Sojasauce 5 Min. einweichen.",
+      "Zwiebel, Paprika und eingeweichtes Granulat kräftig anbraten.",
+      "Gehackte Tomaten, Bohnen, Mais, Kreuzkümmel und Chili zugeben und 20 Min. schmoren.",
+      "Mit gekochtem Basmatireis servieren."
+    ]
+  },
+  {
+    "id": "r25",
+    "name": "Ofen-Gnocchi mit gerösteten Tomaten & Cashew-Creme",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 30,
+    "cuisine": [
+      "Pasta",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Ofen",
+      "Mixer"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Nüsse"
+    ],
+    "kcal": 850,
+    "protein": 30,
+    "carbs": 106,
+    "fat": 33,
+    "ingredients": [
+      {
+        "name": "Gnocchi",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Cherrytomaten",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Cashewkerne",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Weiße Bohnen (Dose)",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Babyspinat",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Gnocchi, Cherrytomaten und Knoblauch mit etwas Olivenöl auf einem Blech 22 Min. bei 200 °C rösten.",
+      "Cashews, weiße Bohnen, 100 ml Wasser, Salz und Hefeflocken zu einer samtigen Sauce mixen.",
+      "Geröstete Gnocchi, Tomaten, Spinat und Sauce in der Auflaufform vermengen."
+    ]
+  },
+  {
+    "id": "r26",
+    "name": "Indisches Kichererbsen-Spinat-Dal (Palak Chana)",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 32,
+    "cuisine": [
+      "Currys",
+      "Asiatisch"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [],
+    "kcal": 830,
+    "protein": 36,
+    "carbs": 110,
+    "fat": 25,
+    "ingredients": [
+      {
+        "name": "Rote Linsen",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 160,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kokosmilch",
+        "amount": 160,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Babyspinat",
+        "amount": 125,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Basmatireis",
+        "amount": 90,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Ingwer & Knoblauch",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Ingwer, Knoblauch und Garam Masala in etwas Öl duftend anbraten.",
+      "Rote Linsen, 250 ml Wasser, Kokosmilch und Kichererbsen 18 Min. cremig einkochen.",
+      "Spinat unterheben und mit duftendem Basmatireis servieren."
+    ]
+  },
+  {
+    "id": "r27",
+    "name": "Deftiger Linsen-Kartoffel-Eintopf (Hausmannskost)",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 35,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja"
+    ],
+    "kcal": 790,
+    "protein": 42,
+    "carbs": 104,
+    "fat": 19,
+    "ingredients": [
+      {
+        "name": "Braune Linsen",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kartoffeln",
+        "amount": 300,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Karotte",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Gemüsebrühe",
+        "amount": 500,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Räuchertofu und Zwiebel würfeln und kräftig anbraten.",
+      "Gewürfelte Kartoffeln, Karotten, braune Linsen und Gemüsebrühe zugeben.",
+      "25 Min. köcheln lassen und mit einem Schuss Apfelessig und Majoran abschmecken."
+    ]
+  },
+  {
+    "id": "r28",
+    "name": "Knuspriger Sesam-Tofu (Airfryer) mit Brokkoli & Reis",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 20,
+    "cuisine": [
+      "Asiatisch",
+      "Bowls"
+    ],
+    "equipment": [
+      "Airfryer",
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 810,
+    "protein": 44,
+    "carbs": 96,
+    "fat": 25,
+    "ingredients": [
+      {
+        "name": "Tofu",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Jasminreis",
+        "amount": 110,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Brokkoli",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 25,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sesam",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Tofu würfeln, mit 1 TL Speisestärke und etwas Öl wenden und 15 Min. bei 200 °C im Airfryer rösten.",
+      "Jasminreis kochen und Brokkoli 5 Min. dämpfen.",
+      "Sojasauce, Ahornsirup, Knoblauch und Sesam kurz aufkochen und den krossen Tofu darin schwenken."
+    ]
+  },
+  {
+    "id": "r29",
+    "name": "Cremige Pilz-Rahm-Pasta mit weißen Bohnen",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 20,
+    "cuisine": [
+      "Pasta",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 810,
+    "protein": 35,
+    "carbs": 110,
+    "fat": 24,
+    "ingredients": [
+      {
+        "name": "Vollkornpasta",
+        "amount": 125,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Champignons",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Weiße Bohnen (Dose)",
+        "amount": 160,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Hafer-Cuisine",
+        "amount": 150,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Vollkornpasta in Salzwasser al dente kochen.",
+      "Champignons und Zwiebel in etwas Öl kräftig anbraten.",
+      "Weiße Bohnen, Hafer-Cuisine und Hefeflocken zugeben, 5 Min. cremig einkochen und mit der Pasta mischen."
+    ]
+  },
+  {
+    "id": "r30",
+    "name": "High-Protein Linsen-Pesto-Pasta mit Räuchertofu",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 12,
+    "cuisine": [
+      "Pasta",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Soja",
+      "Nüsse"
+    ],
+    "kcal": 840,
+    "protein": 52,
+    "carbs": 82,
+    "fat": 30,
+    "ingredients": [
+      {
+        "name": "Rote-Linsen-Pasta",
+        "amount": 125,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Veganes Pesto Rosso",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Cherrytomaten",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Rucola",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Linsenpasta 7 Min. bissfest kochen.",
+      "Räuchertofu würfeln und mit halbierten Cherrytomaten 5 Min. anbraten.",
+      "Alles mit Pesto, 3 EL Nudelwasser und frischem Rucola vermengen."
+    ]
+  },
+  {
+    "id": "r31",
+    "name": "Süßkartoffel-Kichererbsen-Blech mit Tahini-Dip",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 35,
+    "cuisine": [
+      "Bowls",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Ofen"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Sesam"
+    ],
+    "kcal": 820,
+    "protein": 31,
+    "carbs": 108,
+    "fat": 27,
+    "ingredients": [
+      {
+        "name": "Süßkartoffel",
+        "amount": 350,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 240,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Brokkoli",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Tahini (Sesammus)",
+        "amount": 35,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Süßkartoffel würfeln, mit Kichererbsen, Brokkoli, Olivenöl und Paprikapulver auf einem Blech verteilen.",
+      "25 Min. bei 200 °C knusprig backen.",
+      "Tahini mit Zitronensaft, warmem Wasser und Salz glatt rühren und darüberträufeln."
+    ]
+  },
+  {
+    "id": "r32",
+    "name": "Thai-Green-Curry mit Tofu & Zuckerschoten",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 20,
+    "cuisine": [
+      "Asiatisch",
+      "Currys"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Soja"
+    ],
+    "kcal": 870,
+    "protein": 40,
+    "carbs": 96,
+    "fat": 34,
+    "ingredients": [
+      {
+        "name": "Tofu",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Jasminreis",
+        "amount": 110,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kokosmilch",
+        "amount": 200,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Grüne Currypaste",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Zuckerschoten",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Paprika",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Jasminreis nach Packungsanleitung kochen.",
+      "Tofu anbraten, grüne Currypaste kurz mitrösten und mit Kokosmilch ablöschen.",
+      "Paprika und Zuckerschoten 6 Min. knackig mitgaren und mit Reis servieren."
+    ]
+  },
+  {
+    "id": "r33",
+    "name": "Mexikanische Quinoa-Tofu-Power-Bowl",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 22,
+    "cuisine": [
+      "Mexikanisch",
+      "Bowls"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Soja"
+    ],
+    "kcal": 850,
+    "protein": 44,
+    "carbs": 92,
+    "fat": 31,
+    "ingredients": [
+      {
+        "name": "Quinoa",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 160,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Schwarze Bohnen (Dose)",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Mais (Dose)",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Avocado",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Cherrytomaten",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Quinoa heiß abspülen und 15 Min. in leicht gesalzenem Wasser garen.",
+      "Räuchertofu würfeln und mit Kreuzkümmel und Paprikapulver kross anbraten.",
+      "Alles mit Bohnen, Mais, Tomaten und Avocado-Spalten als Bowl anrichten."
+    ]
+  },
+  {
+    "id": "r34",
+    "name": "Schnelle Sojageschnetzeltes-Gyros-Pfanne mit Reis",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 20,
+    "cuisine": [
+      "Mediterran",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja"
+    ],
+    "kcal": 830,
+    "protein": 56,
+    "carbs": 98,
+    "fat": 21,
+    "ingredients": [
+      {
+        "name": "Sojaschnetzel (trocken)",
+        "amount": 85,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Basmatireis",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojajoghurt",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Gurke",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Sojaschnetzel 8 Min. in Gemüsebrühe einweichen, gut ausdrücken und mit Gyrosgewürz und Zwiebel in Öl kross braten.",
+      "Aus Sojajoghurt, geraspelter Gurke, Knoblauch und Salz schnelles Tzatziki rühren.",
+      "Mit gekochtem Basmatireis servieren."
+    ]
+  },
+  {
+    "id": "r35",
+    "name": "One-Pot Cremige Tomaten-Kichererbsen-Orzo",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 18,
+    "cuisine": [
+      "Pasta",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 800,
+    "protein": 31,
+    "carbs": 116,
+    "fat": 21,
+    "ingredients": [
+      {
+        "name": "Orzo (Kritharaki)",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Gehackte Tomaten",
+        "amount": 300,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Babyspinat",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Hafer-Cuisine",
+        "amount": 80,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Orzo, gehackte Tomaten, Kichererbsen und 250 ml Gemüsebrühe in einem Topf 12 Min. unter Rühren köcheln.",
+      "Hafer-Cuisine, Hefeflocken und Babyspinat unterheben und kurz ziehen lassen."
+    ]
+  },
+  {
+    "id": "r36",
+    "name": "Bratkartoffel-Räuchertofu-Pfanne mit Bohnen",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 25,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja"
+    ],
+    "kcal": 780,
+    "protein": 41,
+    "carbs": 92,
+    "fat": 25,
+    "ingredients": [
+      {
+        "name": "Kartoffeln",
+        "amount": 350,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Grüne Bohnen (TK)",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Kartoffeln in dünne Scheiben schneiden und in Rapsöl 12 Min. goldbraun anbraten.",
+      "Gewürfelten Räuchertofu, Zwiebel und TK-Bohnen zugeben und weitere 8 Min. braten.",
+      "Kräftig mit Salz, Pfeffer, Paprikapulver und Bohnenkraut würzen."
+    ]
+  },
+  {
+    "id": "r37",
+    "name": "Teriyaki-Linsen-Tofu-Stir-Fry mit Reisnudeln",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Asiatisch",
+      "Pasta"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 840,
+    "protein": 42,
+    "carbs": 112,
+    "fat": 22,
+    "ingredients": [
+      {
+        "name": "Reisnudeln",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Tofu",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "TK-Wokgemüse",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Teriyaki-Sauce",
+        "amount": 50,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sesam",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Reisnudeln nach Packungsanleitung in heißem Wasser einweichen.",
+      "Tofu würfeln, knusprig anbraten und das TK-Wokgemüse 5 Min. mitbraten.",
+      "Nudeln und Teriyaki-Sauce untermischen und mit Sesam bestreuen."
+    ]
+  },
+  {
+    "id": "r38",
+    "name": "Cremiges Blumenkohl-Kichererbsen-Tikka-Masala",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 30,
+    "cuisine": [
+      "Currys",
+      "Asiatisch"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [],
+    "kcal": 820,
+    "protein": 30,
+    "carbs": 108,
+    "fat": 27,
+    "ingredients": [
+      {
+        "name": "Blumenkohl",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 240,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Gehackte Tomaten",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kokosmilch",
+        "amount": 150,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Basmatireis",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      }
+    ],
+    "steps": [
+      "Basmatireis kochen.",
+      "Blumenkohlröschen mit Garam Masala, Kurkuma und Ingwer 5 Min. anbraten.",
+      "Gehackte Tomaten, Kokosmilch und Kichererbsen zugeben, 15 Min. köcheln und mit Reis servieren."
+    ]
+  },
+  {
+    "id": "r39",
+    "name": "High-Calorie Erdnuss-Banane-Mass-Shake",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 3,
+    "cuisine": [
+      "Süß"
+    ],
+    "equipment": [
+      "Mixer"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja",
+      "Erdnüsse",
+      "Gluten"
+    ],
+    "kcal": 620,
+    "protein": 36,
+    "carbs": 62,
+    "fat": 24,
+    "ingredients": [
+      {
+        "name": "Sojamilch",
+        "amount": 300,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Veganes Proteinpulver Schoko",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Haferflocken",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Banane",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Alle Zutaten in den Mixer geben und 40 Sekunden fein pürieren."
+    ]
+  },
+  {
+    "id": "r40",
+    "name": "Soja-Skyr mit Apfel, Zimt & Walnüssen",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 4,
+    "cuisine": [
+      "Süß",
+      "Bowls"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja",
+      "Nüsse"
+    ],
+    "kcal": 430,
+    "protein": 24,
+    "carbs": 38,
+    "fat": 19,
+    "ingredients": [
+      {
+        "name": "Soja-Skyr",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Apfel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Walnüsse",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Zimt",
+        "amount": 3,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Apfel würfeln, mit Soja-Skyr und Zimt mischen und mit gehackten Walnüssen toppen."
+    ]
+  },
+  {
+    "id": "r41",
+    "name": "Hummus-Knäckebrot mit Räuchertofu-Scheiben",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 4,
+    "cuisine": [
+      "Herzhaft"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 460,
+    "protein": 26,
+    "carbs": 42,
+    "fat": 20,
+    "ingredients": [
+      {
+        "name": "Vollkorn-Knäckebrot",
+        "amount": 4,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Hummus",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Gurke",
+        "amount": 0.25,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Knäckebrot mit Hummus bestreichen und mit dünnen Räuchertofu- und Gurkenscheiben belegen."
+    ]
+  },
+  {
+    "id": "r42",
+    "name": "Protein-Erdnuss-Reiswaffeln mit Banane",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 3,
+    "cuisine": [
+      "Süß"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Erdnüsse"
+    ],
+    "kcal": 440,
+    "protein": 15,
+    "carbs": 56,
+    "fat": 17,
+    "ingredients": [
+      {
+        "name": "Reiswaffeln",
+        "amount": 4,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Banane",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Hanfsamen (geschält)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Reiswaffeln mit Erdnussmus bestreichen, mit Bananenscheiben belegen und Hanfsamen darüberstreuen."
+    ]
+  },
+  {
+    "id": "r43",
+    "name": "Geröstete Paprika-Kichererbsen (Airfryer-Snack)",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Airfryer"
+    ],
+    "budget": "sparsam",
+    "allergens": [],
+    "kcal": 380,
+    "protein": 18,
+    "carbs": 48,
+    "fat": 12,
+    "ingredients": [
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 240,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Paprikapulver geräuchert",
+        "amount": 5,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Kichererbsen abgießen, trocken tupfen und mit Öl, Salz und Paprikapulver mischen.",
+      "12 Min. bei 195 °C im Airfryer knusprig rösten."
+    ]
+  },
+  {
+    "id": "r44",
+    "name": "Edamame mit Meersalz & Sesamöl",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 6,
+    "cuisine": [
+      "Asiatisch",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 360,
+    "protein": 28,
+    "carbs": 20,
+    "fat": 18,
+    "ingredients": [
+      {
+        "name": "Edamame (TK)",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Sesamöl",
+        "amount": 5,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sesam",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "TK-Edamame 4 Min. in kochendem Salzwasser garen, abgießen und mit Sesamöl, Meersalz und Sesam mischen."
+    ]
+  },
+  {
+    "id": "r45",
+    "name": "Studentenfutter-Protein-Mix-Bowl",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 2,
+    "cuisine": [
+      "Süß"
+    ],
+    "equipment": [],
+    "budget": "normal",
+    "allergens": [
+      "Nüsse",
+      "Soja"
+    ],
+    "kcal": 510,
+    "protein": 22,
+    "carbs": 40,
+    "fat": 29,
+    "ingredients": [
+      {
+        "name": "Cashewkerne",
+        "amount": 35,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Mandeln",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Sojacrispies",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Rosinen oder Cranberries",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Alle Zutaten in einer kleinen Schüssel oder Dose für unterwegs mischen."
+    ]
+  },
+  {
+    "id": "r46",
+    "name": "Schoko-Chia-Protein-Pudding",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 5,
+    "cuisine": [
+      "Süß",
+      "Bowls"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja"
+    ],
+    "kcal": 410,
+    "protein": 31,
+    "carbs": 26,
+    "fat": 19,
+    "ingredients": [
+      {
+        "name": "Chiasamen",
+        "amount": 35,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 250,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Veganes Proteinpulver Schoko",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "TK-Beerenmix",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      }
+    ],
+    "steps": [
+      "Chiasamen, Sojamilch und Proteinpulver klümpchenfrei verrühren.",
+      "Mindestens 30 Min. im Kühlschrank quellen lassen und mit Beeren toppen."
+    ]
+  },
+  {
+    "id": "r47",
+    "name": "Gemüsesticks mit Protein-Hummus-Dip",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 5,
+    "cuisine": [
+      "Herzhaft",
+      "Mediterran"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Sesam"
+    ],
+    "kcal": 370,
+    "protein": 15,
+    "carbs": 34,
+    "fat": 19,
+    "ingredients": [
+      {
+        "name": "Hummus",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Karotte",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Paprika",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Kürbiskerne",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Karotten und Paprika in Sticks schneiden.",
+      "Hummus mit Kürbiskernen toppen und direkt dippen."
+    ]
+  },
+  {
+    "id": "r48",
+    "name": "No-Bake Hafer-Erdnuss-Energy-Balls",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 8,
+    "cuisine": [
+      "Süß"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Erdnüsse",
+      "Soja"
+    ],
+    "kcal": 520,
+    "protein": 26,
+    "carbs": 52,
+    "fat": 23,
+    "ingredients": [
+      {
+        "name": "Haferflocken",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 35,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Veganes Proteinpulver Vanille",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      }
+    ],
+    "steps": [
+      "Alle Zutaten mit 2 EL Wasser zu einer formbaren Masse verkneten.",
+      "Zu 4–5 mundgerechten Kugeln rollen und kurz kühl stellen."
+    ]
+  }
+]
