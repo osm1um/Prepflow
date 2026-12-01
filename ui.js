@@ -1965,8 +1965,39 @@ function setAISpeedMode(mode) {
   showToast(appState.aiSpeedMode === 'fast' ? '⚡ KI auf Turbo-Modus (Flash-Lite) gestellt.' : '🧠 KI auf Standard-Modus gestellt.', 'info');
 }
 
+function setAIPantryMode(mode) {
+  appState.aiPantryMode = ['strict', 'prefer', 'any'].includes(mode) ? mode : 'prefer';
+  saveState();
+  renderApp(true);
+}
+
+function openPantryFromAIChef() {
+  appState.activeTab = 'profile';
+  appState.profileSubTab = 'pantry';
+  saveState();
+  renderApp();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function renderAISmartChefView(profile) {
   const hasKey = !!sanitizeApiKey(appState.apiKey || loadDedicatedApiKey());
+  const pantryMode = ['strict', 'prefer', 'any'].includes(appState.aiPantryMode) ? appState.aiPantryMode : 'prefer';
+  const pantrySummary = getAvailablePantrySummary();
+  const pantryCount = pantrySummary.count;
+  const lowCount = pantrySummary.low.length;
+  const strictBlocked = pantryMode === 'strict' && pantryCount < 3;
+
+  const pantryModeDescMap = {
+    strict: 'Nutzt nur deinen Vorrat (+ Wasser, Salz, Pfeffer) – kein Einkauf nötig.',
+    prefer: 'Nutzt möglichst viel aus deinem Vorrat und ergänzt max. 2–3 REWE-Zutaten.',
+    any: 'Freie Rezept-Idee ohne Vorrats-Vorgabe – Wunschtext erforderlich.'
+  };
+  const wishPlaceholderMap = {
+    strict: 'Optional: z. B. unter 15 Min, warm, viel Protein – oder leer lassen für reine Vorrats-Idee',
+    prefer: 'Optional: z. B. unter 15 Min, warm, viel Protein – oder leer lassen für Vorrats-Idee',
+    any: 'z. B. Was Cremiges mit Erdnuss, unter 15 Min, viel Protein'
+  };
+
   const fb = aiChefFeedback;
   const fbStyles = {
     loading: 'p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-200 text-xs font-bold',
@@ -2000,6 +2031,50 @@ function renderAISmartChefView(profile) {
         </div>
       </section>
 
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-extrabold text-slate-700 dark:text-slate-200">🥫 Vorrats-Steuerung</div>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg ${
+            pantryCount >= 3
+              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+              : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+          }">${pantryCount} verfügbar${lowCount > 0 ? (' · ' + lowCount + ' knapp') : ''}</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+          <button type="button" onclick="setAIPantryMode('strict')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold transition ${
+            pantryMode === 'strict'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300'
+          }">🔒 Nur Vorrat</button>
+          <button type="button" onclick="setAIPantryMode('prefer')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold transition ${
+            pantryMode === 'prefer'
+              ? 'bg-brand-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300'
+          }">🥫 Viel Vorrat</button>
+          <button type="button" onclick="setAIPantryMode('any')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold transition ${
+            pantryMode === 'any'
+              ? 'bg-purple-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300'
+          }">✨ Egal</button>
+        </div>
+
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+          ${escHtml(pantryModeDescMap[pantryMode])}
+        </p>
+
+        ${strictBlocked ? `
+          <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="text-amber-900 dark:text-amber-200 font-bold leading-snug min-w-0 flex-1">
+              ⚠️ Für „Nur Vorrat“ brauchst du mindestens 3 verfügbare Zutaten (aktuell: ${pantryCount}).
+            </div>
+            <button type="button" onclick="openPantryFromAIChef()" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold shrink-0">
+              🥫 Vorrat füllen →
+            </button>
+          </div>
+        ` : ''}
+      </section>
+
       <div id="ai-chef-feedback" class="${fb ? (fbStyles[fb.type] || fbStyles.loading) : 'hidden'}">
         ${fb ? (
           fb.type === 'success' && fb.recipeId
@@ -2011,9 +2086,11 @@ function renderAISmartChefView(profile) {
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
         <h2 class="text-sm font-extrabold">✨ 1. KI-Rezept-Wunsch</h2>
         <form onsubmit="runAIWish(event)" class="space-y-2">
-          <input id="ai-wish-input" type="text" required placeholder="z. B. Was Cremiges mit Erdnuss, unter 15 Min, viel Protein"
+          <input id="ai-wish-input" type="text" ${pantryMode === 'any' ? 'required' : ''} placeholder="${escHtml(wishPlaceholderMap[pantryMode])}"
             class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
-          <button type="submit" id="ai-wish-btn" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white text-xs font-bold min-h-[42px]">✨ Rezept generieren &amp; speichern</button>
+          <button type="submit" id="ai-wish-btn" ${strictBlocked ? 'disabled' : ''} class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold min-h-[42px]">
+            ${pantryMode === 'strict' ? '🔒 Vorrats-Rezept generieren &amp; speichern' : (pantryMode === 'prefer' ? '🥫 Rezept mit Vorrat generieren &amp; speichern' : '✨ Rezept generieren &amp; speichern')}
+          </button>
         </form>
       </section>
 
@@ -2038,7 +2115,7 @@ function renderAISmartChefView(profile) {
   `;
 }
 
-async function handleAIGeneration(btnId, prompt, sys) {
+async function handleAIGeneration(btnId, prompt, sys, apiOptions) {
   const apiKey = sanitizeApiKey(appState.apiKey || loadDedicatedApiKey());
   if (!apiKey) {
     const msg = '🔑 Kein Gemini API-Key hinterlegt. Bitte unter Profil → Einstellungen → Erweiterte Einstellungen eintragen.';
@@ -2058,7 +2135,7 @@ async function handleAIGeneration(btnId, prompt, sys) {
 
   const startedAt = Date.now();
   try {
-    const rec = await callGeminiRecipeAPI(prompt, sys);
+    const rec = await callGeminiRecipeAPI(prompt, sys, apiOptions);
     const secStr = ((Date.now() - startedAt) / 1000).toFixed(1).replace('.', ',');
     appState.customRecipes.unshift(rec);
     saveState();
@@ -2088,14 +2165,36 @@ async function handleAIGeneration(btnId, prompt, sys) {
 
 function runAIWish(e) {
   e.preventDefault();
+  const pantryMode = ['strict', 'prefer', 'any'].includes(appState.aiPantryMode) ? appState.aiPantryMode : 'prefer';
+  const pantrySummary = getAvailablePantrySummary();
   const inputEl = document.getElementById('ai-wish-input');
   const val = (inputEl && inputEl.value || '').trim();
-  if (!val) {
+
+  if (pantryMode === 'strict' && pantrySummary.count < 3) {
+    showToast('Für „Nur Vorrat“ bitte zuerst mindestens 3 Zutaten im Vorrat hinterlegen.', 'info');
+    return;
+  }
+
+  if (pantryMode === 'any' && !val) {
     showToast('Bitte gib zuerst einen Rezept-Wunsch ein.', 'info');
     return;
   }
-  handleAIGeneration('ai-wish-btn', 'Erstelle ein 100% veganes, alltagstaugliches Rezept für diesen Wunsch: ' + val,
-    'Du bist ein veganer Koch und Ernährungsberater. Antworte strikt im vorgegebenen JSON-Schema auf Deutsch mit realistischen Supermarkt-Zutaten (Abteilungen: ' + DEPARTMENTS.join(', ') + ').');
+
+  let promptText = '';
+  if (val) {
+    promptText = 'Erstelle ein 100% veganes, alltagstaugliches Rezept für diesen Wunsch: ' + val;
+  } else if (pantryMode === 'strict') {
+    promptText = 'Erstelle ein leckeres, 100% veganes, alltagstaugliches Rezept ausschließlich aus meinen verfügbaren Vorratszutaten.';
+  } else {
+    promptText = 'Erstelle eine leckere, 100% vegane, alltagstaugliche Rezeptidee, die möglichst viele Zutaten aus meinem aktuellen Vorrat nutzt.';
+  }
+
+  handleAIGeneration(
+    'ai-wish-btn',
+    promptText,
+    'Du bist ein veganer Koch und Ernährungsberater. Antworte strikt im vorgegebenen JSON-Schema auf Deutsch mit realistischen Supermarkt-Zutaten (Abteilungen: ' + DEPARTMENTS.join(', ') + ').',
+    { usePantryMode: true, pantryMode: pantryMode }
+  );
 }
 
 function runAILeftovers(e) {

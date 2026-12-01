@@ -3,7 +3,7 @@
 /*************************************************************************
  * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v1.7';
+const APP_VERSION = 'PrepFlow v1.8';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
@@ -702,6 +702,7 @@ function createCleanState(themeOverride) {
     devModeUnlocked: false,
     welcomeBannerDismissed: true,
     aiSpeedMode: 'fast',
+    aiPantryMode: 'prefer',
     selectedDay: getTodayDayKey(),
     showAllDays: false,
     shopHideChecked: false,
@@ -740,6 +741,7 @@ function createDefaultState() {
     devModeUnlocked: false,
     welcomeBannerDismissed: false,
     aiSpeedMode: 'fast',
+    aiPantryMode: 'prefer',
     selectedDay: getTodayDayKey(),
     showAllDays: false,
     shopHideChecked: false,
@@ -852,6 +854,7 @@ function sanitizeState(parsed) {
   if (!SHOP_RANGES[parsed.shopRange]) parsed.shopRange = 'all';
   if (typeof parsed.devModeUnlocked !== 'boolean') parsed.devModeUnlocked = false;
   if (!['fast', 'quality'].includes(parsed.aiSpeedMode)) parsed.aiSpeedMode = 'fast';
+  if (!['strict', 'prefer', 'any'].includes(parsed.aiPantryMode)) parsed.aiPantryMode = 'prefer';
   if (typeof parsed.welcomeBannerDismissed !== 'boolean') parsed.welcomeBannerDismissed = isCleanStart;
   if (!parsed.recipeFilter || typeof parsed.recipeFilter !== 'object') {
     parsed.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false };
@@ -1348,6 +1351,56 @@ function buildGeminiDietaryConstraints(profile) {
     parts.push('NICHT VERWENDEN (Blacklist-Zutaten): ' + p.blacklistIngredients.join(', ') + '.');
   }
   return parts.length ? ('\nWICHTIGE EINSCHRÄNKUNGEN: ' + parts.join(' ')) : '';
+}
+
+function getAvailablePantrySummary(pantryOverride) {
+  const pantry = pantryOverride !== undefined ? pantryOverride : (appState && appState.pantry ? appState.pantry : []);
+  const normal = [];
+  const low = [];
+  const seen = new Set();
+
+  if (Array.isArray(pantry)) {
+    pantry.forEach(item => {
+      if (!item || typeof item.name !== 'string') return;
+      const status = item.status;
+      if (status !== 'have' && status !== 'full' && status !== 'low') return;
+      const cleanName = item.name.trim();
+      if (!cleanName) return;
+      const key = cleanName.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      if (status === 'low') low.push(cleanName);
+      else normal.push(cleanName);
+    });
+  }
+
+  const all = [...low, ...normal];
+  return { normal, low, all, count: all.length };
+}
+
+function buildGeminiPantryContext(mode, pantryOverride) {
+  const effectiveMode = ['strict', 'prefer', 'any'].includes(mode)
+    ? mode
+    : ((appState && ['strict', 'prefer', 'any'].includes(appState.aiPantryMode)) ? appState.aiPantryMode : 'prefer');
+
+  if (effectiveMode === 'any') return '';
+
+  const summary = getAvailablePantrySummary(pantryOverride);
+  if (summary.count === 0) return '';
+
+  const lines = [];
+  if (summary.normal.length) {
+    lines.push('Vorhandene Vorratszutaten: ' + summary.normal.join(', ') + '.');
+  }
+  if (summary.low.length) {
+    lines.push('Knappe Vorratszutaten (gerne bevorzugt aufbrauchen): ' + summary.low.join(', ') + '.');
+  }
+
+  if (effectiveMode === 'strict') {
+    return '\nVORRATS-MODUS (STRIKT – NUR VORRAT): Verwende AUSSCHLIESSLICH Zutaten aus den folgenden Vorratslisten (zusätzlich sind nur Wasser, Salz und Pfeffer erlaubt). Erfinde KEINE zusätzlichen Einkaufszutaten! Falls eine Vorratszutat gegen Allergien oder Blacklist-Zutaten verstößt, darf sie NICHT verwendet werden (Allergien/Blacklist haben immer höchste Priorität).\n' + lines.join('\n');
+  }
+
+  return '\nVORRATS-MODUS (VIEL VORRAT): Nutze möglichst viele Zutaten aus den folgenden Vorratslisten als Hauptbasis des Rezepts und ergänze nur falls wirklich nötig maximal 2–3 einfache, normale REWE-Zutaten. Allergien und Blacklist-Zutaten haben immer höchste Priorität.\n' + lines.join('\n');
 }
 
 function scoreRecipeForSlot(recipe, profile, timeMode, usedIds, deterministic) {
@@ -2744,16 +2797,18 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
   throw new Error('Kein verfügbares Gemini-Modell hat geantwortet (HTTP ' + (lastStatus || 404) + '). Geprüfte Modelle u. a.: ' + top3 + (lastErrorSnippet ? ' – ' + lastErrorSnippet : ''));
 }
 
-async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
+async function callGeminiRecipeAPI(userPrompt, systemInstruction, options) {
   const apiKey = sanitizeApiKey(appState.apiKey || loadDedicatedApiKey());
   if (!apiKey) {
     throw new Error('Kein Gemini API-Key hinterlegt. Trage ihn unter Profil → Einstellungen → Erweiterte Einstellungen ein.');
   }
 
+  const opts = options || {};
+  const pantryContext = opts.usePantryMode ? buildGeminiPantryContext(opts.pantryMode) : '';
   const constraints = buildGeminiDietaryConstraints(getActiveProfile());
   const speedHint = '\nHalte Zutaten (max. 9 normale Supermarkt-Zutaten) und Schritte (3–5 kurze, klare Sätze) praxisnah und kompakt.';
-  const fullPrompt = String(userPrompt || '') + constraints;
-  const fullSys = String(systemInstruction || '') + constraints + speedHint;
+  const fullPrompt = String(userPrompt || '') + pantryContext + constraints;
+  const fullSys = String(systemInstruction || '') + pantryContext + constraints + speedHint;
   const targetMode = (appState && appState.aiSpeedMode === 'quality') ? 'quality' : 'fast';
 
   const payload = {
@@ -3063,6 +3118,17 @@ function runFullIntegrationTests() {
   const bulkPantry = [{ id: 'bp1', name: 'Sojamilch', dept: 'Kühlregal', status: 'empty' }];
   const bulkRes = parseAndAddPantryItems('Leinsamen, Sojamilch; Bakedbeans\nLeinsamen\n  ', bulkPantry, livePool);
   s4.assert(bulkRes.added === 2 && bulkRes.updated === 1 && bulkPantry.find(p => p.id === 'bp1').status === 'full', 'Vorrats-Listen-Import fehlerhaft');
+
+  const ctxPantry = [
+    { id: 'c1', name: 'Haferflocken', status: 'full' },
+    { id: 'c2', name: 'Erdnussmus', status: 'low' },
+    { id: 'c3', name: 'Tofu', status: 'empty' }
+  ];
+  const strictCtx = buildGeminiPantryContext('strict', ctxPantry);
+  const preferCtx = buildGeminiPantryContext('prefer', ctxPantry);
+  const anyCtx = buildGeminiPantryContext('any', ctxPantry);
+  s4.assert(strictCtx.includes('Haferflocken') && strictCtx.includes('Erdnussmus') && !strictCtx.includes('Tofu') && strictCtx.includes('AUSSCHLIESSLICH'), 'buildGeminiPantryContext(strict) fehlerhaft');
+  s4.assert(preferCtx.includes('Haferflocken') && preferCtx.includes('maximal 2–3') && anyCtx === '', 'buildGeminiPantryContext(prefer/any) fehlerhaft');
 
   const readyRec = {
     ingredients: [
