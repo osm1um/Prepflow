@@ -1,0 +1,1240 @@
+'use strict';
+
+/*************************************************************************
+ * UI-MODALS: OVERLAYS, SETUP-ASSISTENT, KOCH-MODAL, EINPLANEN, SCANNER
+ *************************************************************************/
+let scannedReceiptItems = [];
+let wakeLockSentinel = null;
+let activeAIContext = null; // 'chef' | 'receipt' | null
+let loadingOverlayTimer = null;
+let loadingOverlaySecondsTimer = null;
+let lastLoadingQuoteIdx = -1;
+let planModalState = { recipeId: null, dayKeys: ['mon'], slotId: 'dinner', customMultiplier: 1, lockPortion: false };
+let activeModalRecipe = {
+  id: null,
+  multiplier: 1,
+  isDoublePrep: false,
+  portionChanged: false,
+  checkedIngs: {},
+  checkedSteps: {}
+};
+
+function escJsAttr(str) {
+  return escHtml(
+    String(str == null ? '' : str)
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/\r/g, '')
+      .replace(/\n/g, ' ')
+  );
+}
+
+/*************************************************************************
+ * 2. KI-LADE-OVERLAY MIT ETHISCHEN SPRÜCHEN & SAUBEREM ABBRECHEN
+ *************************************************************************/
+function pickNextLoadingQuote() {
+  const list = (typeof LOADING_QUOTES !== 'undefined' && Array.isArray(LOADING_QUOTES) && LOADING_QUOTES.length)
+    ? LOADING_QUOTES
+    : ['Gutes Essen muss niemandem wehtun.'];
+  if (list.length === 1) return list[0];
+  let idx = Math.floor(Math.random() * list.length);
+  if (idx === lastLoadingQuoteIdx) {
+    idx = (idx + 1) % list.length;
+  }
+  lastLoadingQuoteIdx = idx;
+  return list[idx];
+}
+
+function showAILoadingOverlay(statusText, contextType) {
+  hideAILoadingOverlay();
+  activeAIContext = contextType || null;
+  const startedAt = Date.now();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'prepflow-ai-loading-overlay';
+  overlay.className = 'fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-5 animate-in';
+  overlay.innerHTML = `
+    <div class="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 text-center space-y-5">
+      <div class="flex justify-center">
+        <div class="w-12 h-12 rounded-full border-4 border-brand-200 dark:border-brand-900 border-t-brand-600 dark:border-t-brand-400 animate-spin"></div>
+      </div>
+      <div class="space-y-1">
+        <div class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">${escHtml(statusText || '👨‍🍳 Rezept wird erstellt...')}</div>
+        <div id="ai-loading-elapsed" class="text-[11px] font-bold text-slate-400 dark:text-slate-500">⏱️ 0 Sek.</div>
+      </div>
+      <div class="min-h-[76px] flex items-center justify-center px-2">
+        <p id="ai-loading-quote-text" class="text-xs sm:text-sm italic leading-relaxed text-slate-600 dark:text-slate-300 transition-opacity duration-300">
+          „${escHtml(pickNextLoadingQuote())}“
+        </p>
+      </div>
+      <div class="pt-1 flex flex-col items-center gap-2.5">
+        <button type="button" onclick="cancelActiveAIRequest()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition min-h-[38px]">
+          ✕ Abbrechen
+        </button>
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">
+          100 % pflanzlich • PrepFlow KI
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  loadingOverlaySecondsTimer = setInterval(() => {
+    const tEl = document.getElementById('ai-loading-elapsed');
+    if (!tEl) return;
+    const secs = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+    tEl.textContent = '⏱️ ' + secs + ' Sek.';
+  }, 1000);
+
+  loadingOverlayTimer = setInterval(() => {
+    const qEl = document.getElementById('ai-loading-quote-text');
+    if (!qEl) return;
+    qEl.style.opacity = '0';
+    setTimeout(() => {
+      const el2 = document.getElementById('ai-loading-quote-text');
+      if (!el2) return;
+      el2.textContent = '„' + pickNextLoadingQuote() + '“';
+      el2.style.opacity = '1';
+    }, 280);
+  }, 3500);
+}
+
+function hideAILoadingOverlay() {
+  if (loadingOverlayTimer) {
+    clearInterval(loadingOverlayTimer);
+    loadingOverlayTimer = null;
+  }
+  if (loadingOverlaySecondsTimer) {
+    clearInterval(loadingOverlaySecondsTimer);
+    loadingOverlaySecondsTimer = null;
+  }
+  const existing = document.getElementById('prepflow-ai-loading-overlay');
+  if (existing) existing.remove();
+}
+
+function cancelActiveAIRequest() {
+  const ctx = activeAIContext;
+  activeAIContext = null;
+  if (typeof abortActiveGeminiRequest === 'function') {
+    abortActiveGeminiRequest();
+  }
+  hideAILoadingOverlay();
+
+  if (ctx === 'chef') {
+    setAIChefFeedback('error', '⏹️ KI-Anfrage wurde abgebrochen.');
+  } else if (ctx === 'receipt') {
+    const statusEl = document.getElementById('receipt-scan-status');
+    const resultsEl = document.getElementById('receipt-scan-results');
+    if (statusEl) statusEl.classList.add('hidden');
+    if (resultsEl) {
+      resultsEl.classList.remove('hidden');
+      resultsEl.innerHTML = '<div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs text-center text-slate-500">⏹️ Scan abgebrochen. Du kannst jederzeit ein neues Foto wählen.</div>';
+    }
+  }
+  showToast('KI-Anfrage abgebrochen.', 'info');
+}
+
+/*************************************************************************
+ * 3. WAKE LOCK (KOCH-DISPLAY BLEIBT WACH + VISIBILITYCHANGE) & HAPTIK
+ *************************************************************************/
+function isRecipeModalCurrentlyOpen() {
+  const bd = document.getElementById('modal-backdrop');
+  return !!(bd && !bd.classList.contains('hidden') && activeModalRecipe && activeModalRecipe.id);
+}
+
+async function requestScreenWakeLock() {
+  try {
+    if (document.visibilityState !== 'visible') return;
+    if ('wakeLock' in navigator && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+      wakeLockSentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinel.addEventListener('release', () => {
+        wakeLockSentinel = null;
+      });
+    }
+  } catch (e) {}
+}
+
+function releaseScreenWakeLock() {
+  try {
+    if (wakeLockSentinel) {
+      wakeLockSentinel.release();
+      wakeLockSentinel = null;
+    }
+  } catch (e) {}
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && isRecipeModalCurrentlyOpen() && !wakeLockSentinel) {
+    requestScreenWakeLock();
+  }
+});
+
+function triggerHaptic(ms) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(ms || 10);
+    }
+  } catch (e) {}
+}
+
+/*************************************************************************
+ * GEFÜHRTER SETUP-ASSISTENT (3 SCHRITTE: STIL, ALLTAG, KÜCHE & EINHEITEN)
+ *************************************************************************/
+let setupWizardState = {
+  step: 1,
+  isFirstStart: false,
+  name: '',
+  presetId: '',
+  fitnessMode: false,
+  kcalTarget: 2200,
+  mensaDeductionEnabled: true,
+  activeSlots: ['breakfast', 'lunch', 'dinner'],
+  supermarket: 'REWE',
+  budgetMode: 'normal',
+  diet: 'omnivor',
+  allergies: [],
+  cuisines: ['Mediterran', 'Bowls', 'Pasta', 'Herzhaft'],
+  unitMode: 'metric'
+};
+
+function openSetupWizardModal(opts) {
+  const o = opts || {};
+  setupWizardState = {
+    step: 1,
+    isFirstStart: !!o.isFirstStart,
+    name: o.name || '',
+    presetId: '',
+    fitnessMode: o.fitnessMode !== undefined ? !!o.fitnessMode : false,
+    kcalTarget: 2200,
+    mensaDeductionEnabled: true,
+    activeSlots: ['breakfast', 'lunch', 'dinner'],
+    supermarket: 'REWE',
+    budgetMode: 'normal',
+    diet: 'omnivor',
+    allergies: [],
+    cuisines: ['Mediterran', 'Bowls', 'Pasta', 'Herzhaft'],
+    unitMode: 'metric'
+  };
+  renderSetupWizardModal();
+}
+
+function openNewProfileModal() {
+  openSetupWizardModal({ isFirstStart: false });
+}
+
+function applyPresetToSetupWizard(presetId) {
+  const pr = PROFILE_PRESETS.find(x => x.id === presetId);
+  if (!pr) return;
+  setupWizardState.presetId = presetId;
+  setupWizardState.name = pr.label;
+  setupWizardState.kcalTarget = pr.kcalTarget;
+  setupWizardState.activeSlots = [...pr.activeSlots];
+  setupWizardState.mensaDeductionEnabled = pr.mensaDeductionEnabled !== false;
+  setupWizardState.diet = pr.diet || 'omnivor';
+  setupWizardState.budgetMode = pr.budgetMode || 'normal';
+  setupWizardState.cuisines = Array.isArray(pr.cuisines) ? [...pr.cuisines] : ['Mediterran', 'Bowls', 'Pasta'];
+  if (pr.id === 'preset_sport') {
+    setupWizardState.fitnessMode = true;
+  }
+  renderSetupWizardModal();
+}
+
+function setWizardField(field, value) {
+  setupWizardState[field] = value;
+  renderSetupWizardModal();
+}
+
+function previewWizardKcal(val) {
+  setupWizardState.kcalTarget = parseInt(val, 10) || 2200;
+  const el = document.getElementById('wiz-kcal-label');
+  if (el) el.textContent = setupWizardState.kcalTarget + ' kcal';
+}
+
+function toggleWizardSlot(slotId) {
+  const idx = setupWizardState.activeSlots.indexOf(slotId);
+  if (idx >= 0) {
+    if (setupWizardState.activeSlots.length <= 1) {
+      showToast('Mindestens 1 Mahlzeiten-Slot muss aktiv bleiben.', 'info');
+      return;
+    }
+    setupWizardState.activeSlots.splice(idx, 1);
+  } else {
+    setupWizardState.activeSlots.push(slotId);
+  }
+  renderSetupWizardModal();
+}
+
+function toggleWizardArray(field, item) {
+  if (!Array.isArray(setupWizardState[field])) setupWizardState[field] = [];
+  const idx = setupWizardState[field].indexOf(item);
+  if (idx >= 0) setupWizardState[field].splice(idx, 1);
+  else setupWizardState[field].push(item);
+  renderSetupWizardModal();
+}
+
+function setupWizardNext() {
+  if (setupWizardState.step === 1) {
+    const nameEl = document.getElementById('wiz-name-input');
+    if (nameEl) setupWizardState.name = nameEl.value.trim();
+  }
+  if (setupWizardState.step < 3) {
+    setupWizardState.step++;
+    renderSetupWizardModal();
+  } else {
+    finishSetupWizard();
+  }
+}
+
+function setupWizardBack() {
+  if (setupWizardState.step > 1) {
+    setupWizardState.step--;
+    renderSetupWizardModal();
+  }
+}
+
+function finishSetupWizard() {
+  const nameInput = document.getElementById('wiz-name-input');
+  if (nameInput && nameInput.value.trim()) {
+    setupWizardState.name = nameInput.value.trim();
+  }
+  const finalName = String(setupWizardState.name || '').trim()
+    || (setupWizardState.fitnessMode ? ('Mein Plan – ' + setupWizardState.kcalTarget + ' kcal') : 'Mein Wochenplan');
+
+  const created = createProfileFromWizardData({
+    ...setupWizardState,
+    name: finalName
+  });
+  closeModal();
+  renderApp();
+  showToast('🎉 "' + created.name + '" ist startklar!', 'success');
+}
+
+function renderSetupWizardModal() {
+  const st = setupWizardState;
+  const step = st.step || 1;
+  const stepTitles = {
+    1: 'Schritt 1 von 3 · Start & Planungsstil',
+    2: 'Schritt 2 von 3 · Alltag & Mahlzeiten',
+    3: 'Schritt 3 von 3 · Küche, Allergien & Einheiten'
+  };
+
+  let bodyHtml = '';
+  if (step === 1) {
+    bodyHtml = `
+      <div class="space-y-4">
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-slate-500">Wie soll dein Profil heißen?</label>
+          <input id="wiz-name-input" type="text" value="${escHtml(st.name)}" oninput="setupWizardState.name=this.value" placeholder="z. B. Alex, WG-Plan, Alltag..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-bold text-slate-500">Schnell-Vorlage übernehmen (optional):</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            ${PROFILE_PRESETS.map(pr => `
+              <button type="button" onclick="applyPresetToSetupWizard('${escJsAttr(pr.id)}')" class="p-2.5 rounded-xl border text-left transition ${
+                st.presetId === pr.id
+                  ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-400'
+              }">
+                <div class="text-base leading-none">${pr.icon}</div>
+                <div class="text-[11px] font-extrabold mt-1 leading-tight">${escHtml(pr.label)}</div>
+                <div class="text-[10px] text-slate-400">${pr.kcalTarget} kcal</div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-xs font-extrabold text-slate-700 dark:text-slate-200">Fitness-/Kalorien-Rechner nutzen?</div>
+          <div class="grid grid-cols-1 gap-2">
+            <button type="button" onclick="setWizardField('fitnessMode', false)" class="p-3.5 rounded-2xl border text-left transition flex items-start gap-3 ${
+              !st.fitnessMode
+                ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/40 ring-1 ring-brand-500'
+                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60'
+            }">
+              <span class="text-xl leading-none mt-0.5">🍽️</span>
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-extrabold">Nein, einfach frei planen ohne Kalorien-Rechnerei</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Jedes Gericht startet bei 1× Portion – direkt per − / + anpassbar (z. B. für 2–4 Personen).</div>
+              </div>
+            </button>
+            <button type="button" onclick="setWizardField('fitnessMode', true)" class="p-3.5 rounded-2xl border text-left transition flex items-start gap-3 ${
+              st.fitnessMode
+                ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/40 ring-1 ring-brand-500'
+                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60'
+            }">
+              <span class="text-xl leading-none mt-0.5">💪</span>
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-extrabold">Ja, Portionen an Kalorienziel anpassen</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Skaliert Mengen automatisch auf dein Tages-Kalorien- &amp; Protein-Ziel.</div>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (step === 2) {
+    bodyHtml = `
+      <div class="space-y-4">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-slate-500">Welche Mahlzeiten planst du selbst?</label>
+            <span class="text-[11px] font-bold text-brand-600">${st.activeSlots.length} aktiv</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${MEAL_SLOT_DEFS.map(slot => {
+              const on = st.activeSlots.includes(slot.id);
+              return `
+                <button type="button" onclick="toggleWizardSlot('${escJsAttr(slot.id)}')" class="px-3 py-2 rounded-xl text-xs font-bold border transition min-h-[38px] ${
+                  on
+                    ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500'
+                }">${slot.icon} ${slot.label}</button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        ${st.fitnessMode ? `
+          <div class="space-y-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+            <div>
+              <label class="text-xs font-bold text-slate-500">Tages-Kalorienziel: <strong id="wiz-kcal-label" class="text-brand-600">${st.kcalTarget} kcal</strong></label>
+              <input type="range" min="1200" max="4500" step="50" value="${st.kcalTarget}" oninput="previewWizardKcal(this.value)" class="w-full accent-brand-600 mt-1" />
+            </div>
+            <label class="flex items-center justify-between gap-2 text-xs cursor-pointer select-none">
+              <span class="font-bold text-slate-700 dark:text-slate-200">🎓 Mensa/Auswärts berücksichtigen (−${MENSA_DEDUCTION_KCAL} kcal/abgewählte Hauptmahlzeit)</span>
+              <input type="checkbox" ${st.mensaDeductionEnabled ? 'checked' : ''} onchange="setWizardField('mensaDeductionEnabled', this.checked)" class="w-4 h-4 accent-brand-600 shrink-0" />
+            </label>
+          </div>
+        ` : ''}
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-slate-500">Budget-Planungsmodus</label>
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button type="button" onclick="setWizardField('budgetMode', 'normal')" class="py-2 rounded-lg text-[11px] font-extrabold transition ${
+              st.budgetMode === 'normal' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            }">⚖️ Normal</button>
+            <button type="button" onclick="setWizardField('budgetMode', 'student')" class="py-2 rounded-lg text-[11px] font-extrabold transition ${
+              st.budgetMode === 'student' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            }">🎓 Student</button>
+            <button type="button" onclick="setWizardField('budgetMode', 'schwaben')" class="py-2 rounded-lg text-[11px] font-extrabold transition ${
+              st.budgetMode === 'schwaben' ? 'bg-amber-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            }">💰 Schwaben</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-slate-500">Supermarkt</label>
+          <select onchange="setWizardField('supermarket', this.value)" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+            ${SUPERMARKETS.map(s => `<option value="${s}" ${st.supermarket === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    `;
+  } else {
+    bodyHtml = `
+      <div class="space-y-4">
+        <div>
+          <label class="text-xs font-bold text-slate-500">Essgewohnheit</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-1">
+            ${DIETS.map(d => `
+              <button type="button" onclick="setWizardField('diet', '${d.id}')" class="py-2 rounded-xl text-xs font-bold border ${
+                st.diet === d.id ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+              }">${d.label}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-slate-500">Allergien (strikt ausgeschlossen)</label>
+          <div class="flex flex-wrap gap-1.5 mt-1">
+            ${ALLERGENS.map(a => {
+              const on = st.allergies.includes(a);
+              return `<button type="button" onclick="toggleWizardArray('allergies', '${escJsAttr(a)}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                on ? 'bg-red-600 text-white border-red-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+              }">${escHtml(a)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-slate-500">Lieblingsküchen</label>
+          <div class="flex flex-wrap gap-1.5 mt-1">
+            ${CUISINES.map(c => {
+              const on = st.cuisines.includes(c);
+              return `<button type="button" onclick="toggleWizardArray('cuisines', '${escJsAttr(c)}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                on ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+              }">${escHtml(c)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-slate-500">Einheiten beim Kochen (Einkauf bleibt immer in g/ml)</label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" onclick="setWizardField('unitMode', 'metric')" class="py-2.5 px-2.5 rounded-xl text-xs font-extrabold border transition ${
+              st.unitMode === 'metric' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+            }">⚖️ Gramm &amp; ml</button>
+            <button type="button" onclick="setWizardField('unitMode', 'household')" class="py-2.5 px-2.5 rounded-xl text-xs font-extrabold border transition ${
+              st.unitMode === 'household' ? 'bg-brand-600 text-white border-brand-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+            }">🥄 Löffelmaße (TL/EL)</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="text-[11px] font-extrabold text-brand-600 dark:text-brand-400">${stepTitles[step]}</div>
+          <h2 class="text-base font-extrabold mt-0.5">${st.isFirstStart ? '🚀 Dein PrepFlow-Start' : '👤 Neues Profil einrichten'}</h2>
+        </div>
+        <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5">
+        <div class="h-1.5 rounded-full ${step >= 1 ? 'bg-brand-600' : 'bg-slate-200 dark:bg-slate-800'}"></div>
+        <div class="h-1.5 rounded-full ${step >= 2 ? 'bg-brand-600' : 'bg-slate-200 dark:bg-slate-800'}"></div>
+        <div class="h-1.5 rounded-full ${step >= 3 ? 'bg-brand-600' : 'bg-slate-200 dark:bg-slate-800'}"></div>
+      </div>
+
+      ${bodyHtml}
+
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        ${step > 1 ? `
+          <button type="button" onclick="setupWizardBack()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold min-h-[42px]">← Zurück</button>
+        ` : `
+          <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold min-h-[42px]">Abbrechen</button>
+        `}
+        <button type="button" onclick="setupWizardNext()" class="flex-1 py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-extrabold shadow-sm min-h-[42px]">
+          ${step < 3 ? 'Weiter →' : '✅ Profil erstellen &amp; loslegen'}
+        </button>
+      </div>
+    </div>
+  `);
+}
+
+function getDefaultSlotIdForRecipe(recipe, profile) {
+  const activeSlots = getActiveSlotDefs(profile);
+  if (!activeSlots.length) return 'dinner';
+  const cat = (recipe && recipe.category) || 'main';
+  if (cat === 'breakfast') {
+    const b = activeSlots.find(s => s.id === 'breakfast');
+    if (b) return b.id;
+  } else if (cat === 'snack') {
+    const sn = activeSlots.find(s => s.id === 'snack2') || activeSlots.find(s => s.id === 'snack1');
+    if (sn) return sn.id;
+  } else {
+    const mn = activeSlots.find(s => s.id === 'dinner') || activeSlots.find(s => s.id === 'lunch');
+    if (mn) return mn.id;
+  }
+  return activeSlots[0].id;
+}
+
+function openPlanRecipeModal(recipeId, customMultiplier, lockPortion) {
+  const profile = getActiveProfile();
+  if (!profile) {
+    showToast('Bitte leg zuerst ein Profil an, um Rezepte einzuplanen.', 'info');
+    openNewProfileModal();
+    return;
+  }
+  if (recipePickerContext) {
+    recipePickerContext = null;
+    restoreRecipeFilterAfterPicker();
+  }
+  const r = getRecipeById(recipeId);
+  if (!r) return;
+  const hasCustom = isFinite(Number(customMultiplier)) && Number(customMultiplier) > 0;
+  const startDay = appState.selectedDay || getTodayDayKey();
+  planModalState = {
+    recipeId: recipeId,
+    dayKeys: [startDay],
+    slotId: getDefaultSlotIdForRecipe(r, profile),
+    customMultiplier: hasCustom ? normalizeCustomMultiplier(customMultiplier) : 1,
+    lockPortion: lockPortion !== undefined ? !!lockPortion : hasCustom
+  };
+  renderPlanRecipeModalContent();
+}
+
+function togglePlanModalDay(dayKey) {
+  if (!Array.isArray(planModalState.dayKeys)) planModalState.dayKeys = [];
+  const idx = planModalState.dayKeys.indexOf(dayKey);
+  if (idx >= 0) {
+    if (planModalState.dayKeys.length <= 1) {
+      showToast('Mindestens 1 Wochentag muss gewählt bleiben.', 'info');
+      return;
+    }
+    planModalState.dayKeys.splice(idx, 1);
+  } else {
+    planModalState.dayKeys.push(dayKey);
+  }
+  const order = DAYS.map(d => d.key);
+  planModalState.dayKeys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  renderPlanRecipeModalContent();
+}
+
+function applyPlanModalDayPreset(preset) {
+  if (preset === 'all') {
+    planModalState.dayKeys = DAYS.map(d => d.key);
+  } else if (preset === 'weekdays') {
+    planModalState.dayKeys = ['mon', 'tue', 'wed', 'thu', 'fri'];
+  } else if (preset === 'weekend') {
+    planModalState.dayKeys = ['sat', 'sun'];
+  } else {
+    planModalState.dayKeys = [appState.selectedDay || getTodayDayKey()];
+  }
+  renderPlanRecipeModalContent();
+}
+
+function selectPlanModalSlot(slotId) {
+  planModalState.slotId = slotId;
+  renderPlanRecipeModalContent();
+}
+
+function setPlanModalPortionMode(locked) {
+  planModalState.lockPortion = !!locked;
+  if (planModalState.lockPortion && (!planModalState.customMultiplier || planModalState.customMultiplier <= 0)) {
+    planModalState.customMultiplier = 1;
+  }
+  renderPlanRecipeModalContent();
+}
+
+function adjustPlanModalMultiplier(delta) {
+  const cur = Number(planModalState.customMultiplier) || 1;
+  const next = Math.round((cur + delta) * 4) / 4;
+  planModalState.customMultiplier = Math.max(0.5, Math.min(12, next));
+  planModalState.lockPortion = true;
+  renderPlanRecipeModalContent();
+}
+
+function formatSelectedDaysSummary(dayKeys) {
+  const keys = Array.isArray(dayKeys) ? dayKeys : [];
+  if (keys.length === 7) return 'Ganze Woche (7 Tage)';
+  if (keys.length === 5 && ['mon', 'tue', 'wed', 'thu', 'fri'].every(k => keys.includes(k))) return 'Mo–Fr (5 Tage)';
+  if (keys.length === 2 && keys.includes('sat') && keys.includes('sun')) return 'Sa–So (2 Tage)';
+  if (keys.length === 1) {
+    const d = DAYS.find(x => x.key === keys[0]);
+    return d ? d.label : '1 Tag';
+  }
+  const shorts = DAYS.filter(d => keys.includes(d.key)).map(d => d.short);
+  return keys.length + ' Tage (' + shorts.join(', ') + ')';
+}
+
+function renderPlanRecipeModalContent() {
+  const r = getRecipeById(planModalState.recipeId);
+  const profile = getActiveProfile();
+  if (!r || !profile) return;
+
+  const activeSlots = getActiveSlotDefs(profile);
+  if (!activeSlots.some(s => s.id === planModalState.slotId) && activeSlots.length) {
+    planModalState.slotId = activeSlots[0].id;
+  }
+  const selectedDays = Array.isArray(planModalState.dayKeys) && planModalState.dayKeys.length
+    ? planModalState.dayKeys
+    : [appState.selectedDay || getTodayDayKey()];
+  const selectedSlot = activeSlots.find(s => s.id === planModalState.slotId) || activeSlots[0];
+  const allergenConflicts = getRecipeAllergenConflicts(r, profile);
+  const chosenMult = normalizeCustomMultiplier(planModalState.customMultiplier || 1);
+  const multLabel = String(chosenMult).replace('.', ',') + '×';
+  const daysSummary = formatSelectedDaysSummary(selectedDays);
+  const isAllDays = selectedDays.length === 7;
+  const isWeekdays = selectedDays.length === 5 && ['mon', 'tue', 'wed', 'thu', 'fri'].every(k => selectedDays.includes(k));
+  const isWeekend = selectedDays.length === 2 && selectedDays.includes('sat') && selectedDays.includes('sun');
+
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-brand-600 dark:text-brand-400">📅 In den Wochenplan eintragen</div>
+          <h2 class="text-base font-extrabold leading-snug mt-0.5 break-words">${escHtml(r.name)}</h2>
+        </div>
+        <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
+      </div>
+
+      ${allergenConflicts.length ? `
+        <div class="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-200 text-xs font-bold leading-relaxed">
+          ⚠️ Allergie-Hinweis: Dieses Rezept enthält ausgeschlossene Allergene (<strong>${escHtml(allergenConflicts.join(', '))}</strong>).
+        </div>
+      ` : ''}
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-slate-500">1. Tage wählen (mehrere möglich):</div>
+          <span class="text-[11px] font-extrabold text-brand-600 dark:text-brand-400">${selectedDays.length} gewählt</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="applyPlanModalDayPreset('single')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+            selectedDays.length === 1 ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }">1 Tag</button>
+          <button type="button" onclick="applyPlanModalDayPreset('weekdays')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+            isWeekdays ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }">Mo–Fr</button>
+          <button type="button" onclick="applyPlanModalDayPreset('weekend')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+            isWeekend ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }">Sa–So</button>
+          <button type="button" onclick="applyPlanModalDayPreset('all')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+            isAllDays ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }">🗓️ Ganze Woche</button>
+        </div>
+        <div class="grid grid-cols-7 gap-1">
+          ${DAYS.map(d => {
+            const on = selectedDays.includes(d.key);
+            return `
+              <button type="button" onclick="togglePlanModalDay('${d.key}')" class="py-2 rounded-xl text-xs font-extrabold border transition ${
+                on
+                  ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }">${d.short}</button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-xs font-bold text-slate-500">2. Mahlzeiten-Slot wählen:</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+          ${activeSlots.map(slot => {
+            const on = selectedSlot && slot.id === selectedSlot.id;
+            return `
+              <button type="button" onclick="selectPlanModalSlot('${escJsAttr(slot.id)}')" class="p-2.5 rounded-xl border text-left transition flex items-center gap-2 ${
+                on
+                  ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+              }">
+                <span class="text-base leading-none">${slot.icon}</span>
+                <span class="text-xs font-extrabold truncate">${escHtml(slot.label)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="space-y-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+        <div class="text-xs font-bold text-slate-500">3. Portionsgröße:</div>
+        ${isFitnessModeEnabled(profile) ? `
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" onclick="setPlanModalPortionMode(false)" class="py-2 px-2.5 rounded-xl text-xs font-extrabold border transition ${
+              !planModalState.lockPortion
+                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent shadow-sm'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+            }">⚖️ Automatisch</button>
+            <button type="button" onclick="setPlanModalPortionMode(true)" class="py-2 px-2.5 rounded-xl text-xs font-extrabold border transition ${
+              planModalState.lockPortion
+                ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+            }">🔒 Fest (${escHtml(multLabel)})</button>
+          </div>
+          ${planModalState.lockPortion ? `
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">Feste Menge pro Tag (Restkalorien passen sich an):</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="adjustPlanModalMultiplier(-0.25)" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-extrabold text-sm">−</button>
+                <span class="text-xs font-extrabold min-w-[38px] text-center">${escHtml(multLabel)}</span>
+                <button type="button" onclick="adjustPlanModalMultiplier(0.25)" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-extrabold text-sm">+</button>
+              </div>
+            </div>
+          ` : `
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">Portion wird automatisch an dein Tages-Kalorienziel angepasst.</div>
+          `}
+        ` : `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Anzahl Portionen pro Tag (Freier Modus):</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="adjustPlanModalMultiplier(-0.5)" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-extrabold text-sm">−</button>
+              <span class="text-xs font-extrabold min-w-[38px] text-center">${escHtml(multLabel)}</span>
+              <button type="button" onclick="adjustPlanModalMultiplier(0.5)" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-extrabold text-sm">+</button>
+            </div>
+          </div>
+        `}
+      </div>
+
+      <button type="button" onclick="confirmPlanRecipeToDays()" class="w-full py-3 px-4 rounded-xl ${allergenConflicts.length ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-600 hover:bg-brand-700'} text-white text-sm font-extrabold shadow-sm transition">
+        ${allergenConflicts.length ? '⚠️ Trotzdem einplanen: ' : '✅ Einplanen: '}${escHtml(daysSummary)} · ${escHtml(selectedSlot ? selectedSlot.label : 'Slot')}${planModalState.lockPortion ? (' (' + escHtml(multLabel) + ' 🔒)') : ''}
+      </button>
+    </div>
+  `);
+}
+
+function confirmPlanRecipeToDays() {
+  const profile = getActiveProfile();
+  if (!profile) return;
+  const dayKeys = Array.isArray(planModalState.dayKeys) && planModalState.dayKeys.length
+    ? planModalState.dayKeys
+    : [appState.selectedDay || getTodayDayKey()];
+  const slotId = planModalState.slotId || getDefaultSlotIdForRecipe(getRecipeById(planModalState.recipeId), profile);
+
+  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
+  const prevModes = JSON.parse(JSON.stringify(profile.dayModes || {}));
+  const fitnessOn = isFitnessModeEnabled(profile);
+  const opts = fitnessOn
+    ? (planModalState.lockPortion ? { multiplier: planModalState.customMultiplier || 1, isLocked: true } : { isLocked: false })
+    : { multiplier: planModalState.customMultiplier || 1, isLocked: false };
+
+  const res = assignRecipeToMultipleDays(profile, dayKeys, slotId, planModalState.recipeId, undefined, opts);
+  if (!res.ok) {
+    showToast(res.reason || 'Fehler beim Einplanen.', 'error');
+    return;
+  }
+  saveState();
+  closeModal();
+  renderApp(true);
+  const multSuffix = res.isLocked ? (' (' + String(res.multiplier).replace('.', ',') + '× 🔒)') : '';
+  const scopeText = res.count === 7
+    ? 'Ganze Woche'
+    : (res.count === 1 ? ('Am ' + res.dayLabels[0]) : (res.count + ' Tage'));
+  showUndoBar(scopeText + ' (' + res.slotLabel + ')' + multSuffix + ' eingeplant', prevPlan, profile.id, null, prevModes);
+}
+
+function openSwapModal(dayKey, mealIdx) {
+  const profile = getActiveProfile();
+  if (!profile) return;
+  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const meal = meals[mealIdx];
+  if (!meal) return;
+
+  const pool = getAllRecipes();
+  const favSet = new Set(profile.favorites || []);
+  let candidates = pool.filter(r => r.category === meal.category && isRecipeAllowed(r, profile) && r.id !== meal.recipeId);
+  if (!candidates.length) {
+    candidates = pool.filter(r => isRecipeAllowed(r, profile) && r.id !== meal.recipeId);
+  }
+
+  const favCandidates = candidates.filter(r => favSet.has(r.id));
+  const otherCandidates = candidates.filter(r => !favSet.has(r.id)).slice(0, 14);
+
+  const renderRow = (r, isFav) => `
+    <button type="button" onclick="pickSpecificSwapRecipe('${dayKey}', ${mealIdx}, '${escJsAttr(r.id)}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition hover:border-brand-500 ${
+      isFav ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20' : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40'
+    }">
+      <div class="min-w-0">
+        <div class="text-xs sm:text-sm font-extrabold truncate">${isFav ? '❤️ ' : ''}${escHtml(r.name)}</div>
+        <div class="text-[11px] text-slate-500">⏱️ ${r.prepMinutes} Min • ${r.kcal} kcal • ${r.protein}g P</div>
+      </div>
+      <span class="text-xs font-bold text-brand-600 shrink-0">Wählen</span>
+    </button>
+  `;
+
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-extrabold">🔄 Gericht tauschen (${escHtml(meal.slotLabel)})</h2>
+          <p class="text-[11px] text-slate-500">Wähle einen Favoriten oder lass neu würfeln.</p>
+        </div>
+        <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="swapMeal('${dayKey}', ${mealIdx}, false)" class="py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm">🎲 Zufällig tauschen</button>
+        <button type="button" onclick="swapMeal('${dayKey}', ${mealIdx}, true)" class="py-2.5 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold">⚡ Schnell (&lt;10 Min)</button>
+      </div>
+
+      ${favCandidates.length ? `
+        <div class="space-y-1.5">
+          <div class="text-xs font-extrabold text-rose-600 dark:text-rose-400">❤️ Deine Favoriten</div>
+          <div class="space-y-1.5">${favCandidates.map(r => renderRow(r, true)).join('')}</div>
+        </div>
+      ` : ''}
+
+      ${otherCandidates.length ? `
+        <div class="space-y-1.5">
+          <div class="text-xs font-extrabold text-slate-500">Weitere passende Ideen</div>
+          <div class="space-y-1.5">${otherCandidates.map(r => renderRow(r, false)).join('')}</div>
+        </div>
+      ` : `
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 text-center">Keine weiteren passenden Rezepte verfügbar.</div>
+      `}
+    </div>
+  `);
+}
+
+function pickSpecificSwapRecipe(dayKey, mealIdx, recipeId) {
+  const profile = getActiveProfile();
+  if (!profile) return;
+  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const current = meals[mealIdx];
+  const rec = getRecipeById(recipeId);
+  if (!current || !rec) return;
+
+  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
+  const effectiveKcal = getMensaDeductionInfo(profile).effectiveKcal;
+  current.recipeId = rec.id;
+  current.multiplier = isFitnessModeEnabled(profile) ? calcPortionMultiplier(rec, effectiveKcal * (current.share || 0.25)) : 1;
+  current.isDoublePrep = false;
+  current.fromPrevDayPrep = false;
+  current.isLocked = false;
+  current.isOut = false;
+  current.eaten = false;
+  rebalanceDayPortionsForProfile(profile, dayKey);
+  syncMealPrepAfterDayChange(profile, dayKey);
+  saveState();
+  closeModal();
+  renderApp(true);
+  showUndoBar('🔄 Getauscht: ' + rec.name, prevPlan, profile.id);
+}
+
+function openReceiptScannerModal() {
+  const hasKey = !!sanitizeApiKey(appState.apiKey || loadDedicatedApiKey());
+  if (!hasKey) {
+    openModal(`
+      <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold">📸 Kassenbon-Scanner (KI)</h2>
+          <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
+        </div>
+        <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-xs leading-relaxed text-amber-900 dark:text-amber-200 space-y-1.5">
+          <div class="font-extrabold text-sm">🔑 Gemini API-Key benötigt</div>
+          <p>Für die automatische Bilderkennung von Kassenbons hinterlege bitte deinen Gemini API-Key in den erweiterten Einstellungen. Der Rest der App läuft 100 % offline ohne Key.</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Abbrechen</button>
+          <button type="button" onclick="closeModal(); appState.profileSubTab='settings'; appState.advancedProfileOpen=true; saveState(); renderApp();" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold">Zu den API-Einstellungen →</button>
+        </div>
+      </div>
+    `);
+    return;
+  }
+
+  scannedReceiptItems = [];
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-extrabold">📸 Kassenbon / Einkauf scannen</h2>
+        <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Fotografiere deinen Kassenbon. Die KI erkennt alle Lebensmittel und ignoriert Pfand, Preise &amp; Non-Food.</p>
+
+      <label class="block w-full p-6 rounded-2xl border-2 border-dashed border-brand-400 dark:border-brand-700 bg-brand-50/50 dark:bg-brand-950/30 text-center cursor-pointer hover:bg-brand-50 transition">
+        <div class="text-3xl mb-1">🧾</div>
+        <div class="text-sm font-extrabold text-brand-700 dark:text-brand-300">Foto aufnehmen oder Bild wählen</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">JPG, PNG oder Handy-Kamera</div>
+        <input type="file" accept="image/*" capture="environment" onchange="handleReceiptImageSelect(event)" class="hidden" />
+      </label>
+
+      <div id="receipt-scan-status" class="hidden text-center py-4 space-y-2">
+        <div class="text-2xl animate-pulse">✨</div>
+        <div class="text-xs font-bold text-slate-600 dark:text-slate-300">⏳ Bon wird ausgelesen...</div>
+      </div>
+
+      <div id="receipt-scan-results" class="hidden space-y-3"></div>
+    </div>
+  `);
+}
+
+function compressImageToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Datei konnte nicht gelesen werden.'));
+    reader.onload = function(ev) {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Ungültiges Bildformat.'));
+      img.onload = function() {
+        const maxDim = 1280;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+        resolve({ base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleReceiptImageSelect(e) {
+  const inputEl = e && e.target ? e.target : null;
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById('receipt-scan-status');
+  const resultsEl = document.getElementById('receipt-scan-results');
+  if (statusEl) statusEl.classList.remove('hidden');
+  if (resultsEl) resultsEl.classList.add('hidden');
+  showAILoadingOverlay('⏳ Bon wird ausgelesen...', 'receipt');
+
+  try {
+    const { base64, mimeType } = await compressImageToBase64(file);
+    const items = await callGeminiReceiptScannerAPI(base64, mimeType);
+    hideAILoadingOverlay();
+
+    scannedReceiptItems = (Array.isArray(items) ? items : [])
+      .filter(it => it && String(it.name || '').trim().length > 0)
+      .map((it, idx) => ({
+        idx: idx,
+        name: String(it.name).trim(),
+        dept: DEPARTMENTS.includes(it.dept) ? it.dept : 'Trockenware & Konserven',
+        selected: true
+      }));
+
+    if (statusEl) statusEl.classList.add('hidden');
+    if (!resultsEl) return;
+    resultsEl.classList.remove('hidden');
+
+    if (!scannedReceiptItems.length) {
+      resultsEl.innerHTML = '<div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs text-center text-slate-500">Keine Lebensmittel erkannt. Versuch es bitte mit besserem Licht.</div>';
+      return;
+    }
+
+    resultsEl.innerHTML = `
+      <div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">✅ ${scannedReceiptItems.length} Lebensmittel erkannt – abhaken &amp; übernehmen:</div>
+      <div class="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 px-3">
+        ${scannedReceiptItems.map(it => `
+          <label class="flex items-center justify-between gap-2 py-2.5 cursor-pointer select-none">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input type="checkbox" checked onchange="if(scannedReceiptItems[${it.idx}]) scannedReceiptItems[${it.idx}].selected=this.checked" class="w-4 h-4 rounded accent-brand-600 shrink-0" />
+              <span class="text-sm font-bold truncate">${escHtml(it.name)}</span>
+            </div>
+            <span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 shrink-0">${escHtml(it.dept)}</span>
+          </label>
+        `).join('')}
+      </div>
+      <button type="button" onclick="applyScannedPantryItems()" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+        🥫 Ausgewählte in Vorrat übernehmen
+      </button>
+    `;
+  } catch (err) {
+    hideAILoadingOverlay();
+    if (typeof isGeminiAbortError === 'function' && isGeminiAbortError(err)) {
+      return;
+    }
+    const errMsg = (err && err.message) ? err.message : 'Unbekannter Scanner-Fehler.';
+    if (statusEl) statusEl.classList.add('hidden');
+    if (resultsEl) {
+      resultsEl.classList.remove('hidden');
+      resultsEl.innerHTML = '<div class="p-3 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-xs font-bold">Fehler beim Scannen: ' + escHtml(errMsg) + '</div>';
+    }
+    showToast('Scanner-Fehler: ' + errMsg, 'error');
+  } finally {
+    activeAIContext = null;
+    hideAILoadingOverlay();
+    if (inputEl) inputEl.value = '';
+  }
+}
+
+function applyScannedPantryItems() {
+  const chosen = scannedReceiptItems.filter(it => it.selected);
+  if (!chosen.length) return showToast('Bitte mindestens einen Artikel auswählen.', 'info');
+  let added = 0;
+  let updated = 0;
+  chosen.forEach(it => {
+    const existing = findPantryMatch(it.name, appState.pantry);
+    if (existing) {
+      existing.status = 'full';
+      updated++;
+    } else {
+      appState.pantry.unshift({
+        id: 'p_scan_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        name: it.name,
+        dept: it.dept,
+        status: 'full'
+      });
+      added++;
+    }
+  });
+  saveState();
+  closeModal();
+  renderApp(true);
+  showToast('🥫 Vorrat aktualisiert: ' + added + ' neu, ' + updated + ' auf "Da" gesetzt!', 'success');
+}
+
+/*************************************************************************
+ * 15. MODALS (KOCHANSICHT MIT ALLERGIE-HINWEIS, 🛒 & PICKER-INTEGRATION)
+ *************************************************************************/
+function openModal(html) {
+  const bd = document.getElementById('modal-backdrop');
+  const panel = document.getElementById('modal-panel');
+  if (!bd || !panel) return;
+  panel.innerHTML = html;
+  bd.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  const bd = document.getElementById('modal-backdrop');
+  if (bd) bd.classList.add('hidden');
+  document.body.style.overflow = '';
+  activeModalRecipe.id = null;
+  releaseScreenWakeLock();
+}
+
+function closeModalOnBackdrop(e) {
+  if (e.target && e.target.id === 'modal-backdrop') closeModal();
+}
+
+function toggleModalIngredientCheck(idx) {
+  activeModalRecipe.checkedIngs[idx] = !activeModalRecipe.checkedIngs[idx];
+  triggerHaptic(8);
+  renderRecipeModalContent();
+}
+
+function toggleModalStepCheck(idx) {
+  activeModalRecipe.checkedSteps[idx] = !activeModalRecipe.checkedSteps[idx];
+  triggerHaptic(8);
+  renderRecipeModalContent();
+}
+
+function renderRecipeModalContent() {
+  const r = getRecipeById(activeModalRecipe.id);
+  if (!r) return;
+  const profile = getActiveProfile();
+  const isFav = !!(profile && (profile.favorites || []).includes(r.id));
+  const m = activeModalRecipe.multiplier;
+  const sc = getScaledRecipeMacros(r, m);
+  const ings = getScaledIngredients(r, m, profile);
+  const isHouseholdUnits = !!(profile && profile.unitMode === 'household');
+  const allergenConflicts = profile ? getRecipeAllergenConflicts(r, profile) : [];
+  const safeId = escJsAttr(r.id);
+  const picker = profile ? recipePickerContext : null;
+
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-brand-600 dark:text-brand-400">⏱️ ${r.prepMinutes} Min • ${escHtml((r.cuisine || []).join(', '))}</div>
+          <h2 class="text-lg font-extrabold leading-snug mt-0.5 break-words">${escHtml(r.name)}</h2>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${picker ? `
+            <button type="button" onclick="closeModal(); applyPickedRecipeToSlot('${safeId}', false, ${activeModalRecipe.portionChanged ? m : 'null'})" class="px-2.5 h-9 rounded-xl ${allergenConflicts.length ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-600 hover:bg-brand-700'} text-white text-xs font-extrabold">✅ Übernehmen</button>
+          ` : `
+            <button type="button" onclick="openPlanRecipeModal('${safeId}', ${m}, ${activeModalRecipe.portionChanged ? 'true' : 'false'})" class="px-2.5 h-9 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold">📅 Einplanen</button>
+          `}
+          <button type="button" onclick="toggleFavorite('${safeId}'); renderRecipeModalContent();" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">${isFav ? '❤️' : '🤍'}</button>
+          <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
+        </div>
+      </div>
+
+      ${allergenConflicts.length ? `
+        <div class="px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 text-xs font-bold">
+          ⚠️ Allergie-Warnung: Enthält laut Profil ausgeschlossene Allergene (${escHtml(allergenConflicts.join(', '))}).
+        </div>
+      ` : ''}
+
+      ${activeModalRecipe.isDoublePrep ? `
+        <div class="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200 text-xs font-bold">
+          🍱 2× Meal-Prep aktiv: Die Zutaten unten sind die Gesamtmenge für heute + morgen!
+        </div>
+      ` : ''}
+
+      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+        <span class="text-xs font-bold text-slate-600 dark:text-slate-300">Portionsgröße:</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="adjustModalMultiplier(-0.25)" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-extrabold text-sm">−</button>
+          <span class="text-sm font-extrabold min-w-[44px] text-center">${String(m).replace('.', ',')}×</span>
+          <button type="button" onclick="adjustModalMultiplier(0.25)" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-extrabold text-sm">+</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-4 gap-2 text-center">
+        <div class="p-2 rounded-xl bg-brand-50 dark:bg-brand-950/50"><div class="text-sm font-extrabold text-brand-700 dark:text-brand-300">${sc.kcal}</div><div class="text-[10px] text-slate-500">kcal</div></div>
+        <div class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50"><div class="text-sm font-extrabold text-emerald-700 dark:text-emerald-300">${sc.protein}g</div><div class="text-[10px] text-slate-500">Protein</div></div>
+        <div class="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/50"><div class="text-sm font-extrabold text-amber-700 dark:text-amber-300">${sc.carbs}g</div><div class="text-[10px] text-slate-500">Carbs</div></div>
+        <div class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50"><div class="text-sm font-extrabold text-indigo-700 dark:text-indigo-300">${sc.fat}g</div><div class="text-[10px] text-slate-500">Fett</div></div>
+      </div>
+
+      <div class="space-y-1.5">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Zutaten (${String(m).replace('.', ',')}×${isHouseholdUnits ? ' • 🥄 TL/EL' : ''} • 🛒 = fehlt im Vorrat)</h3>
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 px-3">
+          ${ings.map((ing, idx) => {
+            const done = !!activeModalRecipe.checkedIngs[idx];
+            const inPantry = isIngredientAvailableInPantry(ing.name);
+            return `
+              <button type="button" onclick="toggleModalIngredientCheck(${idx})" class="w-full py-2.5 flex items-center justify-between gap-2 text-sm text-left transition ${done ? 'opacity-50 line-through' : ''}">
+                <span class="flex items-center gap-2 min-w-0">
+                  <span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 ${done ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 dark:border-slate-600'}">${done ? '✓' : ''}</span>
+                  <span class="font-medium break-words">${escHtml(ing.name)}</span>
+                  ${!inPantry ? '<span title="Fehlt im Vorrat" class="text-[11px] shrink-0">🛒</span>' : ''}
+                </span>
+                <span class="font-extrabold shrink-0">${escHtml(ing.displayAmount)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Zubereitung (zum Abhaken tippen)</h3>
+        <div class="space-y-1.5">
+          ${r.steps.map((step, i) => {
+            const done = !!activeModalRecipe.checkedSteps[i];
+            return `
+              <button type="button" onclick="toggleModalStepCheck(${i})" class="w-full flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-left transition select-none ${done ? 'opacity-50 line-through' : ''}">
+                <span class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 ${done ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 dark:border-slate-600'}">${done ? '✓' : ''}</span>
+                <span class="text-xs sm:text-sm leading-relaxed"><strong>${i + 1}.</strong> ${escHtml(step)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+  `);
+}
+
+function openRecipeModal(recipeId, multiplier, isDoublePrep) {
+  activeModalRecipe = {
+    id: recipeId,
+    multiplier: Math.max(0.25, Number(multiplier) || 1),
+    isDoublePrep: !!isDoublePrep,
+    portionChanged: false,
+    checkedIngs: {},
+    checkedSteps: {}
+  };
+  renderRecipeModalContent();
+  requestScreenWakeLock();
+}
+
+function adjustModalMultiplier(delta) {
+  const next = Math.round((activeModalRecipe.multiplier + delta) * 4) / 4;
+  activeModalRecipe.multiplier = Math.max(0.5, Math.min(12, next));
+  activeModalRecipe.portionChanged = true;
+  renderRecipeModalContent();
+}
+
+function openProfileSwitcherModal() {
+  const active = getActiveProfile();
+  const activeId = active ? active.id : null;
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-extrabold">👤 Profil wechseln</h2>
+        <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
+      </div>
+      ${appState.profiles.length === 0 ? `
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-center space-y-2 text-xs text-slate-500">
+          <div>Aktuell ist noch kein Profil angelegt.</div>
+          <button type="button" onclick="loadDemoDataFromCleanState()" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold">Beispieldaten laden</button>
+        </div>
+      ` : `
+        <div class="space-y-2">
+          ${appState.profiles.map(p => {
+            const slotCount = getActiveSlotDefs(p).length;
+            return `
+              <button type="button" onclick="switchProfile('${escJsAttr(p.id)}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition ${
+                p.id === activeId ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }">
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold truncate">${escHtml(p.name)}</div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${isFitnessModeEnabled(p) ? (p.kcalTarget + ' kcal') : 'Frei planen'} • ${slotCount} Slots • ${escHtml(p.supermarket)}</div>
+                </div>
+                ${p.id === activeId ? '<span class="text-brand-600 dark:text-brand-400 font-bold text-xs shrink-0">✓ Aktiv</span>' : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `}
+      <button type="button" onclick="openNewProfileModal()" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">+ Neues Profil anlegen</button>
+    </div>
+  `);
+}

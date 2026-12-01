@@ -1,12 +1,15 @@
 'use strict';
 
-const CACHE_NAME = 'prepflow-cache-v1.5.1';
+const CACHE_NAME = 'prepflow-cache-v2.0.0';
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
+  './data.js',
   './logic.js',
-  './ui.js',
+  './ai.js',
+  './ui-modals.js',
+  './ui-views.js',
   './recipes.json',
   './manifest.json'
 ];
