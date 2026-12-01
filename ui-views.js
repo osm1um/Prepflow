@@ -14,6 +14,8 @@ let undoTimer = null;
 let aiChefFeedback = null;
 let recipePickerContext = null; // { dayKey, slotId, slotLabel, dayLabel }
 let savedRecipeFilterBeforePicker = null;
+let pantrySearchQuery = '';
+let pantryStatusFilter = 'all'; // 'all' | 'restock' | 'have'
 
 /*************************************************************************
  * 4. UNDO-BALKEN (6 SEKUNDEN RÜCKGÄNGIG, INKL. BLACKLIST & DAYMODES)
@@ -146,9 +148,7 @@ function dismissWelcomeBanner() {
 }
 
 function startFromWelcomeBanner() {
-  resetAppForGuidedSetup();
-  renderApp(true);
-  openSetupWizardModal({ isFirstStart: true });
+  openSetupWizardModal({ isFirstStart: true, resetOnFinish: true });
 }
 
 function startPresetFromCleanState(presetId) {
@@ -307,20 +307,17 @@ function renderPlannerTab(profile, skipAnim) {
   const allowedCount = getAllRecipes().filter(r => isRecipeAllowed(r, profile)).length;
 
   return `
-    <div class="space-y-4 ${skipAnim ? '' : 'animate-in'}">
+    <div class="space-y-3.5 ${skipAnim ? '' : 'animate-in'}">
       ${renderWelcomeBanner()}
 
-      <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 class="text-base font-extrabold">📅 Dein Wochen-Zeitplaner</h1>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Tag wählen • Auf Zeit-Badge tippen zum Wechseln</p>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button type="button" onclick="toggleShowAllDays()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold min-h-[38px]">
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h1 class="text-sm sm:text-base font-extrabold truncate">📅 Wochenplan</h1>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="toggleShowAllDays()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold min-h-[36px]">
               ${appState.showAllDays ? '1 Tag' : 'Alle 7'}
             </button>
-            <button type="button" id="action-btn-remix-week" onclick="handleTwoClickAction('remix-week', this)" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm min-h-[38px] transition">
+            <button type="button" id="action-btn-remix-week" onclick="handleTwoClickAction('remix-week', this)" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm min-h-[36px] transition">
               🎲 Woche mixen
             </button>
           </div>
@@ -333,20 +330,17 @@ function renderPlannerTab(profile, skipAnim) {
             const active = !appState.showAllDays && dayKey === d.key;
             const isToday = d.key === todayKey;
             return `
-              <div class="flex flex-col gap-1 min-w-0">
-                <button type="button" onclick="selectDay('${d.key}')" class="relative w-full py-1.5 rounded-xl text-center font-extrabold text-xs transition border ${
-                  active
-                    ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
-                    : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200/70 dark:border-slate-700/70'
-                }">
-                  ${d.short}
-                  ${isToday ? `<span title="Heute" class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : 'bg-brand-500'}"></span>` : ''}
-                </button>
-                <button type="button" onclick="cycleDayMode('${d.key}')" title="${d.label}: ${tm.label}" class="w-full py-1.5 px-0.5 rounded-xl text-center border text-[10px] font-bold leading-tight transition active:scale-95 ${tm.color}">
-                  <div class="text-xs leading-none">${tm.icon}</div>
-                  <div class="truncate mt-0.5">${tm.short}</div>
-                </button>
-              </div>
+              <button type="button" onclick="selectDay('${d.key}')" title="${d.label}: ${tm.label}" class="relative py-2 px-0.5 rounded-xl text-center transition border flex flex-col items-center justify-center gap-0.5 min-h-[50px] active:scale-95 ${
+                active
+                  ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+                  : (mode === 'out'
+                      ? 'bg-slate-100/90 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 border-slate-200/70 dark:border-slate-800'
+                      : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200/70 dark:border-slate-700/70')
+              }">
+                <span class="text-xs font-extrabold leading-none">${d.short}</span>
+                <span class="text-xs leading-none mt-0.5">${tm.icon}</span>
+                ${isToday ? `<span title="Heute" class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : 'bg-brand-500'}"></span>` : ''}
+              </button>
             `;
           }).join('')}
         </div>
@@ -373,23 +367,24 @@ function renderSingleDayView(profile, dayKey, dayMacros, targets, pct, allowedCo
   const dayObj = DAYS.find(d => d.key === dayKey) || DAYS[0];
   const isToday = dayKey === getTodayDayKey();
   const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+  const tm = TIME_MODES[mode] || TIME_MODES.normal;
   const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const fitnessOn = isFitnessModeEnabled(profile);
+  const fmtNum = (n) => Number(n || 0).toLocaleString('de-DE');
 
   return `
     <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 min-w-0">
           <h2 class="text-base font-extrabold">${dayObj.label}</h2>
           ${isToday ? '<span class="px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-[10px] font-extrabold">Heute</span>' : ''}
         </div>
-        <div class="flex flex-wrap items-center gap-1">
-          ${Object.entries(TIME_MODES).map(([k, v]) => `
-            <button type="button" onclick="setDayMode('${dayKey}', '${k}')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
-              mode === k ? v.color + ' ring-1 ring-current' : 'bg-slate-50 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'
-            }">${v.icon} ${v.short}</button>
-          `).join('')}
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="openDayTimeModeModal('${dayKey}')" class="px-2.5 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 min-h-[36px] ${tm.color}">
+            ${tm.icon} ${tm.label} <span class="opacity-70">▾</span>
+          </button>
           ${mode !== 'out' && meals.length > 0 ? `
-            <button type="button" id="action-btn-remix-day" onclick="handleTwoClickAction('remix-day', this, '${dayKey}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold transition" title="Tag neu würfeln (fixierte bleiben)">
+            <button type="button" id="action-btn-remix-day" onclick="handleTwoClickAction('remix-day', this, '${dayKey}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold transition min-h-[36px]" title="Tag neu würfeln (fixierte bleiben)">
               🎲 Tag
             </button>
           ` : ''}
@@ -400,43 +395,34 @@ function renderSingleDayView(profile, dayKey, dayMacros, targets, pct, allowedCo
         <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-center space-y-1.5">
           <div class="text-3xl">🍽️</div>
           <div class="text-sm font-extrabold">Ganzer Tag Auswärts / Frei</div>
-          <p class="text-xs text-slate-500">Für ${dayObj.label} wird nichts auf die Einkaufsliste gesetzt.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Für ${dayObj.label} wird nichts auf die Einkaufsliste gesetzt.</p>
         </div>
       ` : (meals.length === 0 ? `
         <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-center space-y-3">
           <div class="text-3xl">📅</div>
           <div class="text-sm font-extrabold">Noch keine Mahlzeiten für ${dayObj.label}</div>
-          <p class="text-xs text-slate-500">${allowedCount === 0 ? 'Bitte passe zuerst deine Allergien/Blacklist an.' : 'Starte mit einem Tipp deinen neuen Wochenplan.'}</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">${allowedCount === 0 ? 'Bitte passe zuerst deine Allergien/Blacklist an.' : 'Starte mit einem Tipp deinen neuen Wochenplan.'}</p>
           ${allowedCount > 0 ? `<button type="button" onclick="executeRemixWeek()" class="px-4 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shadow-sm">✨ Woche jetzt planen</button>` : ''}
         </div>
       ` : `
-        ${isFitnessModeEnabled(profile) ? `
-          ${targets.deductedKcal > 0 ? `
-            <div class="px-3 py-1.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/50 text-[11px] text-amber-800 dark:text-amber-300 font-semibold">
-              🎓 Mensa/Auswärts aktiv: −${targets.deductedKcal} kcal berücksichtigt → Plan-Ziel <strong>${targets.kcal} kcal</strong> (von ${targets.fullKcal} kcal)
+        ${fitnessOn ? `
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-2">
+            <div class="flex items-baseline justify-between gap-2">
+              <div class="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                ${fmtNum(dayMacros.kcal)} <span class="font-semibold text-slate-500 dark:text-slate-400">/ ${fmtNum(targets.kcal)} kcal</span>
+              </div>
+              ${targets.deductedKcal > 0
+                ? `<span class="text-[11px] font-bold text-amber-700 dark:text-amber-300">🍽️ −${targets.deductedKcal} Puffer</span>`
+                : `<span class="text-[11px] font-bold text-brand-700 dark:text-brand-300">${pct(dayMacros.kcal, targets.kcal)} %</span>`
+              }
             </div>
-          ` : ''}
-
-          <div class="grid grid-cols-4 gap-2 text-center">
-            <div class="p-2 rounded-xl bg-brand-50 dark:bg-brand-950/40">
-              <div class="text-xs sm:text-sm font-extrabold text-brand-700 dark:text-brand-300">${dayMacros.kcal}</div>
-              <div class="text-[10px] text-slate-500">/${targets.kcal} kcal</div>
-              <div class="h-1 mt-1 rounded-full bg-brand-200/60 dark:bg-brand-900 overflow-hidden"><div class="h-full bg-brand-600" style="width:${pct(dayMacros.kcal, targets.kcal)}%"></div></div>
+            <div class="w-full h-2 rounded-full bg-slate-200/80 dark:bg-slate-700 overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-brand-500 to-emerald-500 rounded-full transition-all duration-300" style="width:${pct(dayMacros.kcal, targets.kcal)}%"></div>
             </div>
-            <div class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40">
-              <div class="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300">${dayMacros.protein}g</div>
-              <div class="text-[10px] text-slate-500">/${targets.protein}g P</div>
-              <div class="h-1 mt-1 rounded-full bg-emerald-200/60 dark:bg-emerald-900 overflow-hidden"><div class="h-full bg-emerald-600" style="width:${pct(dayMacros.protein, targets.protein)}%"></div></div>
-            </div>
-            <div class="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40">
-              <div class="text-xs sm:text-sm font-extrabold text-amber-700 dark:text-amber-300">${dayMacros.carbs}g</div>
-              <div class="text-[10px] text-slate-500">/${targets.carbs}g C</div>
-              <div class="h-1 mt-1 rounded-full bg-amber-200/60 dark:bg-amber-900 overflow-hidden"><div class="h-full bg-amber-500" style="width:${pct(dayMacros.carbs, targets.carbs)}%"></div></div>
-            </div>
-            <div class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40">
-              <div class="text-xs sm:text-sm font-extrabold text-indigo-700 dark:text-indigo-300">${dayMacros.fat}g</div>
-              <div class="text-[10px] text-slate-500">/${targets.fat}g F</div>
-              <div class="h-1 mt-1 rounded-full bg-indigo-200/60 dark:bg-indigo-900 overflow-hidden"><div class="h-full bg-indigo-500" style="width:${pct(dayMacros.fat, targets.fat)}%"></div></div>
+            <div class="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              <span><strong class="text-emerald-700 dark:text-emerald-400">P</strong> ${dayMacros.protein}/${targets.protein}g</span>
+              <span><strong class="text-amber-700 dark:text-amber-400">C</strong> ${dayMacros.carbs}/${targets.carbs}g</span>
+              <span><strong class="text-indigo-700 dark:text-indigo-400">F</strong> ${dayMacros.fat}/${targets.fat}g</span>
             </div>
           </div>
         ` : ''}
@@ -452,12 +438,12 @@ function renderSingleDayView(profile, dayKey, dayMacros, targets, pct, allowedCo
 function renderMealCard(profile, dayKey, meal, idx) {
   if (meal.isOut) {
     return `
-      <article class="p-3 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/30 flex items-center justify-between gap-2">
+      <article class="p-3.5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/30 flex items-center justify-between gap-2">
         <div class="min-w-0">
-          <div class="text-[11px] font-bold text-slate-400">${escHtml(meal.slotLabel)}</div>
-          <div class="text-xs sm:text-sm font-extrabold text-slate-500 dark:text-slate-400">🍽️ Auswärts / Mensa (nicht auf Einkaufsliste)</div>
+          <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${escHtml(meal.slotLabel)}</div>
+          <div class="text-xs sm:text-sm font-extrabold text-slate-600 dark:text-slate-300">🍽️ Auswärts / Mensa (nicht auf Einkaufsliste)</div>
         </div>
-        <button type="button" onclick="toggleMealOut('${dayKey}', ${idx})" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold shrink-0 min-h-[38px]">
+        <button type="button" onclick="toggleMealOut('${dayKey}', ${idx})" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold shrink-0 min-h-[40px]">
           ↩️ Doch kochen
         </button>
       </article>
@@ -468,23 +454,21 @@ function renderMealCard(profile, dayKey, meal, idx) {
   if (!r) return '';
   const sc = getScaledRecipeMacros(r, meal.multiplier);
   const isFav = (profile.favorites || []).includes(r.id);
-  const canPrep = dayKey !== 'sun';
   const eaten = !!meal.eaten;
   const locked = !!meal.isLocked;
+  const fitnessOn = isFitnessModeEnabled(profile);
   const cookMult = meal.isDoublePrep ? (meal.multiplier * 2) : meal.multiplier;
   const allergenConflicts = getRecipeAllergenConflicts(r, profile);
   const safeId = escJsAttr(r.id);
-  const safeSlotId = escJsAttr(meal.slotId);
-  const safeSlotLabel = escJsAttr(meal.slotLabel);
 
   return `
-    <article class="p-3.5 rounded-2xl border transition space-y-2.5 ${
+    <article class="p-3.5 rounded-2xl border transition space-y-3 ${
       eaten
         ? 'border-emerald-300/80 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 opacity-80'
         : (allergenConflicts.length
             ? 'border-red-300 dark:border-red-800 bg-red-50/30 dark:bg-red-950/20'
             : (locked
-                ? 'border-amber-300 dark:border-amber-700/80 bg-amber-50/30 dark:bg-amber-950/15'
+                ? 'border-amber-300 dark:border-amber-700/80 bg-amber-50/25 dark:bg-amber-950/15'
                 : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40'))
     }">
       <div class="flex items-start justify-between gap-2">
@@ -494,53 +478,43 @@ function renderMealCard(profile, dayKey, meal, idx) {
             <span>•</span>
             <span>⏱️ ${r.prepMinutes} Min</span>
             <span>•</span>
-            <span>${String(meal.multiplier).replace('.', ',')}× Portion${locked ? ' (fest)' : ''}</span>
-            ${locked ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">🔒 Fixiert</span>' : ''}
-            ${meal.isDoublePrep ? '<span class="px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">🍱 2× Prep</span>' : ''}
-            ${meal.fromPrevDayPrep ? '<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">♻️ Vortag-Prep</span>' : ''}
+            <span class="text-brand-600 dark:text-brand-400">Rezept ›</span>
+            ${meal.isDoublePrep ? '<span class="px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">🍱 +Morgen</span>' : ''}
+            ${meal.fromPrevDayPrep ? '<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">♻️ Reste von gestern</span>' : ''}
             ${allergenConflicts.length ? `<span class="px-1.5 py-0.5 rounded-md bg-red-600 text-white">⚠️ ${escHtml(allergenConflicts.join(', '))}</span>` : ''}
           </div>
-          <h3 class="text-sm sm:text-base font-extrabold leading-snug mt-0.5 break-words ${eaten ? 'line-through text-slate-400' : 'text-slate-900 dark:text-white'}">${escHtml(r.name)}</h3>
-          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            <strong>${sc.kcal} kcal</strong> • ${sc.protein}g P • ${sc.carbs}g C • ${sc.fat}g F
-          </div>
+          <h3 class="text-sm sm:text-base font-extrabold leading-snug mt-0.5 break-words ${eaten ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'}">${escHtml(r.name)}</h3>
+          ${fitnessOn ? `
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              <strong>${sc.kcal} kcal</strong> • ${sc.protein}g P • ${sc.carbs}g C • ${sc.fat}g F
+            </div>
+          ` : ''}
         </div>
-        <button type="button" onclick="openRecipeModal('${safeId}', ${cookMult}, ${!!meal.isDoublePrep})" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold shrink-0 min-h-[40px]">
-          📖 Kochen
-        </button>
+        <button type="button" onclick="event.stopPropagation(); toggleFavorite('${safeId}')" title="${isFav ? 'Aus Favoriten entfernen' : 'Als Favorit merken'}" aria-label="Favorit umschalten" class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition active:scale-90 ${
+          isFav ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-700/60'
+        }">${isFav ? '❤️' : '🤍'}</button>
       </div>
 
-      <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-        <button type="button" onclick="toggleMealEaten('${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
-          eaten ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
-        }">${eaten ? '✅ Gegessen' : '○ Gegessen'}</button>
-        <button type="button" onclick="openSwapModal('${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold min-h-[34px]">🔄 Tauschen</button>
-        <button type="button" onclick="startRecipePickerForSlot('${dayKey}', '${safeSlotId}', '${safeSlotLabel}')" class="px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 text-[11px] font-bold min-h-[34px]">📖 Wählen</button>
-        <div class="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden min-h-[34px]">
-          <button type="button" onclick="stepMealPortion('${dayKey}', ${idx}, -1)" aria-label="Portion verringern" class="px-2.5 py-1.5 text-xs font-extrabold hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">−</button>
-          <span class="px-1.5 text-[11px] font-extrabold text-brand-700 dark:text-brand-300 select-none">${String(meal.multiplier).replace('.', ',')}×</span>
-          <button type="button" onclick="stepMealPortion('${dayKey}', ${idx}, 1)" aria-label="Portion erhöhen" class="px-2.5 py-1.5 text-xs font-extrabold hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">+</button>
+      <div class="flex items-center gap-1.5 pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
+        <button type="button" onclick="toggleMealEaten('${dayKey}', ${idx})" aria-label="${eaten ? 'Als nicht gegessen markieren' : 'Als gegessen markieren'}" title="${eaten ? 'Gegessen' : 'Als gegessen abhaken'}" class="w-10 h-10 rounded-xl border text-sm font-extrabold flex items-center justify-center shrink-0 transition active:scale-95 ${
+          eaten ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+        }">${eaten ? '✅' : '○'}</button>
+
+        <div class="inline-flex items-center rounded-xl border bg-white dark:bg-slate-900 overflow-hidden min-h-[40px] shrink-0 ${
+          locked ? 'border-amber-400 dark:border-amber-600' : 'border-slate-200 dark:border-slate-700'
+        }">
+          <button type="button" onclick="stepMealPortion('${dayKey}', ${idx}, -1)" aria-label="Portion verringern" class="w-9 h-10 flex items-center justify-center text-sm font-extrabold hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">−</button>
+          <span class="px-1.5 text-xs font-extrabold text-brand-700 dark:text-brand-300 select-none whitespace-nowrap">${String(meal.multiplier).replace('.', ',')}×${(fitnessOn && locked) ? ' 🔒' : ''}</span>
+          <button type="button" onclick="stepMealPortion('${dayKey}', ${idx}, 1)" aria-label="Portion erhöhen" class="w-9 h-10 flex items-center justify-center text-sm font-extrabold hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">+</button>
         </div>
-        <button type="button" onclick="toggleMealOut('${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold min-h-[34px]">🍽️ Auswärts</button>
-        ${isFitnessModeEnabled(profile) ? `
-          <button type="button" onclick="setMealFullPortion('${dayKey}', ${idx})" title="${(locked && meal.multiplier === 1) ? 'Wieder automatisch an Tageskalorien anpassen' : 'Auf genau 1× Original-Rezept feststellen (Restkalorien gehen auf die anderen Mahlzeiten)'}" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
-            (locked && meal.multiplier === 1)
-              ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
-              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
-          }">${(locked && meal.multiplier === 1) ? '📐 1× fest · Auto' : '📐 Original (1×)'}</button>
-        ` : ''}
-        <button type="button" onclick="toggleMealLock('${dayKey}', ${idx})" title="Fixieren (Portion &amp; Gericht bleiben beim Neu-Mixen erhalten)" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
-          locked ? 'bg-amber-500 text-white border-amber-500' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
-        }">${locked ? '🔒' : '🔓'}</button>
-        ${canPrep ? `
-          <button type="button" onclick="toggleMealPrep('${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
-            meal.isDoublePrep ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
-          }">🍱 ${meal.isDoublePrep ? '2×' : 'Prep'}</button>
-        ` : ''}
-        <button type="button" onclick="toggleFavorite('${safeId}')" title="Als Favorit merken" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
-          isFav ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border-rose-300 dark:border-rose-800' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
-        }">${isFav ? '❤️' : '🤍'}</button>
-        <button type="button" onclick="blockRecipe('${safeId}', '${dayKey}', ${idx})" class="ml-auto px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-500 hover:text-red-600 min-h-[34px]" title="Nie wieder vorschlagen">🚫</button>
+
+        <button type="button" onclick="openSwapModal('${dayKey}', ${idx})" class="flex-1 min-h-[40px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-xs font-bold flex items-center justify-center gap-1 transition active:scale-[0.98]">
+          <span>🔄</span><span>Tauschen</span>
+        </button>
+
+        <button type="button" onclick="openMealActionsModal('${dayKey}', ${idx})" aria-label="Weitere Aktionen" title="Weitere Aktionen" class="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-slate-400 text-base font-extrabold flex items-center justify-center shrink-0 transition active:scale-95">
+          ⋯
+        </button>
       </div>
     </article>
   `;
@@ -548,6 +522,7 @@ function renderMealCard(profile, dayKey, meal, idx) {
 
 function renderAllDaysView(profile) {
   const todayKey = getTodayDayKey();
+  const fitnessOn = isFitnessModeEnabled(profile);
   return `
     <div class="space-y-3">
       ${DAYS.map(d => {
@@ -562,26 +537,26 @@ function renderAllDaysView(profile) {
                 ${d.label} ${d.key === todayKey ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300">Heute</span>' : ''}
               </button>
               <div class="flex items-center gap-2 text-[11px]">
-                ${mode !== 'out' && meals.length ? `<span class="font-bold text-slate-500">${macros.kcal} kcal • ${macros.protein}g P</span>` : ''}
+                ${(fitnessOn && mode !== 'out' && meals.length) ? `<span class="font-bold text-slate-500 dark:text-slate-400">${macros.kcal} kcal • ${macros.protein}g P</span>` : ''}
                 <span class="px-2 py-0.5 rounded-lg font-bold border ${tm.color}">${tm.icon} ${tm.short}</span>
               </div>
             </div>
             ${mode === 'out'
-              ? `<div class="text-xs text-slate-400">🍽️ Auswärts / Frei</div>`
+              ? `<div class="text-xs text-slate-500 dark:text-slate-400">🍽️ Auswärts / Frei</div>`
               : (!meals.length
-                  ? `<div class="text-xs text-slate-400">Noch nicht geplant</div>`
+                  ? `<div class="text-xs text-slate-500 dark:text-slate-400">Noch nicht geplant</div>`
                   : `<div class="divide-y divide-slate-100 dark:divide-slate-800">
                       ${meals.map(m => {
                         if (m.isOut) {
-                          return `<div class="py-1.5 flex items-center justify-between gap-2 text-xs text-slate-400"><span><strong>${escHtml(m.slotLabel)}:</strong> 🍽️ Auswärts</span></div>`;
+                          return `<div class="py-1.5 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400"><span><strong>${escHtml(m.slotLabel)}:</strong> 🍽️ Auswärts</span></div>`;
                         }
                         const r = getRecipeById(m.recipeId);
                         if (!r) return '';
                         const cookMult = m.isDoublePrep ? (m.multiplier * 2) : m.multiplier;
                         return `
                           <div onclick="openRecipeModal('${escJsAttr(r.id)}', ${cookMult}, ${!!m.isDoublePrep})" class="py-1.5 flex items-center justify-between gap-2 cursor-pointer text-xs">
-                            <span class="truncate ${m.eaten ? 'line-through text-slate-400' : ''}"><strong class="text-brand-600 dark:text-brand-400">${escHtml(m.slotLabel)}:</strong> ${m.isLocked ? '🔒 ' : ''}${escHtml(r.name)}</span>
-                            <span class="text-slate-400 shrink-0">${r.prepMinutes}m</span>
+                            <span class="truncate ${m.eaten ? 'line-through text-slate-500 dark:text-slate-400' : ''}"><strong class="text-brand-600 dark:text-brand-400">${escHtml(m.slotLabel)}:</strong> ${m.isLocked ? '🔒 ' : ''}${escHtml(r.name)}</span>
+                            <span class="text-slate-500 dark:text-slate-400 shrink-0">${r.prepMinutes}m</span>
                           </div>
                         `;
                       }).join('')}
@@ -761,6 +736,7 @@ function setDayMode(dayKey, mode) {
   profile.dayModes[dayKey] = mode;
   profile.weekPlan[dayKey] = buildDayPlanForProfile(profile, dayKey, getAllRecipes(), false, true);
   syncMealPrepAfterDayChange(profile, dayKey);
+  pruneOrphanedShoppingChecks(profile);
   saveState();
   renderApp(true);
 }
@@ -794,6 +770,7 @@ function executeRemixWeek() {
   profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
   profile.checkedShopping = {};
   profile.shopSyncMeta = {};
+  profile.shopForceBuy = {};
   saveState();
   renderApp(true);
   showToast('✨ Woche neu gemixt (fixierte 🔒 blieben erhalten)!', 'success');
@@ -929,6 +906,7 @@ function toggleMealEaten(dayKey, mealIdx) {
 function toggleMealPrep(dayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
+  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
   const res = toggleMealPrepOnProfile(profile, dayKey, mealIdx);
   if (!res.ok) {
     showToast(res.reason, 'info');
@@ -936,7 +914,11 @@ function toggleMealPrep(dayKey, mealIdx) {
   }
   saveState();
   renderApp(true);
-  showToast(res.active ? ('🍱 2× Portion! Übernommen für ' + res.nextDayLabel) : 'Meal-Prep deaktiviert.', 'success');
+  showUndoBar(
+    res.active ? ('🍱 2× Prep für ' + res.nextDayLabel + ' aktiviert') : 'Meal-Prep deaktiviert',
+    prevPlan,
+    profile.id
+  );
 }
 
 function toggleFavorite(recipeId) {
@@ -1026,7 +1008,7 @@ function renderShoppingTab(profile, shopData, skipAnim) {
           <div class="flex flex-wrap gap-1.5">
             <button type="button" onclick="toggleShopHideChecked()" class="px-3 py-2 rounded-xl text-xs font-bold border min-h-[38px] ${
               hideChecked ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
-            }">${hideChecked ? '👁️ Alle' : '✓ Offene'}</button>
+            }">${hideChecked ? '👁️ Abgehakte zeigen' : '✓ Abgehakte ausblenden'}</button>
             <button type="button" onclick="copyShoppingListWhatsApp()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm min-h-[38px]">
               📋 Liste kopieren
             </button>
@@ -1059,10 +1041,13 @@ function renderShoppingTab(profile, shopData, skipAnim) {
       </section>
 
       ${allChecked ? `
-        <section class="p-6 rounded-2xl bg-gradient-to-br from-emerald-50 to-brand-50 dark:from-emerald-950/50 dark:to-brand-950/40 border border-emerald-200 dark:border-emerald-800 text-center space-y-2 animate-in">
+        <section class="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-emerald-50 to-brand-50 dark:from-emerald-950/50 dark:to-brand-950/40 border border-emerald-200 dark:border-emerald-800 text-center space-y-3 animate-in">
           <div class="text-4xl">🎉</div>
           <div class="text-base font-extrabold text-emerald-800 dark:text-emerald-200">Alles eingekauft!</div>
           <p class="text-xs text-emerald-700/90 dark:text-emerald-300/90">Alle ${total} Artikel liegen im Wagen. Du kannst jetzt ab zur Kasse!</p>
+          <button type="button" onclick="finishShoppingTrip()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-extrabold shadow-md min-h-[44px]">
+            ✅ Einkauf abschließen &amp; Vorrat updaten
+          </button>
         </section>
       ` : ''}
 
@@ -1114,10 +1099,27 @@ function renderShoppingTab(profile, shopData, skipAnim) {
           <summary class="font-extrabold text-emerald-800 dark:text-emerald-300 cursor-pointer">
             ✅ ${shopData.deducted.length} Zutaten bereits im Vorratsschrank (abgezogen)
           </summary>
+          <p class="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 mt-1.5">Antippen, falls du eine Zutat für diesen Einkauf doch mitnehmen willst:</p>
           <div class="mt-2 flex flex-wrap gap-1.5">
-            ${shopData.deducted.map(d => `<span class="px-2 py-1 rounded-lg bg-white/80 dark:bg-slate-900/70 text-[11px] font-semibold">${escHtml(d.name)} (${escHtml(d.displayAmount)})</span>`).join('')}
+            ${shopData.deducted.map(d => `
+              <button type="button" data-shop-key="${escHtml(d.key)}" data-shop-name="${escHtml(d.name)}" onclick="forceBuyShopItemByEl(this)" class="px-2.5 py-1.5 rounded-lg bg-white/90 hover:bg-white dark:bg-slate-900/80 dark:hover:bg-slate-800 border border-emerald-200/80 dark:border-emerald-800 text-[11px] font-bold text-emerald-900 dark:text-emerald-200 transition active:scale-95">
+                + ${escHtml(d.name)} (${escHtml(d.displayAmount)})
+              </button>
+            `).join('')}
           </div>
         </details>
+      ` : ''}
+
+      ${(doneCount > 0 && !allChecked) ? `
+        <div class="h-16"></div>
+        <div class="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[92%] max-w-md pointer-events-auto">
+          <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-brand-200 dark:border-brand-800 shadow-xl">
+            <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200 pl-1">🛒 ${doneCount}/${total} im Wagen</span>
+            <button type="button" onclick="finishShoppingTrip()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shadow-sm min-h-[38px] shrink-0">
+              ✅ Einkauf abschließen
+            </button>
+          </div>
+        </div>
       ` : ''}
     </div>
   `;
@@ -1131,9 +1133,9 @@ function renderShopItemRow(it, checked) {
           checked ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 dark:border-slate-600'
         }">${checked ? '✓' : ''}</span>
         <div class="min-w-0">
-          <div class="text-sm font-bold break-words transition ${checked ? 'line-through text-slate-400' : ''}">${escHtml(it.name)}</div>
+          <div class="text-sm font-bold break-words transition ${checked ? 'line-through text-slate-500 dark:text-slate-400' : ''}">${escHtml(it.name)}</div>
           ${(it.packHint || it.pantryWarning) ? `
-            <div class="text-[11px] text-slate-400 flex flex-wrap gap-1.5">
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap gap-1.5">
               ${it.packHint ? `<span>${escHtml(it.packHint)}</span>` : ''}
               ${it.pantryWarning ? `<span class="text-amber-600 dark:text-amber-400 font-bold">• ${escHtml(it.pantryWarning)}</span>` : ''}
             </div>
@@ -1141,11 +1143,24 @@ function renderShopItemRow(it, checked) {
         </div>
       </button>
       <div class="flex items-center gap-1.5 shrink-0">
-        <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 ${checked ? 'text-slate-400' : ''}">${escHtml(it.displayAmount)}</span>
-        ${it.isCustom ? `<button type="button" data-custom-id="${escHtml(it.customId)}" onclick="deleteCustomShopItemByEl(this)" class="p-2 text-slate-400 hover:text-red-500 text-xs">✕</button>` : ''}
+        <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 ${checked ? 'text-slate-500 dark:text-slate-400' : ''}">${escHtml(it.displayAmount)}</span>
+        ${it.isCustom ? `<button type="button" data-custom-id="${escHtml(it.customId)}" onclick="deleteCustomShopItemByEl(this)" class="p-2 text-slate-500 dark:text-slate-400 hover:text-red-500 text-xs">✕</button>` : ''}
       </div>
     </div>
   `;
+}
+
+function forceBuyShopItemByEl(el) {
+  const key = el.getAttribute('data-shop-key');
+  const name = el.getAttribute('data-shop-name') || 'Zutat';
+  const profile = getActiveProfile();
+  if (!key || !profile) return;
+  if (!profile.shopForceBuy || typeof profile.shopForceBuy !== 'object') profile.shopForceBuy = {};
+  profile.shopForceBuy[key] = true;
+  triggerHaptic(10);
+  saveState();
+  renderApp(true);
+  showToast('🛒 ' + name + ' wieder auf die Einkaufsliste gesetzt', 'info', 1800);
 }
 
 function toggleShopItemByEl(el) {
@@ -1200,7 +1215,7 @@ function addCustomShopItem(e) {
   const val = (input && input.value || '').trim();
   const profile = getActiveProfile();
   if (!val || !profile) return;
-  profile.customShoppingItems.unshift({ id: String(Date.now()), name: val, amount: '1×', dept: 'Gewürze & Sonstiges' });
+  profile.customShoppingItems.unshift({ id: String(Date.now()), name: val, amount: '1×', dept: guessDepartmentForIngredient(val) });
   saveState();
   renderApp(true);
   showToast('🛒 "' + val + '" hinzugefügt.', 'success');
@@ -1325,8 +1340,19 @@ function buildRecipeGridHtml(profile) {
     return true;
   });
 
+  const countEl = document.getElementById('recipe-db-count');
+  if (countEl) countEl.textContent = filtered.length + ' von ' + all.length + ' Rezepten';
+
   if (!filtered.length) {
-    return `<div class="col-span-full bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 text-center text-xs text-slate-500">Keine Rezepte für diese Filter gefunden.</div>`;
+    return `
+      <div class="col-span-full bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 text-center space-y-3">
+        <div class="text-2xl">🔍</div>
+        <div class="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300">Keine Rezepte für diese Filter gefunden.</div>
+        <button type="button" onclick="resetRecipeFilters()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shadow-sm min-h-[38px]">
+          🔄 Alle Filter zurücksetzen
+        </button>
+      </div>
+    `;
   }
 
   return filtered.map(r => {
@@ -1355,7 +1381,7 @@ function buildRecipeGridHtml(profile) {
     return `
       <article class="rounded-2xl p-3.5 border shadow-sm flex flex-col justify-between gap-2.5 transition ${cardBorderClass}">
         <div class="cursor-pointer space-y-1.5" onclick="openRecipeModal('${safeId}', 1, false)">
-          <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400 font-bold">
+          <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 font-bold">
             <span>⏱️ ${r.prepMinutes} Min • ${escHtml((r.cuisine || []).slice(0, 2).join(', '))}</span>
             ${r.isAI ? '<span class="text-purple-600">✨ KI</span>' : (r.isCustom ? '<span class="text-brand-600">👤 Eigen</span>' : '')}
           </div>
@@ -1384,12 +1410,35 @@ function buildRecipeGridHtml(profile) {
               isFav ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-600' : 'bg-slate-100 dark:bg-slate-800 border-transparent'
             }">${isFav ? '❤️' : '🤍'}</button>
             ${isBlocked ? `<button type="button" onclick="unblockRecipe('${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 text-[11px] font-bold">Freigeben</button>` : ''}
-            ${r.isCustom ? `<button type="button" onclick="deleteCustomRecipe('${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 text-xs font-bold" title="Eigenes Rezept löschen">🗑️</button>` : ''}
+            ${r.isCustom ? `<button type="button" onclick="handleTwoClickAction('delete-recipe', this, '${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 text-xs font-bold transition" title="Eigenes Rezept löschen (2-Klick-Schutz)">🗑️</button>` : ''}
           </div>
         </div>
       </article>
     `;
   }).join('');
+}
+
+function resetRecipeFilters() {
+  appState.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false };
+  saveState();
+  renderApp(true);
+}
+
+function getFilteredRecipesCount(profile) {
+  const f = appState.recipeFilter || { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false };
+  const all = getAllRecipes();
+  const q = (f.search || '').trim().toLowerCase();
+  const favs = (profile && profile.favorites) || [];
+  const filtered = all.filter(r => {
+    if (q && !r.name.toLowerCase().includes(q) && !(r.ingredients || []).some(i => i.name.toLowerCase().includes(q))) return false;
+    if (f.category !== 'all' && r.category !== f.category) return false;
+    if (f.cuisine !== 'all' && !(r.cuisine || []).includes(f.cuisine)) return false;
+    if (f.time !== 'all' && r.timeBucket !== f.time) return false;
+    if (f.favOnly && !favs.includes(r.id)) return false;
+    if (f.pantryReadyOnly && getRecipePantryStatus(r).status !== 'ready') return false;
+    return true;
+  });
+  return { shown: filtered.length, total: all.length };
 }
 
 function refreshRecipeDbGrid() {
@@ -1401,6 +1450,7 @@ function refreshRecipeDbGrid() {
 
 function renderRecipeDatabaseView(profile) {
   const f = appState.recipeFilter || { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false };
+  const counts = getFilteredRecipesCount(profile);
   return `
     <div class="space-y-3">
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
@@ -1434,6 +1484,10 @@ function renderRecipeDatabaseView(profile) {
           }">❤️ Nur Favoriten</button>
         </div>
       </section>
+
+      <div class="flex items-center justify-between px-1">
+        <span id="recipe-db-count" class="text-xs font-bold text-slate-500 dark:text-slate-400">${counts.shown} von ${counts.total} Rezepten</span>
+      </div>
 
       <div id="recipe-db-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         ${buildRecipeGridHtml(profile)}
@@ -1540,50 +1594,6 @@ function renderAISmartChefView(profile) {
         </div>
       </section>
 
-      <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="text-xs font-extrabold text-slate-700 dark:text-slate-200">🥫 Vorrats-Steuerung</div>
-          <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg ${
-            pantryCount >= 3
-              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-              : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
-          }">${pantryCount} verfügbar${lowCount > 0 ? (' · ' + lowCount + ' knapp') : ''}</span>
-        </div>
-
-        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
-          <button type="button" onclick="setAIPantryMode('strict')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold transition ${
-            pantryMode === 'strict'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-300'
-          }">🔒 Nur Vorrat</button>
-          <button type="button" onclick="setAIPantryMode('prefer')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold transition ${
-            pantryMode === 'prefer'
-              ? 'bg-brand-600 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-300'
-          }">🥫 Viel Vorrat</button>
-          <button type="button" onclick="setAIPantryMode('any')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold transition ${
-            pantryMode === 'any'
-              ? 'bg-purple-600 text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-300'
-          }">✨ Egal</button>
-        </div>
-
-        <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-          ${escHtml(pantryModeDescMap[pantryMode])}
-        </p>
-
-        ${strictBlocked ? `
-          <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="text-amber-900 dark:text-amber-200 font-bold leading-snug min-w-0 flex-1">
-              ⚠️ Für „Nur Vorrat“ brauchst du mindestens 3 verfügbare Zutaten (aktuell: ${pantryCount}).
-            </div>
-            <button type="button" onclick="openPantryFromAIChef()" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold shrink-0">
-              🥫 Vorrat füllen →
-            </button>
-          </div>
-        ` : ''}
-      </section>
-
       <div id="ai-chef-feedback" class="${fb ? (fbStyles[fb.type] || fbStyles.loading) : 'hidden'}">
         ${fb ? (
           fb.type === 'success' && fb.recipeId
@@ -1593,7 +1603,48 @@ function renderAISmartChefView(profile) {
       </div>
 
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-        <h2 class="text-sm font-extrabold">✨ 1. KI-Rezept-Wunsch</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-extrabold">✨ 1. KI-Rezept-Wunsch</h2>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg ${
+            pantryCount >= 3
+              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+              : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+          }">🥫 ${pantryCount} im Vorrat${lowCount > 0 ? (' · ' + lowCount + ' knapp') : ''}</span>
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 space-y-2">
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70">
+            <button type="button" onclick="setAIPantryMode('strict')" class="py-1.5 px-1.5 rounded-lg text-[11px] font-extrabold transition ${
+              pantryMode === 'strict'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300'
+            }">🔒 Nur Vorrat</button>
+            <button type="button" onclick="setAIPantryMode('prefer')" class="py-1.5 px-1.5 rounded-lg text-[11px] font-extrabold transition ${
+              pantryMode === 'prefer'
+                ? 'bg-brand-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300'
+            }">🥫 Viel Vorrat</button>
+            <button type="button" onclick="setAIPantryMode('any')" class="py-1.5 px-1.5 rounded-lg text-[11px] font-extrabold transition ${
+              pantryMode === 'any'
+                ? 'bg-purple-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300'
+            }">✨ Egal</button>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug px-0.5">
+            ${escHtml(pantryModeDescMap[pantryMode])}
+          </p>
+          ${strictBlocked ? `
+            <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="text-amber-900 dark:text-amber-200 font-bold leading-snug min-w-0 flex-1">
+                ⚠️ Für „Nur Vorrat“ brauchst du mindestens 3 verfügbare Zutaten (aktuell: ${pantryCount}).
+              </div>
+              <button type="button" onclick="openPantryFromAIChef()" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold shrink-0">
+                🥫 Vorrat füllen →
+              </button>
+            </div>
+          ` : ''}
+        </div>
+
         <form onsubmit="runAIWish(event)" class="space-y-2">
           <input id="ai-wish-input" type="text" ${pantryMode === 'any' ? 'required' : ''} placeholder="${escHtml(wishPlaceholderMap[pantryMode])}"
             class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
@@ -1788,13 +1839,42 @@ function saveCustomRecipe(e) {
   const carbs = Math.max(0, parseInt(document.getElementById('cr-carbs').value, 10) || 70);
   const fat = Math.max(0, parseInt(document.getElementById('cr-fat').value, 10) || 20);
 
+  const KNOWN_RECIPE_UNITS = new Set([
+    'g', 'kg', 'ml', 'l', 'liter', 'el', 'tl', 'stk', 'stück', 'stck',
+    'scheibe', 'scheiben', 'dose', 'dosen', 'becher', 'packung', 'prise', 'bund', 'zehe', 'zehen'
+  ]);
   const ingLines = (document.getElementById('cr-ings').value || '').split('\n').map(l => l.trim()).filter(Boolean);
   const ingredients = ingLines.map(line => {
-    const m = line.match(/^([\d.,]+)\s*([a-zA-ZäöüÄÖÜß]+)?\s+(.+)$/);
-    if (m) {
-      return { name: m[3].trim(), amount: parseFloat(m[1].replace(',', '.')) || 1, unit: m[2] || 'Stk', dept: 'Trockenware & Konserven' };
+    let amount = 1;
+    let unit = 'Stk';
+    let ingName = line;
+
+    const compactMatch = line.match(/^([\d.,]+)([a-zA-ZäöüÄÖÜß]+)\s+(.+)$/);
+    const spacedMatch = line.match(/^([\d.,]+)\s+(.+)$/);
+
+    if (compactMatch && KNOWN_RECIPE_UNITS.has(compactMatch[2].toLowerCase())) {
+      amount = parseFloat(compactMatch[1].replace(',', '.')) || 1;
+      unit = compactMatch[2];
+      ingName = compactMatch[3].trim();
+    } else if (spacedMatch) {
+      amount = parseFloat(spacedMatch[1].replace(',', '.')) || 1;
+      const rest = spacedMatch[2].trim();
+      const firstSpace = rest.indexOf(' ');
+      if (firstSpace > 0) {
+        const candidateUnit = rest.slice(0, firstSpace);
+        if (KNOWN_RECIPE_UNITS.has(candidateUnit.toLowerCase())) {
+          unit = candidateUnit;
+          ingName = rest.slice(firstSpace + 1).trim();
+        } else {
+          unit = 'Stk';
+          ingName = rest;
+        }
+      } else {
+        unit = 'Stk';
+        ingName = rest;
+      }
     }
-    return { name: line, amount: 1, unit: 'Stk', dept: 'Trockenware & Konserven' };
+    return { name: ingName, amount, unit, dept: guessDepartmentForIngredient(ingName) };
   });
   const steps = (document.getElementById('cr-steps').value || '').split('\n').map(l => l.trim()).filter(Boolean);
 
@@ -1887,10 +1967,12 @@ function toggleMensaDeduction() {
   renderApp(true);
 }
 
-function toggleProfileFitnessMode() {
+function setProfileFitnessMode(enabled) {
   const profile = getActiveProfile();
   if (!profile) return;
-  profile.fitnessMode = !isFitnessModeEnabled(profile);
+  const next = !!enabled;
+  if (isFitnessModeEnabled(profile) === next) return;
+  profile.fitnessMode = next;
   if (profile.fitnessMode) {
     profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
   } else {
@@ -1949,7 +2031,17 @@ function setProfileBudgetMode(mode) {
 function updateProfileField(field, value, rebuildPlan) {
   const profile = getActiveProfile();
   if (!profile) return;
-  profile[field] = value;
+  if (field === 'name') {
+    const cleanName = String(value || '').trim();
+    if (!cleanName) {
+      showToast('Profilname darf nicht leer sein.', 'info', 1800);
+      renderApp(true);
+      return;
+    }
+    profile.name = cleanName;
+  } else {
+    profile[field] = value;
+  }
   if (rebuildPlan) {
     profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
   }
@@ -1993,8 +2085,22 @@ function setPantryStatus(id, status) {
   const item = appState.pantry.find(p => p.id === id);
   if (!item) return;
   item.status = status;
+  if (status === 'full' || status === 'have') {
+    item.updatedAt = Date.now();
+  }
   saveState();
   renderApp(true);
+}
+
+function removeFreshPantryItem(id) {
+  const idx = appState.pantry.findIndex(p => p.id === id);
+  if (idx < 0) return;
+  const itemName = appState.pantry[idx].name;
+  appState.pantry.splice(idx, 1);
+  triggerHaptic(10);
+  saveState();
+  renderApp(true);
+  showToast('🍽️ ' + itemName + ' entfernt', 'info', 1600);
 }
 
 function renderProfileSettingsView(profile) {
@@ -2013,17 +2119,26 @@ function renderProfileSettingsView(profile) {
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
         <h2 class="text-base font-extrabold">⚡ Schnell-Setup (${escHtml(profile.name)})</h2>
 
-        <label class="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 cursor-pointer select-none">
-          <div class="min-w-0">
-            <div class="text-xs font-extrabold">💪 Fitness- &amp; Kalorien-Skalierung</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              ${isFitnessModeEnabled(profile)
-                ? 'Aktiv: Portionen werden automatisch an dein Tages-Kalorienziel angepasst.'
-                : 'Aus (Freier Modus): Jedes Gericht startet bei 1× Portion – frei anpassbar per − / +.'}
-            </div>
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-slate-500 dark:text-slate-400">Planungsmodus</label>
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button type="button" onclick="setProfileFitnessMode(false)" class="py-2 px-2 rounded-lg text-xs font-extrabold transition min-h-[38px] ${
+              !isFitnessModeEnabled(profile)
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300'
+            }">🍽️ Frei planen</button>
+            <button type="button" onclick="setProfileFitnessMode(true)" class="py-2 px-2 rounded-lg text-xs font-extrabold transition min-h-[38px] ${
+              isFitnessModeEnabled(profile)
+                ? 'bg-brand-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300'
+            }">💪 Mit Kalorienziel</button>
           </div>
-          <input type="checkbox" ${isFitnessModeEnabled(profile) ? 'checked' : ''} onchange="toggleProfileFitnessMode()" class="mt-0.5 w-5 h-5 rounded accent-brand-600 shrink-0" />
-        </label>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+            ${isFitnessModeEnabled(profile)
+              ? 'Portionen werden automatisch an dein Tages-Kalorien- &amp; Protein-Ziel angepasst.'
+              : 'Entspannt ohne Kalorien-Rechnerei – jedes Gericht startet bei 1× Portion.'}
+          </p>
+        </div>
 
         ${isFitnessModeEnabled(profile) ? `
           <div>
@@ -2053,7 +2168,7 @@ function renderProfileSettingsView(profile) {
           ${isFitnessModeEnabled(profile) ? `
             <label class="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 cursor-pointer select-none">
               <div class="min-w-0">
-                <div class="text-xs font-extrabold">🎓 Auswärts / Mensa berücksichtigen</div>
+                <div class="text-xs font-extrabold">🍽️ Auswärts-Puffer (z. B. Kantine/Mensa)</div>
                 <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   Zieht pauschal ${MENSA_DEDUCTION_KCAL} kcal pro abgewählter Hauptmahlzeit ab, statt den Rest riesig zu skalieren.
                   ${mensa.deductedKcal > 0 ? `<span class="text-brand-600 dark:text-brand-400 font-bold"> (Aktiv: −${mensa.deductedKcal} kcal → ${mensa.effectiveKcal} kcal geplant)</span>` : ''}
@@ -2175,11 +2290,11 @@ ${isFitnessModeEnabled(profile) ? `
               ` : `
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="text-[11px] text-slate-400">Gewicht (kg)</label>
+                    <label class="text-[11px] text-slate-500 dark:text-slate-400">Gewicht (kg)</label>
                     <input type="number" min="35" max="200" value="${profile.bodyWeight}" onchange="updateProfileField('bodyWeight', parseInt(this.value, 10) || 75, true)" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
                   </div>
                   <div>
-                    <label class="text-[11px] text-slate-400">Faktor (g/kg)</label>
+                    <label class="text-[11px] text-slate-500 dark:text-slate-400">Faktor (g/kg)</label>
                     <input type="number" step="0.1" min="0.8" max="3.0" value="${profile.proteinPerKg}" onchange="updateProfileField('proteinPerKg', parseFloat(this.value) || 1.8, true)" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
                   </div>
                 </div>
@@ -2232,7 +2347,7 @@ ${isFitnessModeEnabled(profile) ? `
       </section>
 
       <div class="pt-2 text-center">
-        <button type="button" onclick="handleVersionTap()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 px-3 py-1.5 rounded-lg select-none">
+        <button type="button" onclick="handleVersionTap()" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 px-3 py-1.5 rounded-lg select-none">
           ${escHtml(APP_VERSION)}
         </button>
       </div>
@@ -2240,55 +2355,203 @@ ${isFitnessModeEnabled(profile) ? `
   `;
 }
 
+function handlePantryInputPaste(e) {
+  try {
+    const text = (e.clipboardData || window.clipboardData).getData('text');
+    if (text && /[\r\n]/.test(text)) {
+      e.preventDefault();
+      const normalized = text.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean).join(', ');
+      const input = e.target;
+      const start = input.selectionStart || 0;
+      const end = input.selectionEnd || 0;
+      const before = input.value.slice(0, start);
+      const after = input.value.slice(end);
+      input.value = before + normalized + after;
+    }
+  } catch (err) {}
+}
+
+function updatePantrySearch(val) {
+  pantrySearchQuery = String(val || '');
+  const listEl = document.getElementById('pantry-items-list');
+  if (listEl) {
+    listEl.innerHTML = buildPantryListHtml();
+  }
+}
+
+function setPantryFilter(filterMode) {
+  pantryStatusFilter = ['all', 'fresh', 'restock', 'have'].includes(filterMode) ? filterMode : 'all';
+  renderApp(true);
+}
+
+function getFilteredPantryGroups() {
+  const q = String(pantrySearchQuery || '').trim().toLowerCase();
+  const rank = (status) => (status === 'empty' ? 0 : (status === 'low' ? 1 : 2));
+
+  const fresh = [];
+  const durable = [];
+
+  (appState.pantry || []).forEach(p => {
+    if (!p) return;
+    const isFresh = !isDurablePantryDept(p.dept);
+    const isAvail = p.status === 'have' || p.status === 'full';
+    if (pantryStatusFilter === 'fresh' && !isFresh) return;
+    if (pantryStatusFilter === 'restock' && (isFresh || isAvail)) return;
+    if (pantryStatusFilter === 'have' && !isAvail) return;
+    if (q && !String(p.name || '').toLowerCase().includes(q) && !String(p.dept || '').toLowerCase().includes(q)) return;
+
+    if (isFresh) fresh.push(p);
+    else durable.push(p);
+  });
+
+  fresh.sort((a, b) => (Number(a.updatedAt || 0) - Number(b.updatedAt || 0)) || String(a.name || '').localeCompare(String(b.name || ''), 'de'));
+  durable.sort((a, b) => {
+    const rDiff = rank(a.status) - rank(b.status);
+    if (rDiff !== 0) return rDiff;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'de');
+  });
+
+  return { fresh, durable };
+}
+
+function buildPantryListHtml() {
+  const { fresh, durable } = getFilteredPantryGroups();
+  if (!fresh.length && !durable.length) {
+    return `<div class="py-6 text-center text-xs text-slate-500 dark:text-slate-400">Keine Vorratszutaten für diesen Filter gefunden.</div>`;
+  }
+
+  const now = Date.now();
+  const freshRows = fresh.map(p => {
+    const safePid = escJsAttr(p.id);
+    const isOld = p.updatedAt && (now - Number(p.updatedAt)) > FRESH_PANTRY_AGE_WARN_MS;
+    return `
+      <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-sm font-bold truncate">${escHtml(p.name)}</span>
+            ${isOld ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold">⏳ &gt;6 Tage</span>' : ''}
+          </div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escHtml(p.dept)}</div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="grid grid-cols-2 gap-0.5 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70">
+            <button type="button" onclick="setPantryStatus('${safePid}', 'full')" class="px-3 min-h-[38px] rounded-lg text-[11px] font-extrabold bg-emerald-600 text-white shadow-sm">Da</button>
+            <button type="button" onclick="removeFreshPantryItem('${safePid}')" class="px-3 min-h-[38px] rounded-lg text-[11px] font-extrabold text-slate-600 dark:text-slate-300 hover:bg-red-500 hover:text-white transition">Weg</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const durableRows = durable.map(p => {
+    const isAvailable = p.status === 'have' || p.status === 'full';
+    const safePid = escJsAttr(p.id);
+    return `
+      <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <div class="text-sm font-bold truncate">${escHtml(p.name)}</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escHtml(p.dept)}</div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="grid grid-cols-3 gap-0.5 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70">
+            <button type="button" onclick="setPantryStatus('${safePid}', 'full')" class="px-2.5 min-h-[38px] rounded-lg text-[11px] font-extrabold transition ${
+              isAvailable ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            }">Da</button>
+            <button type="button" onclick="setPantryStatus('${safePid}', 'low')" class="px-2.5 min-h-[38px] rounded-lg text-[11px] font-extrabold transition ${
+              p.status === 'low' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            }">Knapp</button>
+            <button type="button" onclick="setPantryStatus('${safePid}', 'empty')" class="px-2.5 min-h-[38px] rounded-lg text-[11px] font-extrabold transition ${
+              p.status === 'empty' ? 'bg-red-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            }">Leer</button>
+          </div>
+          <button type="button" onclick="deletePantryItem('${safePid}')" class="w-8 h-9 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-red-500 text-xs" title="Entfernen">✕</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="space-y-4">
+      ${fresh.length ? `
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-sky-200/80 dark:border-sky-900/60">
+            <div class="text-xs font-extrabold text-sky-700 dark:text-sky-300">🧊 Kühlschrank &amp; Frisch (${fresh.length})</div>
+            <button type="button" id="action-btn-clear-fresh" onclick="handleTwoClickAction('clear-fresh-pantry', this)" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[11px] font-bold transition">
+              🧹 Alles Frische weg
+            </button>
+          </div>
+          <div class="divide-y divide-slate-100 dark:divide-slate-800">
+            ${freshRows}
+          </div>
+        </div>
+      ` : ''}
+
+      ${durable.length ? `
+        <div class="space-y-1.5">
+          <div class="pb-1 border-b border-slate-200/80 dark:border-slate-800">
+            <div class="text-xs font-extrabold text-brand-700 dark:text-brand-400">🥫 Dauervorrat (${durable.length})</div>
+          </div>
+          <div class="divide-y divide-slate-100 dark:divide-slate-800">
+            ${durableRows}
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
 function renderPantryView() {
+  const allPantry = appState.pantry || [];
+  const freshCount = allPantry.filter(p => p && !isDurablePantryDept(p.dept)).length;
+  const restockCount = allPantry.filter(p => p && isDurablePantryDept(p.dept) && (p.status === 'low' || p.status === 'empty')).length;
+  const haveCount = allPantry.filter(p => p && (p.status === 'have' || p.status === 'full')).length;
+
   return `
     <div class="space-y-4">
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 class="text-base font-extrabold">🥫 Intelligenter Vorratsschrank</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">"Da" wird automatisch abgezogen. "Knapp" &amp; "Leer" landen auf der Einkaufsliste.</p>
+            <h2 class="text-base font-extrabold">🥫 Vorratsschrank</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Frischware („Da | Weg“) getrennt vom Dauervorrat („Da | Knapp | Leer“).</p>
           </div>
           <button type="button" onclick="openReceiptScannerModal()" class="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold shadow-sm transition shrink-0">
             📸 Kassenbon scannen
           </button>
         </div>
-        <form onsubmit="addPantryItem(event)" class="space-y-2">
-          <textarea id="pantry-add-input" rows="2" required placeholder="Einzeln oder ganze Liste einfügen (Komma, Semikolon oder neue Zeile), z. B.:&#10;Leinsamen, Sojamilch, Bakedbeans"
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm leading-snug resize-y"></textarea>
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] text-slate-400">Komma, Semikolon oder Zeilenumbruch trennt automatisch.</span>
-            <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shrink-0 shadow-sm">+ Hinzufügen</button>
-          </div>
+        <form onsubmit="addPantryItem(event)" class="flex gap-2">
+          <input id="pantry-add-input" type="text" required onpaste="handlePantryInputPaste(event)" placeholder="Zutat oder Liste einfügen (z. B. Haferflocken, Sojamilch)..."
+            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shrink-0 shadow-sm min-h-[42px]">+ Dazu</button>
         </form>
       </section>
 
-      ${appState.pantry.length === 0 ? `
+      ${allPantry.length === 0 ? `
         <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
           <div class="text-3xl">🥫</div>
           <div class="text-sm font-extrabold">Dein Vorratsschrank ist leer</div>
-          <p class="text-xs text-slate-500">Füge oben Zutaten hinzu oder scanne deinen letzten Kassenbon.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Füge oben Zutaten hinzu oder scanne deinen letzten Kassenbon.</p>
         </div>
       ` : `
-        <section class="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm divide-y divide-slate-100 dark:divide-slate-800">
-          ${appState.pantry.map(p => {
-            const isAvailable = p.status === 'have' || p.status === 'full';
-            const safePid = escJsAttr(p.id);
-            return `
-              <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-sm font-bold">${escHtml(p.name)}</div>
-                  <div class="text-[11px] text-slate-400">${escHtml(p.dept)}</div>
-                </div>
-                <div class="flex items-center gap-1">
-                  <button type="button" onclick="setPantryStatus('${safePid}', 'full')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${isAvailable ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">✅ Da</button>
-                  <button type="button" onclick="setPantryStatus('${safePid}', 'low')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'low' ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">⚠️ Knapp</button>
-                  <button type="button" onclick="setPantryStatus('${safePid}', 'empty')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'empty' ? 'bg-red-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">❌ Leer</button>
-                  <button type="button" onclick="deletePantryItem('${safePid}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs" title="Entfernen">✕</button>
-                </div>
-              </div>
-            `;
-          }).join('')}
+        <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+          <input id="pantry-search-input" type="search" value="${escHtml(pantrySearchQuery)}" oninput="updatePantrySearch(this.value)" placeholder="🔍 Im Vorrat suchen..."
+            class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button type="button" onclick="setPantryFilter('all')" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${
+              pantryStatusFilter === 'all' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            }">Alle (${allPantry.length})</button>
+            <button type="button" onclick="setPantryFilter('fresh')" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${
+              pantryStatusFilter === 'fresh' ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            }">🧊 Frisch (${freshCount})</button>
+            <button type="button" onclick="setPantryFilter('restock')" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${
+              pantryStatusFilter === 'restock' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            }">⚠️ Nachkaufen (${restockCount})</button>
+            <button type="button" onclick="setPantryFilter('have')" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${
+              pantryStatusFilter === 'have' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+            }">✅ Da (${haveCount})</button>
+          </div>
+          <div id="pantry-items-list">
+            ${buildPantryListHtml()}
+          </div>
         </section>
       `}
     </div>
@@ -2356,7 +2619,7 @@ function renderProfilesAndSystemView(profile) {
                       ? `<span class="px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold">Aktiv</span>`
                       : `<button type="button" onclick="switchProfile('${safeProfId}')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">Wechseln</button>`
                     }
-                    ${appState.profiles.length > 1 ? `<button type="button" onclick="deleteProfile('${safeProfId}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs" title="Löschen">🗑️</button>` : ''}
+                    ${appState.profiles.length > 1 ? `<button type="button" onclick="handleTwoClickAction('delete-profile', this, '${safeProfId}')" class="px-2 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-red-500 text-xs font-bold transition" title="Profil löschen (2-Klick-Schutz)">🗑️</button>` : ''}
                   </div>
                 </div>
               `;
@@ -2401,7 +2664,7 @@ function renderProfilesAndSystemView(profile) {
           <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="text-sm font-extrabold text-emerald-400">🛠️ Entwickler-Modus</h2>
-              <p class="text-[11px] text-slate-400">Rezept-Quelle: ${escHtml(appState.externalRecipesSource || 'Basis-Fallback')} (${getAllRecipes().length} aktiv)</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Rezept-Quelle: ${escHtml(appState.externalRecipesSource || 'Basis-Fallback')} (${getAllRecipes().length} aktiv)</p>
             </div>
             <button type="button" onclick="lockDevMode()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Ausblenden</button>
           </div>
@@ -2432,7 +2695,7 @@ function renderProfilesAndSystemView(profile) {
             <div class="space-y-2 pt-2 border-t border-slate-800">
               <div class="flex items-center justify-between text-xs font-extrabold ${report.allPassed ? 'text-emerald-400' : 'text-red-400'}">
                 <span>${report.allPassed ? '✅ ALLE TESTS BESTANDEN' : '❌ FEHLER GEFUNDEN'} (${report.passed}/${report.total})</span>
-                <span class="text-[11px] text-slate-400">${report.durationMs} ms</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">${report.durationMs} ms</span>
               </div>
               ${report.suites.map(s => `
                 <div class="p-2.5 rounded-xl border text-xs space-y-1 ${s.ok ? 'bg-emerald-950/30 border-emerald-800/60' : 'bg-red-950/40 border-red-800'}">
@@ -2449,7 +2712,7 @@ function renderProfilesAndSystemView(profile) {
       ` : ''}
 
       <div class="pt-2 text-center">
-        <button type="button" onclick="handleVersionTap()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 px-3 py-1.5 rounded-lg select-none">
+        <button type="button" onclick="handleVersionTap()" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 px-3 py-1.5 rounded-lg select-none">
           ${escHtml(APP_VERSION)}
         </button>
       </div>
@@ -2465,7 +2728,10 @@ const TWO_CLICK_LABELS = {
   weekplan:     { armedText: '⚠️ Nochmal: Plan leeren',    armedClass: 'px-3 py-3 rounded-xl text-xs font-extrabold transition min-h-[46px] bg-red-600 text-white ring-2 ring-red-400 shadow-md' },
   factory:      { armedText: '⚠️ Nochmal: Alles löschen',  armedClass: 'px-3 py-3 rounded-xl text-xs font-extrabold transition min-h-[46px] bg-red-600 text-white ring-2 ring-red-400 shadow-md' },
   'remix-week': { armedText: '⚠️ Wirklich neu mixen?',     armedClass: 'px-3 py-2 rounded-xl bg-amber-600 text-white text-xs font-extrabold shadow-md ring-2 ring-amber-300 min-h-[38px] transition' },
-  'remix-day':  { armedText: '⚠️ Tag würfeln?',            armedClass: 'px-2.5 py-1.5 rounded-xl bg-amber-600 text-white border border-amber-500 text-[11px] font-extrabold shadow-sm transition' }
+  'remix-day':      { armedText: '⚠️ Tag würfeln?',        armedClass: 'px-2.5 py-1.5 rounded-xl bg-amber-600 text-white border border-amber-500 text-[11px] font-extrabold shadow-sm transition' },
+  'delete-profile': { armedText: '⚠️ Löschen?',            armedClass: 'px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-[11px] font-extrabold shadow-sm ring-2 ring-red-400 transition' },
+  'delete-recipe':      { armedText: '⚠️ Löschen?',          armedClass: 'px-2.5 py-1.5 rounded-xl bg-red-600 text-white text-[11px] font-extrabold shadow-sm ring-2 ring-red-400 transition' },
+  'clear-fresh-pantry': { armedText: '⚠️ Wirklich leeren?',  armedClass: 'px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-extrabold shadow-sm ring-2 ring-red-400 transition' }
 };
 
 function clearArmedAction() {
@@ -2485,10 +2751,11 @@ function clearArmedAction() {
 function handleTwoClickAction(actionType, btnEl, extraParam) {
   const cfg = TWO_CLICK_LABELS[actionType];
   if (!cfg) return;
+  const armKey = actionType + (extraParam !== undefined && extraParam !== null ? (':' + extraParam) : '');
 
-  if (armedAction !== actionType) {
+  if (armedAction !== armKey) {
     clearArmedAction();
-    armedAction = actionType;
+    armedAction = armKey;
     armedActionEl = btnEl || null;
     if (armedActionEl) {
       armedActionOrig = {
@@ -2529,9 +2796,21 @@ function handleTwoClickAction(actionType, btnEl, extraParam) {
     });
     profile.checkedShopping = {};
     profile.shopSyncMeta = {};
+    profile.shopForceBuy = {};
     saveState();
     renderApp(true);
     showToast('📅 Wochenplan & Einkaufs-Häkchen komplett geleert.', 'success');
+  } else if (actionType === 'delete-profile') {
+    if (extraParam) deleteProfile(extraParam);
+  } else if (actionType === 'delete-recipe') {
+    if (extraParam) deleteCustomRecipe(extraParam);
+  } else if (actionType === 'clear-fresh-pantry') {
+    const before = (appState.pantry || []).length;
+    appState.pantry = (appState.pantry || []).filter(p => p && isDurablePantryDept(p.dept));
+    const removed = before - appState.pantry.length;
+    saveState();
+    renderApp(true);
+    showToast('🧹 ' + removed + ' Frischwaren entfernt (Dauervorrat blieb erhalten).', 'success');
   } else if (actionType === 'factory') {
     recipePickerContext = null;
     savedRecipeFilterBeforePicker = null;

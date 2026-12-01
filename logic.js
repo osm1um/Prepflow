@@ -270,6 +270,8 @@ function createDefaultProfiles() {
       weekPlan: {},
       checkedShopping: {},
       shopSyncMeta: {},
+    shopForceBuy: {},
+      shopForceBuy: {},
       customShoppingItems: []
     },
     {
@@ -301,6 +303,8 @@ function createDefaultProfiles() {
       weekPlan: {},
       checkedShopping: {},
       shopSyncMeta: {},
+    shopForceBuy: {},
+      shopForceBuy: {},
       customShoppingItems: []
     }
   ];
@@ -351,7 +355,7 @@ function createDefaultState() {
     activeProfileId: profiles[0].id,
     profiles: profiles,
     customRecipes: dedicatedCustom,
-    pantry: JSON.parse(JSON.stringify(DEFAULT_PANTRY)),
+    pantry: DEFAULT_PANTRY.map(p => ({ ...p, updatedAt: Date.now() })),
     apiKey: dedicatedKey,
     theme: (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
     activeTab: 'planner',
@@ -457,6 +461,13 @@ function sanitizeState(parsed) {
     if (!Array.isArray(p.equipment)) p.equipment = ['Herd', 'Ofen'];
     if (!p.checkedShopping || typeof p.checkedShopping !== 'object') p.checkedShopping = {};
     if (!p.shopSyncMeta || typeof p.shopSyncMeta !== 'object') p.shopSyncMeta = {};
+    if (!p.shopForceBuy || typeof p.shopForceBuy !== 'object') p.shopForceBuy = {};
+    Object.keys(p.checkedShopping).forEach(k => {
+      if (k.includes('||')) delete p.checkedShopping[k];
+    });
+    Object.keys(p.shopSyncMeta).forEach(k => {
+      if (k.includes('||')) delete p.shopSyncMeta[k];
+    });
     if (!Array.isArray(p.customShoppingItems)) p.customShoppingItems = [];
     if (!p.supermarket) p.supermarket = 'REWE';
     if (!p.budget) p.budget = 'normal';
@@ -487,7 +498,14 @@ function sanitizeState(parsed) {
   if (!parsed.recipeFilter.cuisine) parsed.recipeFilter.cuisine = 'all';
   if (typeof parsed.recipeFilter.pantryReadyOnly !== 'boolean') parsed.recipeFilter.pantryReadyOnly = false;
   if (!Array.isArray(parsed.pantry)) {
-    parsed.pantry = isCleanStart ? [] : JSON.parse(JSON.stringify(DEFAULT_PANTRY));
+    parsed.pantry = isCleanStart ? [] : DEFAULT_PANTRY.map(p => ({ ...p, updatedAt: Date.now() }));
+  } else {
+    const migNow = Date.now();
+    parsed.pantry.forEach(item => {
+      if (item && typeof item === 'object' && (!isFinite(Number(item.updatedAt)) || Number(item.updatedAt) <= 0)) {
+        item.updatedAt = migNow;
+      }
+    });
   }
   if (!parsed.activeTab) parsed.activeTab = 'planner';
   if (!parsed.selectedDay || !DAYS.some(d => d.key === parsed.selectedDay)) parsed.selectedDay = getTodayDayKey();
@@ -635,6 +653,7 @@ function createProfileFromWizardData(data) {
     weekPlan: {},
     checkedShopping: {},
     shopSyncMeta: {},
+    shopForceBuy: {},
     customShoppingItems: []
   };
 
@@ -695,6 +714,7 @@ function createProfileFromPreset(presetId, supermarketOverride) {
     weekPlan: {},
     checkedShopping: {},
     shopSyncMeta: {},
+    shopForceBuy: {},
     customShoppingItems: []
   };
 
@@ -862,12 +882,8 @@ async function loadExternalRecipes() {
     repairAllProfilePlans(true);
     saveState();
     if (typeof renderApp === 'function') renderApp();
-    if (typeof showToast === 'function') {
-      if (hasChanged) {
-        showToast('📚 ' + externalRecipesList.length + ' Rezepte aktualisiert', 'success', 1800);
-      } else {
-        showToast('✅ Alles aktuell', 'info', 1500);
-      }
+    if (hasChanged && typeof showToast === 'function') {
+      showToast('📚 ' + externalRecipesList.length + ' Rezepte aktualisiert', 'success', 1800);
     }
   } catch (e) {
     lastRecipesDiagnostic = 'fetch("./recipes.json") Netzwerk-/Laufzeitfehler: ' + (e && e.message ? e.message : String(e));
@@ -927,14 +943,21 @@ function getNormalizedSlotsForProfile(profile) {
   }));
 }
 
-function normalizeUnitAndAmount(amount, unit) {
+function isLiquidIngredient(ingredientName) {
+  const low = String(ingredientName || '').trim().toLowerCase();
+  if (!low) return false;
+  const kws = Array.isArray(LIQUID_INGREDIENT_KEYWORDS) ? LIQUID_INGREDIENT_KEYWORDS : [];
+  return kws.some(kw => low.includes(kw));
+}
+
+function normalizeUnitAndAmount(amount, unit, ingredientName) {
   const num = Number(amount) || 0;
   const u = String(unit || '').trim();
   const lower = u.toLowerCase();
   if (lower === 'kg') return { amount: num * 1000, unit: 'g' };
   if (lower === 'l' || lower === 'liter') return { amount: num * 1000, unit: 'ml' };
-  if (lower === 'el') return { amount: num * 15, unit: 'g' };
-  if (lower === 'tl') return { amount: num * 5, unit: 'g' };
+  if (lower === 'el') return { amount: num * 15, unit: isLiquidIngredient(ingredientName) ? 'ml' : 'g' };
+  if (lower === 'tl') return { amount: num * 5, unit: isLiquidIngredient(ingredientName) ? 'ml' : 'g' };
   if (lower === 'g' || lower === 'gramm') return { amount: num, unit: 'g' };
   if (lower === 'ml') return { amount: num, unit: 'ml' };
   if (lower === 'stk' || lower === 'stück' || lower === 'stck') return { amount: num, unit: 'Stk' };
@@ -952,6 +975,7 @@ function roundSmartAmount(amount, unit, isShopping) {
   }
   if (unit === 'Stk' || unit === 'Scheiben') {
     if (isShopping) return Math.max(1, Math.ceil(val));
+    if (val < 0.5) return Math.max(0.25, Math.round(val * 4) / 4);
     return Math.max(0.5, Math.round(val * 2) / 2);
   }
   return Math.round(val * 2) / 2;
@@ -964,7 +988,7 @@ function isSpoonFriendlyIngredient(ingredientName) {
 }
 
 function formatHouseholdAmount(amount, unit, ingredientName) {
-  const norm = normalizeUnitAndAmount(amount, unit);
+  const norm = normalizeUnitAndAmount(amount, unit, typeof ingredientName !== 'undefined' ? ingredientName : undefined);
   if (norm.unit !== 'g' && norm.unit !== 'ml') return null;
   if (norm.amount <= 0 || norm.amount > 60) return null;
   if (!isSpoonFriendlyIngredient(ingredientName)) return null;
@@ -988,7 +1012,7 @@ function formatHouseholdAmount(amount, unit, ingredientName) {
 }
 
 function formatAmountWithUnit(amount, unit, isShopping, unitModeOverride, ingredientName) {
-  const norm = normalizeUnitAndAmount(amount, unit);
+  const norm = normalizeUnitAndAmount(amount, unit, typeof ingredientName !== 'undefined' ? ingredientName : undefined);
   if (!isShopping && unitModeOverride === 'household' && ingredientName) {
     const hh = formatHouseholdAmount(norm.amount, norm.unit, ingredientName);
     if (hh) return hh;
@@ -1008,9 +1032,18 @@ function formatAmountWithUnit(amount, unit, isShopping, unitModeOverride, ingred
 function getPackHint(name, amount, unit) {
   const hint = PACK_HINTS[name];
   if (!hint) return '';
-  const norm = normalizeUnitAndAmount(amount, unit);
+  const norm = normalizeUnitAndAmount(amount, unit, name);
   if (norm.unit !== hint.unit) return '';
   const packs = Math.max(1, Math.ceil(norm.amount / hint.size));
+  return '≈ ' + packs + '× ' + hint.label;
+}
+
+function getPackHintFromUnits(name, amountsByUnit) {
+  const hint = PACK_HINTS[name];
+  if (!hint || !amountsByUnit || typeof amountsByUnit !== 'object') return '';
+  const amt = Number(amountsByUnit[hint.unit]);
+  if (!isFinite(amt) || amt <= 0) return '';
+  const packs = Math.max(1, Math.ceil(amt / hint.size));
   return '≈ ' + packs + '× ' + hint.label;
 }
 
@@ -1223,8 +1256,8 @@ function rebalanceDayMeals(meals, profile, poolOverride) {
   const activeShareSum = activeMeals.reduce((sum, m) => sum + (Number(m.share) || 0.25), 0);
   const activeTargetKcal = effectiveKcal * (activeShareSum / allShareSum);
 
-  const lockedMeals = activeMeals.filter(m => !!m.isLocked);
-  const openMeals = activeMeals.filter(m => !m.isLocked);
+  const lockedMeals = activeMeals.filter(m => !!m.isLocked || !!m.fromPrevDayPrep);
+  const openMeals = activeMeals.filter(m => !m.isLocked && !m.fromPrevDayPrep);
   if (!openMeals.length) return meals;
 
   let fixedKcal = 0;
@@ -1579,6 +1612,7 @@ function swapMealOnProfile(profile, dayKey, mealIdx, poolOverride, forceQuick) {
   current.eaten = false;
   rebalanceDayPortionsForProfile(profile, dayKey, pool);
   syncMealPrepAfterDayChange(profile, dayKey);
+  pruneOrphanedShoppingChecks(profile, undefined, pool);
   return newRec;
 }
 
@@ -1707,6 +1741,10 @@ function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
   if (nextSlotIdx < 0) return { ok: false, reason: 'Passender Slot am Folgetag nicht vorhanden.' };
 
   const turningOn = !meal.isDoublePrep;
+  if (turningOn && nextMeals[nextSlotIdx].isLocked) {
+    return { ok: false, reason: 'Der Slot am Folgetag ist fixiert (🔒).' };
+  }
+
   meal.isDoublePrep = turningOn;
   if (turningOn) {
     meal.isOut = false;
@@ -1715,6 +1753,7 @@ function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
     nextMeals[nextSlotIdx].fromPrevDayPrep = true;
     nextMeals[nextSlotIdx].isDoublePrep = false;
     nextMeals[nextSlotIdx].isOut = false;
+    rebalanceDayPortionsForProfile(profile, nextDayKey, poolOverride);
   } else {
     nextMeals[nextSlotIdx].fromPrevDayPrep = false;
     swapMealOnProfile(profile, nextDayKey, nextSlotIdx, poolOverride, false);
@@ -1726,21 +1765,38 @@ function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
 /*************************************************************************
  * 5. SMARTES VORRATS-MATCHING, EINKAUFSLISTE & SOFORT-SYNC IN DEN VORRAT
  *************************************************************************/
-function cleanIngredientTokens(name) {
-  return String(name || '')
+function cleanIngredientTokens(name, stripFillers) {
+  const fillerSet = stripFillers && Array.isArray(PANTRY_FILLER_WORDS) ? new Set(PANTRY_FILLER_WORDS) : null;
+  const rawTokens = String(name || '')
     .toLowerCase()
     .replace(/\([^)]*\)/g, ' ')
+    .replace(/ja!/g, ' ')
     .replace(/[^a-zäöüß0-9\s-]/g, ' ')
     .split(/[\s-]+/)
     .map(t => t.trim())
     .filter(t => t.length >= 2);
+  if (!fillerSet) return rawTokens;
+  const filtered = rawTokens.filter(t => !fillerSet.has(t));
+  return filtered.length ? filtered : rawTokens;
+}
+
+function tokensMatchSingularPlural(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (Math.min(a.length, b.length) < 4) return false;
+  return (
+    a + 'n' === b || b + 'n' === a ||
+    a + 'en' === b || b + 'en' === a ||
+    a + 'e' === b || b + 'e' === a ||
+    a + 's' === b || b + 's' === a
+  );
 }
 
 function findPantryMatch(ingName, pantryList) {
   if (!Array.isArray(pantryList) || !pantryList.length) return null;
   const rawIng = String(ingName || '').trim().toLowerCase();
   const baseIng = rawIng.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
-  const ingTokens = cleanIngredientTokens(ingName);
+  const ingTokens = cleanIngredientTokens(ingName, true);
   if (!baseIng) return null;
 
   for (const p of pantryList) {
@@ -1749,10 +1805,19 @@ function findPantryMatch(ingName, pantryList) {
     if (!baseP) continue;
     if (rawP === rawIng || baseP === baseIng) return p;
 
-    const pTokens = cleanIngredientTokens(p.name);
+    const pTokens = cleanIngredientTokens(p.name, true);
+    if (!pTokens.length || !ingTokens.length) continue;
+
+    // 1-zu-1-Token-Vergleich nach Entfernen von Füllwörtern (z. B. "Bio Haferflocken" ↔ "Haferflocken", "Karotten" ↔ "Karotte")
+    if (pTokens.length === 1 && ingTokens.length === 1) {
+      if (tokensMatchSingularPlural(pTokens[0], ingTokens[0])) return p;
+      continue;
+    }
+
+    // Mehrwort-Vergleich (nur wenn beide >= 2 relevante Tokens haben, damit Tofu ≠ Räuchertofu bleibt)
     if (pTokens.length >= 2 && ingTokens.length >= 2) {
-      const allPInIng = pTokens.every(pt => ingTokens.includes(pt));
-      const allIngInP = ingTokens.every(it => pTokens.includes(it));
+      const allPInIng = pTokens.every(pt => ingTokens.some(it => tokensMatchSingularPlural(pt, it)));
+      const allIngInP = ingTokens.every(it => pTokens.some(pt => tokensMatchSingularPlural(it, pt)));
       if (allPInIng || allIngInP) return p;
     }
   }
@@ -1814,13 +1879,15 @@ function parseAndAddPantryItems(rawInput, pantryOverride, poolOverride) {
     const match = findPantryMatch(name, pantry);
     if (match) {
       match.status = 'full';
+      match.updatedAt = now;
       updated++;
     } else {
       pantry.unshift({
         id: 'p_' + now + '_' + idx + '_' + Math.floor(Math.random() * 1000),
         name: name,
         dept: guessDepartmentForIngredient(name, poolOverride),
-        status: 'full'
+        status: 'full',
+        updatedAt: now
       });
       added++;
     }
@@ -1868,6 +1935,30 @@ function getRecipePantryStatus(recipe, pantryOverride) {
   return { have, total, missing, ratio, status };
 }
 
+function getShoppingBaseName(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getShoppingBaseKey(name) {
+  const base = getShoppingBaseName(name);
+  return 'ing_' + base;
+}
+
+function formatAmountsByUnit(amountsByUnit, ingredientName) {
+  if (!amountsByUnit || typeof amountsByUnit !== 'object') return '';
+  const unitOrder = { Stk: 1, Scheiben: 2, g: 3, ml: 4 };
+  const units = Object.keys(amountsByUnit)
+    .filter(u => Number(amountsByUnit[u]) > 0)
+    .sort((a, b) => (unitOrder[a] || 99) - (unitOrder[b] || 99) || a.localeCompare(b));
+  return units
+    .map(u => formatAmountWithUnit(amountsByUnit[u], u, true, 'metric', ingredientName))
+    .join(' + ');
+}
+
 function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride) {
   const rangeKey = rangeOverride || appState.shopRange || 'all';
   const emptyByDept = {};
@@ -1880,6 +1971,7 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
   const pool = poolOverride || getAllRecipes();
   const allowedDayKeys = (SHOP_RANGES[rangeKey] || SHOP_RANGES.all).days;
   const checkedMap = (profile && profile.checkedShopping) || {};
+  const forceBuyMap = (profile && profile.shopForceBuy) || {};
   const totalsMap = new Map();
 
   DAYS.forEach((d, dayIdx) => {
@@ -1920,19 +2012,21 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
 
       (rec.ingredients || []).forEach(ing => {
         if (!ing || !ing.name || isBasicIgnoredSpice(ing.name)) return;
-        const norm = normalizeUnitAndAmount((Number(ing.amount) || 0) * mult, ing.unit);
-        const key = String(ing.name || '').trim().toLowerCase() + '||' + norm.unit;
+        const cleanName = String(ing.name || '').trim();
+        const key = getShoppingBaseKey(cleanName);
+        if (!key || key === 'ing_') return;
+        const norm = normalizeUnitAndAmount((Number(ing.amount) || 0) * mult, ing.unit, cleanName);
         if (!totalsMap.has(key)) {
           totalsMap.set(key, {
             key: key,
-            name: String(ing.name || '').trim(),
-            amount: 0,
-            unit: norm.unit,
+            name: cleanName,
+            amountsByUnit: {},
             dept: DEPARTMENTS.includes(ing.dept) ? ing.dept : 'Trockenware & Konserven',
             source: 'plan'
           });
         }
-        totalsMap.get(key).amount += norm.amount;
+        const entry = totalsMap.get(key);
+        entry.amountsByUnit[norm.unit] = (entry.amountsByUnit[norm.unit] || 0) + norm.amount;
       });
     });
   });
@@ -1945,11 +2039,16 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
 
   totalsMap.forEach(entry => {
     const match = findPantryMatch(entry.name, pantry);
-    const displayAmount = formatAmountWithUnit(entry.amount, entry.unit, true);
+    const displayAmount = formatAmountsByUnit(entry.amountsByUnit, entry.name);
+    const unitsList = Object.keys(entry.amountsByUnit).filter(u => Number(entry.amountsByUnit[u]) > 0);
+    const primaryUnit = unitsList[0] || 'Stk';
+    const primaryAmount = Number(entry.amountsByUnit[primaryUnit]) || 0;
     const isCheckedInCart = !!checkedMap[entry.key];
+    const isForceBuy = !!forceBuyMap[entry.key];
 
-    if (!isCheckedInCart && match && (match.status === 'have' || match.status === 'full')) {
+    if (!isCheckedInCart && !isForceBuy && match && (match.status === 'have' || match.status === 'full')) {
       deducted.push({
+        key: entry.key,
         name: entry.name,
         displayAmount: displayAmount,
         pantryName: match.name
@@ -1964,19 +2063,21 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
     items.push({
       key: entry.key,
       name: entry.name,
-      amount: entry.amount,
-      unit: entry.unit,
+      amount: primaryAmount,
+      unit: primaryUnit,
+      amountsByUnit: entry.amountsByUnit,
       displayAmount: displayAmount,
-      packHint: getPackHint(entry.name, entry.amount, entry.unit),
+      packHint: getPackHintFromUnits(entry.name, entry.amountsByUnit),
       dept: entry.dept,
       pantryWarning: (!isCheckedInCart && match && (match.status === 'low' || match.status === 'empty'))
         ? (match.status === 'empty' ? 'Vorrat leer' : 'Wird knapp')
-        : '',
+        : (isForceBuy ? 'Zusätzlich eingeplant' : ''),
       isCustom: false
     });
   });
 
   pantry.forEach(p => {
+    if (!p || !isDurablePantryDept(p.dept)) return;
     const pKey = 'pantry_' + p.id;
     const isCheckedInCart = !!checkedMap[pKey];
     if (isCheckedInCart || p.status === 'low' || p.status === 'empty') {
@@ -1992,6 +2093,7 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
           name: p.name,
           amount: 1,
           unit: 'Packung',
+          amountsByUnit: { Packung: 1 },
           displayAmount: '1× nachkaufen',
           packHint: '',
           dept: DEPARTMENTS.includes(p.dept) ? p.dept : 'Trockenware & Konserven',
@@ -2028,6 +2130,30 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
   return { items, deducted, byDept, rangeKey };
 }
 
+function isDurablePantryDept(dept) {
+  return Array.isArray(DURABLE_PANTRY_DEPARTMENTS)
+    ? DURABLE_PANTRY_DEPARTMENTS.includes(dept)
+    : (dept !== 'Obst & Gemüse' && dept !== 'Kühlregal');
+}
+
+function pruneOrphanedShoppingChecks(profile, pantryOverride, poolOverride) {
+  if (!profile || !profile.checkedShopping || typeof profile.checkedShopping !== 'object') return;
+  const checkedKeys = Object.keys(profile.checkedShopping).filter(k => profile.checkedShopping[k]);
+  if (!checkedKeys.length) return;
+  const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
+  const allShopData = buildShoppingList(profile, pantry, poolOverride, 'all');
+  const validKeys = new Set(allShopData.items.map(it => it.key));
+
+  checkedKeys.forEach(k => {
+    if (!validKeys.has(k)) {
+      delete profile.checkedShopping[k];
+      if (profile.shopSyncMeta && profile.shopSyncMeta[k]) {
+        delete profile.shopSyncMeta[k];
+      }
+    }
+  });
+}
+
 function toggleShopItem(profile, key, pantryOverride, poolOverride, rangeOverride) {
   if (!profile || !key) return { ok: false, checked: false };
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
@@ -2035,6 +2161,7 @@ function toggleShopItem(profile, key, pantryOverride, poolOverride, rangeOverrid
   if (!profile.shopSyncMeta || typeof profile.shopSyncMeta !== 'object') profile.shopSyncMeta = {};
 
   const willBeChecked = !profile.checkedShopping[key];
+  const now = Date.now();
 
   if (willBeChecked) {
     const shopData = buildShoppingList(profile, pantry, poolOverride, rangeOverride);
@@ -2050,23 +2177,27 @@ function toggleShopItem(profile, key, pantryOverride, poolOverride, rangeOverrid
           dept: item.dept,
           pantryId: match.id,
           prevStatus: siblingMeta ? siblingMeta.prevStatus : match.status,
+          prevUpdatedAt: siblingMeta ? siblingMeta.prevUpdatedAt : (match.updatedAt || now),
           addedByShop: siblingMeta ? !!siblingMeta.addedByShop : false
         };
         match.status = 'full';
+        match.updatedAt = now;
       } else {
-        const newId = 'p_shop_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const newId = 'p_shop_' + now + '_' + Math.floor(Math.random() * 10000);
         const dept = DEPARTMENTS.includes(item.dept) ? item.dept : 'Trockenware & Konserven';
         pantry.unshift({
           id: newId,
           name: String(item.name).trim(),
           dept: dept,
-          status: 'full'
+          status: 'full',
+          updatedAt: now
         });
         profile.shopSyncMeta[key] = {
           name: String(item.name).trim(),
           dept: dept,
           pantryId: newId,
           prevStatus: null,
+          prevUpdatedAt: null,
           addedByShop: true
         };
       }
@@ -2084,8 +2215,9 @@ function toggleShopItem(profile, key, pantryOverride, poolOverride, rangeOverrid
           if (idx >= 0) pantry.splice(idx, 1);
         } else {
           const existing = pantry.find(p => p.id === meta.pantryId);
-          if (existing && meta.prevStatus) {
-            existing.status = meta.prevStatus;
+          if (existing) {
+            if (meta.prevStatus) existing.status = meta.prevStatus;
+            if (meta.prevUpdatedAt) existing.updatedAt = meta.prevUpdatedAt;
           }
         }
       }
@@ -2095,48 +2227,42 @@ function toggleShopItem(profile, key, pantryOverride, poolOverride, rangeOverrid
 }
 
 function completeShopping(profile, pantryOverride, poolOverride, rangeOverride) {
-  if (!profile) return { syncedCount: 0 };
+  if (!profile) return { syncedCount: 0, checkedCount: 0 };
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
   const checkedMap = profile.checkedShopping || {};
-  const syncMeta = profile.shopSyncMeta || {};
   const allShopData = buildShoppingList(profile, pantry, poolOverride, 'all');
-  const seenKeys = new Set();
+  const now = Date.now();
   let syncedCount = 0;
+  let checkedCount = 0;
 
   allShopData.items.forEach(it => {
     if (!checkedMap[it.key]) return;
-    seenKeys.add(it.key);
+    checkedCount++;
     if (it.isCustom) {
       profile.customShoppingItems = (profile.customShoppingItems || []).filter(c => c.id !== it.customId);
     } else {
       const match = findPantryMatch(it.name, pantry);
       if (match) {
         match.status = 'full';
+        match.updatedAt = now;
+        syncedCount++;
       } else if (it.name) {
         pantry.unshift({
-          id: 'p_shop_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+          id: 'p_shop_' + now + '_' + Math.floor(Math.random() * 10000),
           name: String(it.name).trim(),
           dept: DEPARTMENTS.includes(it.dept) ? it.dept : 'Trockenware & Konserven',
-          status: 'full'
+          status: 'full',
+          updatedAt: now
         });
+        syncedCount++;
       }
-      syncedCount++;
-    }
-  });
-
-  Object.keys(checkedMap).forEach(k => {
-    if (!checkedMap[k] || seenKeys.has(k)) return;
-    const meta = syncMeta[k];
-    if (meta && meta.pantryId) {
-      const existing = pantry.find(p => p.id === meta.pantryId);
-      if (existing) existing.status = 'full';
-      syncedCount++;
     }
   });
 
   profile.checkedShopping = {};
   profile.shopSyncMeta = {};
-  return { syncedCount };
+  profile.shopForceBuy = {};
+  return { syncedCount, checkedCount };
 }
 
 function computeSupplementStreak(mapOverride) {
@@ -2241,7 +2367,38 @@ function runFullIntegrationTests() {
   }
 
   const livePool = JSON.parse(JSON.stringify(getAllRecipes()));
-  const baseProfile = JSON.parse(JSON.stringify(getActiveProfile() || createDefaultProfiles()[0]));
+  const baseProfile = {
+    id: 'qa_fixture_profile',
+    name: 'QA Test-Fixture',
+    kcalTarget: 2800,
+    proteinMode: 'g',
+    proteinGrams: 140,
+    bodyWeight: 75,
+    proteinPerKg: 1.8,
+    carbFatRatio: 65,
+    goal: 'halten',
+    diet: 'vegan',
+    allergies: [],
+    blacklistIngredients: [],
+    cuisines: ['Asiatisch', 'Mediterran', 'Bowls', 'Pasta'],
+    activeSlots: ['breakfast', 'lunch', 'dinner'],
+    mensaDeductionEnabled: true,
+    mealsCount: 3,
+    equipment: ['Herd', 'Ofen', 'Airfryer', 'Mixer', 'Mikrowelle'],
+    budget: 'normal',
+    budgetMode: 'normal',
+    fitnessMode: true,
+    unitMode: 'metric',
+    supermarket: 'REWE',
+    dayModes: { mon: 'normal', tue: 'normal', wed: 'normal', thu: 'normal', fri: 'normal', sat: 'normal', sun: 'normal' },
+    favorites: [],
+    blacklistedRecipes: [],
+    weekPlan: {},
+    checkedShopping: {},
+    shopSyncMeta: {},
+    shopForceBuy: {},
+    customShoppingItems: []
+  };
 
   /* --- SUITE 1: Daten-, Duplikat-, Allergie- & Clean-State-Integrität --- */
   const s1 = createSuite('1. Daten-, Duplikat-, Allergie- & Clean-State-Integrität');
@@ -2356,6 +2513,7 @@ function runFullIntegrationTests() {
     customShoppingItems: [],
     checkedShopping: {},
     shopSyncMeta: {},
+    shopForceBuy: {},
     weekPlan: { mon: [{ slotId: 'dinner', slotLabel: 'Abend', category: 'main', share: 1, recipeId: livePool.find(r => r.id === 'r20') ? 'r20' : livePool[0].id, multiplier: 1, isOut: false }] }
   };
   if (livePool.some(r => r.id === 'r20')) {
@@ -2378,6 +2536,14 @@ function runFullIntegrationTests() {
   s4.assert(findPantryMatch('Tofu', smartPantry) !== null, 'Exakter Match "Tofu" fehlgeschlagen');
   s4.assert(findPantryMatch('Räuchertofu', smartPantry) === null, 'False Positive: Tofu == Räuchertofu');
   s4.assert(findPantryMatch('Reiswaffeln', smartPantry) === null, 'False Positive: Basmatireis == Reiswaffeln');
+  const fillerPantry = [
+    { id: 'fp1', name: 'Haferflocken', dept: 'Trockenware & Konserven', status: 'full' },
+    { id: 'fp2', name: 'Karotte', dept: 'Obst & Gemüse', status: 'full' },
+    { id: 'fp3', name: 'Zwiebel', dept: 'Obst & Gemüse', status: 'full' }
+  ];
+  s4.assert(findPantryMatch('Bio Haferflocken', fillerPantry) !== null, 'Füllwort-Match "Bio Haferflocken" fehlgeschlagen');
+  s4.assert(findPantryMatch('Frische Karotten', fillerPantry) !== null, 'Singular/Plural-Match "Frische Karotten" fehlgeschlagen');
+  s4.assert(findPantryMatch('Zwiebeln', fillerPantry) !== null, 'Singular/Plural-Match "Zwiebeln" fehlgeschlagen');
 
   const bulkPantry = [{ id: 'bp1', name: 'Sojamilch', dept: 'Kühlregal', status: 'empty' }];
   const bulkRes = parseAndAddPantryItems('Leinsamen, Sojamilch; Bakedbeans\nLeinsamen\n  ', bulkPantry, livePool);
@@ -2410,6 +2576,7 @@ function runFullIntegrationTests() {
     weekPlan: {},
     checkedShopping: {},
     shopSyncMeta: {},
+    shopForceBuy: {},
     customShoppingItems: [{ id: 'c_test_1', name: 'Spülmittel Test', amount: '1×', dept: 'Gewürze & Sonstiges' }]
   };
   const syncPantry = [{ id: 'sp_low', name: 'Haferflocken', dept: 'Trockenware & Konserven', status: 'low' }];
@@ -2427,7 +2594,65 @@ function runFullIntegrationTests() {
   completeShopping(syncProf, syncPantry, livePool, 'all');
   s4.assert(syncProf.customShoppingItems.length === 0, 'Abgehakter Custom-Artikel wurde bei Abschluss nicht entfernt');
   s4.assert(!findPantryMatch('Spülmittel Test', syncPantry), 'Custom-Artikel landete bei Abschluss im Vorrat');
-  s4.finish('Tofu ≠ Räuchertofu • Rezept-Status • Sofort-Sync & Custom-Trennung bestanden.');
+  const freshProf = {
+    ...JSON.parse(JSON.stringify(baseProfile)),
+    dayModes: { mon: 'normal', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' },
+    checkedShopping: {},
+    shopSyncMeta: {},
+    shopForceBuy: {},
+    customShoppingItems: [],
+    weekPlan: {
+      mon: [{
+        slotId: 'dinner', slotLabel: 'Abend', category: 'main', share: 1,
+        recipeId: 'qa_fresh_test', multiplier: 1, isOut: false
+      }]
+    }
+  };
+  const freshPool = [{
+    id: 'qa_fresh_test', name: 'Frisch- & Einheiten-Test', category: 'main', diet: 'vegan',
+    timeBucket: 'quick', prepMinutes: 5, kcal: 500, protein: 20, carbs: 50, fat: 15,
+    ingredients: [
+      { name: 'Brokkoli', amount: 200, unit: 'g', dept: 'Obst & Gemüse' },
+      { name: 'Rote Linsen', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' },
+      { name: 'Paprika', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+      { name: 'Paprika (frisch)', amount: 150, unit: 'g', dept: 'Obst & Gemüse' },
+      { name: 'Olivenöl', amount: 1, unit: 'EL', dept: 'Gewürze & Sonstiges' },
+      { name: 'Olivenöl', amount: 15, unit: 'ml', dept: 'Gewürze & Sonstiges' }
+    ],
+    steps: ['Test']
+  }];
+  const freshPantry = [];
+  const initFreshShop = buildShoppingList(freshProf, freshPantry, freshPool, 'all');
+  const paprikaItems = initFreshShop.items.filter(it => it.key === 'ing_paprika');
+  const oilItem = initFreshShop.items.find(it => it.key === 'ing_olivenöl');
+  s4.assert(paprikaItems.length === 1 && paprikaItems[0].displayAmount === '1 Stk + 150 g', 'Gemischte Einheiten nicht zu 1 Zeile kombiniert (' + (paprikaItems[0] ? paprikaItems[0].displayAmount : 'fehlt') + ')');
+  s4.assert(!!oilItem && oilItem.displayAmount === '30 ml', '1 EL + 15 ml Olivenöl ergab nicht 30 ml (' + (oilItem ? oilItem.displayAmount : 'fehlt') + ')');
+
+  toggleShopItem(freshProf, 'ing_brokkoli', freshPantry, freshPool, 'all');
+  toggleShopItem(freshProf, 'ing_rote linsen', freshPantry, freshPool, 'all');
+  const brokEntry = findPantryMatch('Brokkoli', freshPantry);
+  const linsenEntry = findPantryMatch('Rote Linsen', freshPantry);
+  s4.assert(!!brokEntry && brokEntry.status === 'full' && Number(brokEntry.updatedAt) > 0, 'Frischware Brokkoli wurde nicht mit updatedAt in den Vorrat übernommen');
+  s4.assert(!!linsenEntry && linsenEntry.status === 'full' && Number(linsenEntry.updatedAt) > 0, 'Dauervorrat Rote Linsen wurde nicht mit updatedAt in den Vorrat übernommen');
+
+  completeShopping(freshProf, freshPantry, freshPool, 'all');
+  const afterCompleteShop = buildShoppingList(freshProf, freshPantry, freshPool, 'all');
+  s4.assert(!afterCompleteShop.items.some(it => it.key === 'ing_brokkoli'), 'Gekaufter Brokkoli tauchte nach Einkaufsabschluss sofort wieder als offen auf');
+  s4.assert(afterCompleteShop.deducted.some(d => d.key === 'ing_brokkoli'), 'Gekaufter Brokkoli fehlt in abgezogenen Vorratszutaten');
+
+  // "+ Doch kaufen" (shopForceBuy) holt abgezogene Zutat zurück auf aktive Einkaufsliste
+  freshProf.shopForceBuy['ing_brokkoli'] = true;
+  const forceBuyShop = buildShoppingList(freshProf, freshPantry, freshPool, 'all');
+  s4.assert(forceBuyShop.items.some(it => it.key === 'ing_brokkoli'), 'shopForceBuy hat Brokkoli nicht zurück auf die aktive Einkaufsliste geholt');
+
+  // Frischware per "Weg" entfernen -> darf NICHT als "1× nachkaufen" auftauchen
+  const brokIdx = freshPantry.findIndex(p => p.id === brokEntry.id);
+  if (brokIdx >= 0) freshPantry.splice(brokIdx, 1);
+  freshProf.shopForceBuy = {};
+  const emptyWeekProf = { ...freshProf, weekPlan: {}, checkedShopping: {}, shopSyncMeta: {}, shopForceBuy: {} };
+  const afterRemoveFreshShop = buildShoppingList(emptyWeekProf, freshPantry, freshPool, 'all');
+  s4.assert(!afterRemoveFreshShop.items.some(it => it.name.toLowerCase().includes('brokkoli')), 'Entfernte Frischware landete fälschlich als "1× nachkaufen" auf der Liste');
+  s4.finish('Frisch+Dauervorrat-Sync, 1-Zutat-Gruppierung, EL→ml & +Doch-kaufen bestanden.');
 
   /* --- SUITE 5: Bidirektionaler Meal-Prep-Sync, Booster & Loading-Quotes --- */
   const s5 = createSuite('5. Bidirektionaler Meal-Prep-Sync, Booster & Lade-Sprüche');
@@ -2450,7 +2675,11 @@ function runFullIntegrationTests() {
   simSupp[getTodayDateKey()] = { b12: true };
   s5.assert(computeSupplementStreak(simSupp) >= 1, 'Supplement-Streak fehlerhaft');
   s5.assert(Array.isArray(LOADING_QUOTES) && LOADING_QUOTES.length >= 12, 'LOADING_QUOTES unvollständig');
-  s5.finish('Bidirektionaler Meal-Prep-Sync, Booster & ' + LOADING_QUOTES.length + ' Lade-Sprüche bestanden.');
+  mpProf.weekPlan.tue[0].isOut = false;
+  mpProf.weekPlan.tue[0].isLocked = true;
+  const blockedPrep = toggleMealPrepOnProfile(mpProf, 'mon', 0, livePool);
+  s5.assert(blockedPrep.ok === false, '2× Prep hat fixierten (🔒) Folgetag-Slot überschrieben');
+  s5.finish('Bidirektionaler Meal-Prep-Sync, 🔒-Folgetag-Schutz & ' + LOADING_QUOTES.length + ' Lade-Sprüche bestanden.');
 
   /* --- SUITE 6: v2.0 Migration, Freier Modus (fitnessMode=false) & Haushaltsmaße --- */
   const s6 = createSuite('6. v2.0 Migration, Freier Modus & Haushaltsmaße (TL/EL)');
@@ -2479,6 +2708,7 @@ function runFullIntegrationTests() {
     customShoppingItems: [],
     checkedShopping: {},
     shopSyncMeta: {},
+    shopForceBuy: {},
     weekPlan: {}
   };
   freeProf.weekPlan = buildWeekPlanForProfile(freeProf, livePool, true, false);
@@ -2510,6 +2740,10 @@ function runFullIntegrationTests() {
   s6.assert(hhOil.includes('EL') && hhPb.includes('EL'), 'Haushaltsmaße: Olivenöl/Erdnussmus nicht als EL formatiert (' + hhOil + ' / ' + hhPb + ')');
   s6.assert(hhShopOil === '15 ml' && hhShopPb === '30 g', 'Einkaufsliste darf nicht in EL/TL formatiert werden (' + hhShopOil + ' / ' + hhShopPb + ')');
   s6.assert(hhTofu === '200 g', 'Große Zutat (Tofu 200 g) fälschlich in Löffel umgerechnet (' + hhTofu + ')');
+  const hhHummus = formatAmountWithUnit(30, 'g', false, 'household', 'Hummus');
+  const qtrCucumber = formatAmountWithUnit(0.25, 'Stk', false, 'metric', 'Gurke');
+  s6.assert(hhHummus === '30 g', 'Hummus wurde fälschlicherweise als Löffelmaß formatiert (' + hhHummus + ')');
+  s6.assert(qtrCucumber === '0,25 Stk', '0,25 Stk Gurke wurde fälschlich gerundet (' + qtrCucumber + ')');
   s6.finish('Bestands-Migration, Freier Modus (1×→4×) & Haushaltsmaße (TL/EL vs. Einkauf) bestanden.');
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));

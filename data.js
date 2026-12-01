@@ -3,7 +3,7 @@
 /*************************************************************************
  * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v2.0.0';
+const APP_VERSION = 'PrepFlow v2.3.0';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
@@ -38,7 +38,11 @@ const LOADING_QUOTES = [
   'Für 1 kg Rindfleisch werden rund 15.000 Liter Wasser verbraucht – für 1 kg Linsen nur ein Bruchteil.',
   'Tiere empfinden Schmerz und Angst genau wie wir. Der Unterschied liegt nur in unserer Gewohnheit.',
   'Gutes Essen muss niemandem wehtun.',
-  'Nichts wird die Chance auf ein Überleben auf der Erde so steigern wie der Schritt zur pflanzlichen Ernährung. – Albert Einstein'
+  'Nichts wird die Chance auf ein Überleben auf der Erde so steigern wie der Schritt zur pflanzlichen Ernährung. – Albert Einstein',
+  'Jede pflanzliche Mahlzeit ist eine stille Entscheidung für weniger Leid und mehr Zukunft.',
+  'Du musst nicht perfekt sein, um etwas zu verändern – aber jede Mahlzeit zählt.',
+  'Hülsenfrüchte binden Stickstoff im Boden statt ihn zu überdüngen – gut für dich und für das Klima.',
+  'Gewohnheit ist kein Argument – Geschmack lässt sich wunderbar neu entdecken.'
 ];
 
 const BASIC_SPICE_IGNORE = [
@@ -363,7 +367,10 @@ const BOOSTER_FUN_FACTS = [
   { title: 'Wusstest du schon? Sportler-Power', text: 'Weltklasse-Athleten wie Lewis Hamilton, Novak Djokovic oder Patrik Baboumian setzen für Regeneration und Ausdauer auf pflanzliche Ernährung.' },
   { title: 'Überraschend vegan im Supermarkt', text: 'Viele Klassiker bei REWE & Co. sind von Haus aus vegan: Oreo-Kekse, Manner-Schnitten, Ritter Sport Marzipan und die meisten Blätterteige!' },
   { title: 'Dein Darm liebt Pflanzen', text: '30 verschiedene Pflanzenarten pro Woche (inkl. Gewürze, Nüsse & Kräuter) pushen dein Mikrobiom nachweislich für bessere Energie & Immunabwehr.' },
-  { title: 'Protein-Mythos geknackt', text: '100 g rote Linsen, Sojaschnetzel oder Tempeh liefern locker 20–50 g Protein – kombiniert mit Getreide entsteht ein vollständiges Aminosäureprofil.' }
+  { title: 'Protein-Mythos geknackt', text: '100 g rote Linsen, Sojaschnetzel oder Tempeh liefern locker 20–50 g Protein – kombiniert mit Getreide entsteht ein vollständiges Aminosäureprofil.' },
+  { title: 'Flächenwunder Pflanzenkost', text: 'Rund 75 % der weltweiten Agrarflächen werden für Tierfutter und Weiden genutzt – pflanzliche Kalorien brauchen nur einen Bruchteil davon.' },
+  { title: 'Schnelle Regeneration', text: 'Antioxidantien aus Beeren, grünem Blattgemüse und Gewürzen wie Kurkuma helfen deinem Körper, nach dem Training schneller zu regenerieren.' },
+  { title: 'Geldbeutel-Bonus', text: 'Haferflocken, Linsen, Bohnen, Reis und TK-Gemüse gehören zu den günstigsten und gleichzeitig nährstoffreichsten Lebensmitteln im Supermarkt.' }
 ];
 
 const BOOSTER_NUTRITION_TIPS = [
@@ -371,12 +378,27 @@ const BOOSTER_NUTRITION_TIPS = [
   { title: 'Meal-Prep-Hack für Eilige', text: 'Nutze im Planer den "🍱 2× Prep"-Button bei Currys, Chili oder Bolognese: Am zweiten Tag schmecken sie noch intensiver und sparen dir 25 Min. Kochzeit.' },
   { title: 'Protein-Timing ohne Stress', text: 'Verteile dein Protein grob auf 3–4 Mahlzeiten à 30–45 g. Ein schneller Hafer-Erdnuss-Shake schließt abends jede Kalorien- oder Proteinlücke.' },
   { title: 'Kaffee & Tee Abstand halten', text: 'Trinke Kaffee oder schwarzen Tee idealerweise 30–60 Minuten vor oder nach eisenreichen Mahlzeiten, damit Tannine die Aufnahme nicht bremsen.' },
-  { title: 'Knusper-Geheimnis für Tofu', text: 'Tofu kurz in etwas Speisestärke und Sojasauce wenden und ab in den Airfryer oder die heiße Pfanne – wird außen ultra-kross und innen saftig!' }
+  { title: 'Knusper-Geheimnis für Tofu', text: 'Tofu kurz in etwas Speisestärke und Sojasauce wenden und ab in den Airfryer oder die heiße Pfanne – wird außen ultra-kross und innen saftig!' },
+  { title: 'Hefeflocken für Umami-Kick', text: 'Ein bis zwei Esslöffel Hefeflocken über Pasta, Bowls oder Rührtofu bringen einen würzig-käsigen Geschmack und extra B-Vitamine.' },
+  { title: 'Leinsamen immer geschrotet', text: 'Ganze Leinsamen wandern oft unverdaut durch den Körper – geschrotet liefern sie dir wertvolle pflanzliche Omega-3-Fettsäuren.' },
+  { title: 'Säure rundet alles ab', text: 'Wenn ein Curry oder Eintopf irgendwie flach schmeckt, fehlt oft kein Salz – ein Spritzer Zitrone, Limette oder Apfelessig hebt alle Aromen sofort an.' }
+];
+
+const DURABLE_PANTRY_DEPARTMENTS = [
+  'Trockenware & Konserven',
+  'Nüsse, Samen & Snacks',
+  'Gewürze & Sonstiges',
+  'Tiefkühl'
+];
+
+const PANTRY_FILLER_WORDS = [
+  'bio', 'frisch', 'frische', 'frischer', 'frisches',
+  'rewe', 'ja', 'vegan', 'vegane', 'veganer', 'veganes'
 ];
 
 const HOUSEHOLD_SPOON_KEYWORDS = [
   'öl', 'oel', 'sojasauce', 'tamari', 'teriyaki', 'ahornsirup', 'sirup', 'essig',
-  'erdnussmus', 'mandelmus', 'cashewmus', 'tahin', 'tahini', 'mus',
+  'erdnussmus', 'mandelmus', 'cashewmus', 'haselnussmus', 'sesammus', 'tahin', 'tahini',
   'currypaste', 'misopaste', 'tomatenmark', 'senf', 'sriracha', 'pesto',
   'zimt', 'kurkuma', 'paprikapulver', 'chili', 'chiliflocken', 'backpulver',
   'hefeflocken', 'speisestärke', 'speisestaerke', 'kakao', 'kakaopulver',
@@ -387,4 +409,11 @@ const HOUSEHOLD_SPOON_KEYWORDS = [
 const HOUSEHOLD_LIGHT_DRY_KEYWORDS = [
   'hefeflocken', 'zimt', 'kurkuma', 'paprikapulver', 'chiliflocken', 'backpulver',
   'speisestärke', 'speisestaerke', 'kakao', 'kala namak', 'gewürz', 'gewuerz'
+];
+
+const FRESH_PANTRY_AGE_WARN_MS = 6 * 86400000;
+
+const LIQUID_INGREDIENT_KEYWORDS = [
+  'öl', 'oel', 'milch', 'drink', 'sauce', 'sojasauce', 'tamari', 'teriyaki',
+  'essig', 'sirup', 'ahornsirup', 'brühe', 'bruehe', 'cuisine', 'wasser', 'saft'
 ];

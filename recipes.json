@@ -3080,7 +3080,8 @@
     "budget": "sparsam",
     "allergens": [
       "Gluten",
-      "Erdnüsse"
+      "Erdnüsse",
+      "Soja"
     ],
     "kcal": 520,
     "protein": 26,

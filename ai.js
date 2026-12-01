@@ -35,6 +35,9 @@ function buildGeminiDietaryConstraints(profile) {
   } else if (bMode === 'student') {
     parts.push('BUDGET-MODUS (STUDENT): Bevorzuge günstige, alltagstaugliche und preisbewusste Supermarkt-Zutaten.');
   }
+  if (Array.isArray(p.equipment) && p.equipment.length) {
+    parts.push('VERFÜGBARE KÜCHENGERÄTE (verwende NUR diese Geräte oder No-Cook ohne Gerät): ' + p.equipment.join(', ') + '.');
+  }
   return parts.length ? ('\nWICHTIGE EINSCHRÄNKUNGEN: ' + parts.join(' ')) : '';
 }
 
@@ -392,6 +395,8 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
   const triedSummary = [];
   let hadOverloadError = false;
   let hadTimeoutError = false;
+  let saw404 = false;
+  let sawNon404 = false;
   let lastStatus = 0;
   let lastErrorSnippet = '';
 
@@ -501,6 +506,8 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
 
     if (retryableStatuses.includes(res.status)) {
       lastStatus = res.status;
+      if (res.status === 404) saw404 = true;
+      else sawNon404 = true;
       triedSummary.push(shortModel + ' (HTTP ' + res.status + ')');
       if (res.status === 503 || res.status === 429 || res.status === 500) {
         hadOverloadError = true;
@@ -525,6 +532,10 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
     return await res.json();
   }
 
+  if (saw404 && !sawNon404 && !hadTimeoutError && !hadOverloadError) {
+    clearGeminiModelCaches();
+  }
+
   const triedInfo = triedSummary.length ? (' [' + triedSummary.slice(0, 3).join(', ') + ']') : '';
 
   if (hadTimeoutError) {
@@ -542,6 +553,9 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
 }
 
 async function callGeminiRecipeAPI(userPrompt, systemInstruction, options) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('Du bist gerade offline – für KI-Rezepte wird eine Internetverbindung benötigt.');
+  }
   const apiKey = sanitizeApiKey(appState.apiKey || loadDedicatedApiKey());
   if (!apiKey) {
     throw new Error('Kein Gemini API-Key hinterlegt. Trage ihn unter Profil → Einstellungen → Erweiterte Einstellungen ein.');
@@ -551,7 +565,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction, options) {
   const pantryContext = opts.usePantryMode ? buildGeminiPantryContext(opts.pantryMode) : '';
   const constraints = buildGeminiDietaryConstraints(getActiveProfile());
   const speedHint = '\nHalte Zutaten (max. 9 normale Supermarkt-Zutaten) und Schritte (3–5 kurze, klare Sätze) praxisnah und kompakt.';
-  const fullPrompt = String(userPrompt || '') + pantryContext + constraints;
+  const fullPrompt = String(userPrompt || '');
   const fullSys = String(systemInstruction || '') + pantryContext + constraints + speedHint;
   const targetMode = (appState && appState.aiSpeedMode === 'quality') ? 'quality' : 'fast';
 
@@ -561,7 +575,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction, options) {
     generationConfig: {
       responseMimeType: 'application/json',
       temperature: 0.7,
-      maxOutputTokens: 1200,
+      maxOutputTokens: 2048,
       thinkingConfig: { thinkingBudget: 0 },
       responseSchema: {
         type: 'OBJECT',
@@ -607,10 +621,21 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction, options) {
     throw new Error('KI-Rezept war unvollständig (Name oder Zutaten fehlen). Bitte nochmal probieren.');
   }
 
-  return normalizeImportedRecipe({ ...parsed, id: 'ai_' + Date.now(), isAI: true, isCustom: true }, 0);
+  const rec = normalizeImportedRecipe({ ...parsed, id: 'ai_' + Date.now(), isAI: true, isCustom: true }, 0);
+  const activeProf = typeof getActiveProfile === 'function' ? getActiveProfile() : null;
+  if (activeProf && typeof getRecipeAllergenConflicts === 'function') {
+    const conflicts = getRecipeAllergenConflicts(rec, activeProf);
+    if (conflicts.length && typeof showToast === 'function') {
+      showToast('⚠️ Achtung: KI-Rezept enthält evtl. ausgeschlossene Allergene (' + conflicts.join(', ') + '). Bitte Zutaten prüfen!', 'error', 6000);
+    }
+  }
+  return rec;
 }
 
 async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('Du bist gerade offline – für den Kassenbon-Scanner wird eine Internetverbindung benötigt.');
+  }
   const apiKey = sanitizeApiKey(appState.apiKey || loadDedicatedApiKey());
   if (!apiKey) {
     throw new Error('Kein Gemini API-Key hinterlegt.');

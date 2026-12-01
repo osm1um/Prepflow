@@ -183,6 +183,7 @@ function triggerHaptic(ms) {
 let setupWizardState = {
   step: 1,
   isFirstStart: false,
+  resetOnFinish: false,
   name: '',
   presetId: '',
   fitnessMode: false,
@@ -202,6 +203,7 @@ function openSetupWizardModal(opts) {
   setupWizardState = {
     step: 1,
     isFirstStart: !!o.isFirstStart,
+    resetOnFinish: !!o.resetOnFinish,
     name: o.name || '',
     presetId: '',
     fitnessMode: o.fitnessMode !== undefined ? !!o.fitnessMode : false,
@@ -300,6 +302,10 @@ function finishSetupWizard() {
   const finalName = String(setupWizardState.name || '').trim()
     || (setupWizardState.fitnessMode ? ('Mein Plan – ' + setupWizardState.kcalTarget + ' kcal') : 'Mein Wochenplan');
 
+  if (setupWizardState.resetOnFinish) {
+    resetAppForGuidedSetup();
+  }
+
   const created = createProfileFromWizardData({
     ...setupWizardState,
     name: finalName
@@ -339,7 +345,7 @@ function renderSetupWizardModal() {
               }">
                 <div class="text-base leading-none">${pr.icon}</div>
                 <div class="text-[11px] font-extrabold mt-1 leading-tight">${escHtml(pr.label)}</div>
-                <div class="text-[10px] text-slate-400">${pr.kcalTarget} kcal</div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400">${pr.kcalTarget} kcal</div>
               </button>
             `).join('')}
           </div>
@@ -403,7 +409,7 @@ function renderSetupWizardModal() {
               <input type="range" min="1200" max="4500" step="50" value="${st.kcalTarget}" oninput="previewWizardKcal(this.value)" class="w-full accent-brand-600 mt-1" />
             </div>
             <label class="flex items-center justify-between gap-2 text-xs cursor-pointer select-none">
-              <span class="font-bold text-slate-700 dark:text-slate-200">🎓 Mensa/Auswärts berücksichtigen (−${MENSA_DEDUCTION_KCAL} kcal/abgewählte Hauptmahlzeit)</span>
+              <span class="font-bold text-slate-700 dark:text-slate-200">🍽️ Auswärts-Puffer (z. B. Kantine/Mensa, −${MENSA_DEDUCTION_KCAL} kcal)</span>
               <input type="checkbox" ${st.mensaDeductionEnabled ? 'checked' : ''} onchange="setWizardField('mensaDeductionEnabled', this.checked)" class="w-4 h-4 accent-brand-600 shrink-0" />
             </label>
           </div>
@@ -788,6 +794,129 @@ function confirmPlanRecipeToDays() {
   showUndoBar(scopeText + ' (' + res.slotLabel + ')' + multSuffix + ' eingeplant', prevPlan, profile.id, null, prevModes);
 }
 
+function openDayTimeModeModal(dayKey) {
+  const profile = getActiveProfile();
+  if (!profile) return;
+  const dayObj = DAYS.find(d => d.key === dayKey) || DAYS[0];
+  const currentMode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-extrabold">⏱️ Kochzeit für ${escHtml(dayObj.label)}</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Wie viel Zeit hast du an diesem Tag?</p>
+        </div>
+        <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        ${Object.entries(TIME_MODES).map(([k, v]) => {
+          const active = currentMode === k;
+          return `
+            <button type="button" onclick="setDayMode('${dayKey}', '${k}'); closeModal();" class="w-full p-3.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition min-h-[56px] ${
+              active
+                ? v.color + ' ring-2 ring-current'
+                : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+            }">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="text-2xl leading-none shrink-0">${v.icon}</span>
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold">${escHtml(v.label)}</div>
+                  <div class="text-xs ${active ? 'opacity-90' : 'text-slate-500 dark:text-slate-400'}">${escHtml(v.desc)}</div>
+                </div>
+              </div>
+              ${active ? '<span class="text-xs font-extrabold shrink-0">✓ Aktiv</span>' : ''}
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `);
+}
+
+function openMealActionsModal(dayKey, mealIdx) {
+  const profile = getActiveProfile();
+  if (!profile) return;
+  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const meal = meals[mealIdx];
+  if (!meal || meal.isOut) return;
+  const r = getRecipeById(meal.recipeId);
+  if (!r) return;
+
+  const canPrep = dayKey !== 'sun';
+  const locked = !!meal.isLocked;
+  const fitnessOn = isFitnessModeEnabled(profile);
+  const isOriginalLocked = locked && meal.multiplier === 1;
+  const safeId = escJsAttr(r.id);
+
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-brand-600 dark:text-brand-400">${escHtml(meal.slotLabel)} • ${String(meal.multiplier).replace('.', ',')}× Portion</div>
+          <h2 class="text-base font-extrabold leading-snug mt-0.5 break-words">${escHtml(r.name)}</h2>
+        </div>
+        <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <button type="button" onclick="closeModal(); toggleMealOut('${dayKey}', ${mealIdx});" class="w-full p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-brand-400 text-left flex items-center gap-3 min-h-[50px] transition">
+          <span class="text-lg leading-none">🍽️</span>
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold">Auswärts / Mensa</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">Aus dem Plan nehmen &amp; von der Einkaufsliste streichen</div>
+          </div>
+        </button>
+
+        ${canPrep ? `
+          <button type="button" onclick="closeModal(); toggleMealPrep('${dayKey}', ${mealIdx});" class="w-full p-3.5 rounded-2xl border text-left flex items-center gap-3 min-h-[50px] transition ${
+            meal.isDoublePrep
+              ? 'border-indigo-400 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-950/40'
+              : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-brand-400'
+          }">
+            <span class="text-lg leading-none">🍱</span>
+            <div class="min-w-0">
+              <div class="text-sm font-extrabold">${meal.isDoublePrep ? '+Morgen deaktivieren' : 'Für morgen mitkochen (2×)'}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">${meal.isDoublePrep ? 'Morgen wieder ein eigenes Gericht einplanen' : 'Doppelte Menge kochen &amp; morgen als Reste essen'}</div>
+            </div>
+          </button>
+        ` : ''}
+
+        <button type="button" onclick="closeModal(); toggleMealLock('${dayKey}', ${mealIdx});" class="w-full p-3.5 rounded-2xl border text-left flex items-center gap-3 min-h-[50px] transition ${
+          locked
+            ? 'border-amber-400 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30'
+            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-brand-400'
+        }">
+          <span class="text-lg leading-none">${locked ? '🔓' : '🔒'}</span>
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold">${locked ? 'Fixierung lösen' : 'Portion &amp; Gericht fixieren'}</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">${locked ? 'Darf beim Neu-Mixen wieder getauscht werden' : 'Bleibt beim Neu-Mixen der Woche erhalten'}</div>
+          </div>
+        </button>
+
+        ${fitnessOn ? `
+          <button type="button" onclick="closeModal(); setMealFullPortion('${dayKey}', ${mealIdx});" class="w-full p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-brand-400 text-left flex items-center gap-3 min-h-[50px] transition">
+            <span class="text-lg leading-none">${isOriginalLocked ? '⚖️' : '↩️'}</span>
+            <div class="min-w-0">
+              <div class="text-sm font-extrabold">${isOriginalLocked ? 'Wieder automatisch skalieren' : 'Auf 1× Original-Portion setzen'}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">${isOriginalLocked ? 'Portion wieder ans Tages-Kalorienziel anpassen' : 'Genau 1× Rezept kochen &amp; Restkalorien auf andere Slots verteilen'}</div>
+            </div>
+          </button>
+        ` : ''}
+
+        <button type="button" onclick="closeModal(); blockRecipe('${safeId}', '${dayKey}', ${mealIdx});" class="w-full p-3.5 rounded-2xl border border-red-200/80 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/30 hover:border-red-400 text-left flex items-center gap-3 min-h-[50px] transition">
+          <span class="text-lg leading-none">🚫</span>
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold text-red-700 dark:text-red-300">Rezept nie wieder vorschlagen</div>
+            <div class="text-xs text-red-600/80 dark:text-red-400/90">Direkt tauschen &amp; dauerhaft ausblenden</div>
+          </div>
+        </button>
+      </div>
+    </div>
+  `);
+}
+
 function openSwapModal(dayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
@@ -797,39 +926,64 @@ function openSwapModal(dayKey, mealIdx) {
 
   const pool = getAllRecipes();
   const favSet = new Set(profile.favorites || []);
+  const dayMode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+  const dayUsedIds = new Set(meals.map(m => m && m.recipeId).filter(Boolean));
+  const fitnessOn = isFitnessModeEnabled(profile);
+
   let candidates = pool.filter(r => r.category === meal.category && isRecipeAllowed(r, profile) && r.id !== meal.recipeId);
   if (!candidates.length) {
     candidates = pool.filter(r => isRecipeAllowed(r, profile) && r.id !== meal.recipeId);
   }
 
-  const favCandidates = candidates.filter(r => favSet.has(r.id));
-  const otherCandidates = candidates.filter(r => !favSet.has(r.id)).slice(0, 14);
+  // Intelligent nach Profil, Tageszeit, Budget & Vorrat sortieren
+  const scored = candidates.map(r => ({
+    recipe: r,
+    score: scoreRecipeForSlot(r, profile, dayMode, dayUsedIds, true)
+  }));
+  scored.sort((a, b) => (b.score - a.score) || a.recipe.id.localeCompare(b.recipe.id));
+  const sortedCandidates = scored.map(x => x.recipe);
 
-  const renderRow = (r, isFav) => `
-    <button type="button" onclick="pickSpecificSwapRecipe('${dayKey}', ${mealIdx}, '${escJsAttr(r.id)}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition hover:border-brand-500 ${
-      isFav ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20' : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40'
-    }">
-      <div class="min-w-0">
-        <div class="text-xs sm:text-sm font-extrabold truncate">${isFav ? '❤️ ' : ''}${escHtml(r.name)}</div>
-        <div class="text-[11px] text-slate-500">⏱️ ${r.prepMinutes} Min • ${r.kcal} kcal • ${r.protein}g P</div>
-      </div>
-      <span class="text-xs font-bold text-brand-600 shrink-0">Wählen</span>
-    </button>
-  `;
+  const favCandidates = sortedCandidates.filter(r => favSet.has(r.id));
+  const otherCandidates = sortedCandidates.filter(r => !favSet.has(r.id)).slice(0, 12);
+
+  const safeSlotId = escJsAttr(meal.slotId);
+  const safeSlotLabel = escJsAttr(meal.slotLabel);
+
+  const renderRow = (r, isFav) => {
+    const ps = getRecipePantryStatus(r);
+    const pantryBadge = ps.status === 'ready'
+      ? '<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 text-[10px] font-extrabold">✅ Alle Zutaten da</span>'
+      : `<span class="px-1.5 py-0.5 rounded-md bg-amber-100/90 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 text-[10px] font-bold">🛒 ${ps.missing} fehlen</span>`;
+    return `
+      <button type="button" onclick="pickSpecificSwapRecipe('${dayKey}', ${mealIdx}, '${escJsAttr(r.id)}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition hover:border-brand-500 ${
+        isFav ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20' : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40'
+      }">
+        <div class="min-w-0 space-y-1">
+          <div class="text-xs sm:text-sm font-extrabold truncate">${isFav ? '❤️ ' : ''}${escHtml(r.name)}</div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <span>⏱️ ${r.prepMinutes} Min</span>
+            ${fitnessOn ? `<span>• ${r.kcal} kcal • ${r.protein}g P</span>` : ''}
+            ${pantryBadge}
+          </div>
+        </div>
+        <span class="text-xs font-bold text-brand-600 dark:text-brand-400 shrink-0">Wählen</span>
+      </button>
+    `;
+  };
 
   openModal(`
     <div class="p-5 space-y-4">
       <div class="flex items-center justify-between gap-2">
         <div>
           <h2 class="text-base font-extrabold">🔄 Gericht tauschen (${escHtml(meal.slotLabel)})</h2>
-          <p class="text-[11px] text-slate-500">Wähle einen Favoriten oder lass neu würfeln.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Passend sortiert nach Tageszeit, Budget &amp; Vorrat.</p>
         </div>
-        <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
+        <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
       </div>
 
       <div class="grid grid-cols-2 gap-2">
-        <button type="button" onclick="swapMeal('${dayKey}', ${mealIdx}, false)" class="py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm">🎲 Zufällig tauschen</button>
-        <button type="button" onclick="swapMeal('${dayKey}', ${mealIdx}, true)" class="py-2.5 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold">⚡ Schnell (&lt;10 Min)</button>
+        <button type="button" onclick="swapMeal('${dayKey}', ${mealIdx}, false)" class="py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm min-h-[42px]">🎲 Zufällig tauschen</button>
+        <button type="button" onclick="swapMeal('${dayKey}', ${mealIdx}, true)" class="py-2.5 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold min-h-[42px]">⚡ Schnell (&lt;10 Min)</button>
       </div>
 
       ${favCandidates.length ? `
@@ -841,12 +995,16 @@ function openSwapModal(dayKey, mealIdx) {
 
       ${otherCandidates.length ? `
         <div class="space-y-1.5">
-          <div class="text-xs font-extrabold text-slate-500">Weitere passende Ideen</div>
+          <div class="text-xs font-extrabold text-slate-500 dark:text-slate-400">Passendste Vorschläge</div>
           <div class="space-y-1.5">${otherCandidates.map(r => renderRow(r, false)).join('')}</div>
         </div>
       ` : `
-        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 text-center">Keine weiteren passenden Rezepte verfügbar.</div>
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 text-center">Keine weiteren passenden Rezepte verfügbar.</div>
       `}
+
+      <button type="button" onclick="closeModal(); startRecipePickerForSlot('${dayKey}', '${safeSlotId}', '${safeSlotLabel}');" class="w-full py-3 px-4 rounded-xl bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/50 dark:hover:bg-brand-950/80 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 text-xs sm:text-sm font-extrabold transition min-h-[44px]">
+        📖 Alle Rezepte durchsuchen →
+      </button>
     </div>
   `);
 }
@@ -870,6 +1028,7 @@ function pickSpecificSwapRecipe(dayKey, mealIdx, recipeId) {
   current.eaten = false;
   rebalanceDayPortionsForProfile(profile, dayKey);
   syncMealPrepAfterDayChange(profile, dayKey);
+  pruneOrphanedShoppingChecks(profile);
   saveState();
   closeModal();
   renderApp(true);
@@ -1028,17 +1187,20 @@ function applyScannedPantryItems() {
   if (!chosen.length) return showToast('Bitte mindestens einen Artikel auswählen.', 'info');
   let added = 0;
   let updated = 0;
+  const now = Date.now();
   chosen.forEach(it => {
     const existing = findPantryMatch(it.name, appState.pantry);
     if (existing) {
       existing.status = 'full';
+      existing.updatedAt = now;
       updated++;
     } else {
       appState.pantry.unshift({
-        id: 'p_scan_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        id: 'p_scan_' + now + '_' + Math.floor(Math.random() * 1000),
         name: it.name,
         dept: it.dept,
-        status: 'full'
+        status: 'full',
+        updatedAt: now
       });
       added++;
     }
@@ -1052,13 +1214,15 @@ function applyScannedPantryItems() {
 /*************************************************************************
  * 15. MODALS (KOCHANSICHT MIT ALLERGIE-HINWEIS, 🛒 & PICKER-INTEGRATION)
  *************************************************************************/
-function openModal(html) {
+function openModal(html, preserveScroll) {
   const bd = document.getElementById('modal-backdrop');
   const panel = document.getElementById('modal-panel');
   if (!bd || !panel) return;
+  const prevScrollTop = preserveScroll ? panel.scrollTop : 0;
   panel.innerHTML = html;
   bd.classList.remove('hidden');
   document.body.style.overflow = 'hidden';
+  panel.scrollTop = preserveScroll ? prevScrollTop : 0;
 }
 
 function closeModal() {
@@ -1073,19 +1237,69 @@ function closeModalOnBackdrop(e) {
   if (e.target && e.target.id === 'modal-backdrop') closeModal();
 }
 
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    const bd = document.getElementById('modal-backdrop');
+    if (bd && !bd.classList.contains('hidden')) {
+      closeModal();
+    }
+  }
+});
+
 function toggleModalIngredientCheck(idx) {
   activeModalRecipe.checkedIngs[idx] = !activeModalRecipe.checkedIngs[idx];
   triggerHaptic(8);
-  renderRecipeModalContent();
+  renderRecipeModalContent(true);
 }
 
 function toggleModalStepCheck(idx) {
   activeModalRecipe.checkedSteps[idx] = !activeModalRecipe.checkedSteps[idx];
   triggerHaptic(8);
-  renderRecipeModalContent();
+  renderRecipeModalContent(true);
 }
 
-function renderRecipeModalContent() {
+function cycleModalIngredientPantryStatus(pantryId) {
+  if (!pantryId || !Array.isArray(appState.pantry)) return;
+  const idx = appState.pantry.findIndex(p => p.id === pantryId);
+  if (idx < 0) return;
+  const item = appState.pantry[idx];
+
+  // Frischware: 1 Tipp entfernt direkt als aufgebraucht ("Weg") ohne "1× nachkaufen"
+  if (!isDurablePantryDept(item.dept)) {
+    const itemName = item.name;
+    appState.pantry.splice(idx, 1);
+    triggerHaptic(10);
+    saveState();
+    renderRecipeModalContent(true);
+    if (typeof renderApp === 'function') renderApp(true);
+    showToast('🍽️ ' + itemName + ' als aufgebraucht entfernt', 'info', 1800);
+    return;
+  }
+
+  const isAvail = item.status === 'have' || item.status === 'full';
+  let nextStatus = 'low';
+  let toastText = '⚠️ ' + item.name + ' auf "Knapp" gesetzt';
+  if (isAvail) {
+    nextStatus = 'low';
+    toastText = '⚠️ ' + item.name + ' auf "Knapp" gesetzt (landet auf Einkaufsliste)';
+  } else if (item.status === 'low') {
+    nextStatus = 'empty';
+    toastText = '❌ ' + item.name + ' auf "Leer" gesetzt (landet auf Einkaufsliste)';
+  } else {
+    nextStatus = 'full';
+    item.updatedAt = Date.now();
+    toastText = '✅ ' + item.name + ' wieder auf "Da" gesetzt';
+  }
+
+  item.status = nextStatus;
+  triggerHaptic(10);
+  saveState();
+  renderRecipeModalContent(true);
+  if (typeof renderApp === 'function') renderApp(true);
+  showToast(toastText, 'info', 1800);
+}
+
+function renderRecipeModalContent(preserveScroll) {
   const r = getRecipeById(activeModalRecipe.id);
   if (!r) return;
   const profile = getActiveProfile();
@@ -1111,7 +1325,7 @@ function renderRecipeModalContent() {
           ` : `
             <button type="button" onclick="openPlanRecipeModal('${safeId}', ${m}, ${activeModalRecipe.portionChanged ? 'true' : 'false'})" class="px-2.5 h-9 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold">📅 Einplanen</button>
           `}
-          <button type="button" onclick="toggleFavorite('${safeId}'); renderRecipeModalContent();" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">${isFav ? '❤️' : '🤍'}</button>
+          <button type="button" onclick="toggleFavorite('${safeId}'); renderRecipeModalContent(true);" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">${isFav ? '❤️' : '🤍'}</button>
           <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
         </div>
       </div>
@@ -1124,7 +1338,7 @@ function renderRecipeModalContent() {
 
       ${activeModalRecipe.isDoublePrep ? `
         <div class="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200 text-xs font-bold">
-          🍱 2× Meal-Prep aktiv: Die Zutaten unten sind die Gesamtmenge für heute + morgen!
+          🍱 +Morgen aktiv: Die Zutaten unten sind die Gesamtmenge für heute + morgen!
         </div>
       ` : ''}
 
@@ -1149,16 +1363,36 @@ function renderRecipeModalContent() {
         <div class="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 px-3">
           ${ings.map((ing, idx) => {
             const done = !!activeModalRecipe.checkedIngs[idx];
-            const inPantry = isIngredientAvailableInPantry(ing.name);
+            const isIgnored = isBasicIgnoredSpice(ing.name);
+            const pantryMatch = !isIgnored ? findPantryMatch(ing.name, appState.pantry) : null;
+            const inPantry = isIgnored || !!(pantryMatch && (pantryMatch.status === 'have' || pantryMatch.status === 'full' || pantryMatch.status === 'low'));
+            let pantryBtnHtml = '';
+            if (pantryMatch) {
+              const isFreshItem = !isDurablePantryDept(pantryMatch.dept);
+              const pAvail = pantryMatch.status === 'have' || pantryMatch.status === 'full';
+              const pIcon = isFreshItem ? '🧊' : (pAvail ? '✅' : (pantryMatch.status === 'low' ? '⚠️' : '❌'));
+              const pTitle = isFreshItem
+                ? 'Im Kühlschrank – tippen für Aufgebraucht (Weg)'
+                : (pAvail ? 'Im Vorrat – tippen für Knapp' : (pantryMatch.status === 'low' ? 'Wird knapp – tippen für Leer' : 'Leer – tippen für Da'));
+              const pCls = pAvail
+                ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                : (pantryMatch.status === 'low'
+                    ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300'
+                    : 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300');
+              pantryBtnHtml = `<button type="button" onclick="event.stopPropagation(); cycleModalIngredientPantryStatus('${escJsAttr(pantryMatch.id)}')" title="${escHtml(pTitle)}" class="px-1.5 py-0.5 rounded-lg border text-[11px] font-bold shrink-0 transition active:scale-95 ${pCls}">${pIcon}</button>`;
+            }
             return `
-              <button type="button" onclick="toggleModalIngredientCheck(${idx})" class="w-full py-2.5 flex items-center justify-between gap-2 text-sm text-left transition ${done ? 'opacity-50 line-through' : ''}">
+              <div role="button" tabindex="0" onclick="toggleModalIngredientCheck(${idx})" class="w-full py-2.5 flex items-center justify-between gap-2 text-sm text-left cursor-pointer select-none transition ${done ? 'opacity-50 line-through' : ''}">
                 <span class="flex items-center gap-2 min-w-0">
                   <span class="w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 ${done ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 dark:border-slate-600'}">${done ? '✓' : ''}</span>
                   <span class="font-medium break-words">${escHtml(ing.name)}</span>
                   ${!inPantry ? '<span title="Fehlt im Vorrat" class="text-[11px] shrink-0">🛒</span>' : ''}
                 </span>
-                <span class="font-extrabold shrink-0">${escHtml(ing.displayAmount)}</span>
-              </button>
+                <span class="flex items-center gap-1.5 shrink-0">
+                  <span class="font-extrabold">${escHtml(ing.displayAmount)}</span>
+                  ${pantryBtnHtml}
+                </span>
+              </div>
             `;
           }).join('')}
         </div>
@@ -1179,7 +1413,7 @@ function renderRecipeModalContent() {
         </div>
       </div>
     </div>
-  `);
+  `, !!preserveScroll);
 }
 
 function openRecipeModal(recipeId, multiplier, isDoublePrep) {
@@ -1191,7 +1425,7 @@ function openRecipeModal(recipeId, multiplier, isDoublePrep) {
     checkedIngs: {},
     checkedSteps: {}
   };
-  renderRecipeModalContent();
+  renderRecipeModalContent(false);
   requestScreenWakeLock();
 }
 
@@ -1199,7 +1433,7 @@ function adjustModalMultiplier(delta) {
   const next = Math.round((activeModalRecipe.multiplier + delta) * 4) / 4;
   activeModalRecipe.multiplier = Math.max(0.5, Math.min(12, next));
   activeModalRecipe.portionChanged = true;
-  renderRecipeModalContent();
+  renderRecipeModalContent(true);
 }
 
 function openProfileSwitcherModal() {
