@@ -5,6 +5,8 @@
  *************************************************************************/
 const APP_VERSION = 'PrepFlow v1.2';
 const STORAGE_KEY = 'prepflow_state_v4';
+const API_KEY_STORAGE_KEY = 'prepflow_api_key';
+const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
 const EXTERNAL_RECIPES_CACHE_KEY = 'prepflow_external_recipes_v1';
 const MENSA_DEDUCTION_KCAL = 650;
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
@@ -308,7 +310,7 @@ const BOOSTER_NUTRITION_TIPS = [
 let externalRecipesList = [];
 let lastRecipesDiagnostic = null;
 const cachedWorkingGeminiModels = { fast: null, quality: null };
-const pwaStatus = { manifestReady: false, iconReady: false, storageReady: false };
+const pwaStatus = { manifestReady: false, iconReady: false, storageReady: false, persisted: false };
 
 function escHtml(str) {
   return String(str == null ? '' : str)
@@ -470,8 +472,70 @@ function parseAndValidateRecipesPayload(rawOrParsed, flags) {
 }
 
 /*************************************************************************
- * 3. STATE MANAGEMENT & LOCALSTORAGE
+ * 3. UNABHÄNGIGE SPEICHERUNG (API-KEY & CUSTOM RECIPES) + STATE MANAGEMENT
  *************************************************************************/
+function loadDedicatedApiKey() {
+  try {
+    const k = localStorage.getItem(API_KEY_STORAGE_KEY);
+    return typeof k === 'string' ? k.trim() : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function saveDedicatedApiKey(key) {
+  try {
+    const clean = String(key || '').trim();
+    if (clean) {
+      localStorage.setItem(API_KEY_STORAGE_KEY, clean);
+    } else {
+      localStorage.removeItem(API_KEY_STORAGE_KEY);
+    }
+  } catch (e) {}
+}
+
+function loadDedicatedCustomRecipes() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_RECIPES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(validateRecipeObject)
+      .map((r, i) => normalizeImportedRecipe({ ...r, isCustom: true }, i));
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveDedicatedCustomRecipes(list) {
+  try {
+    const valid = Array.isArray(list)
+      ? list.filter(validateRecipeObject).map((r, i) => normalizeImportedRecipe({ ...r, isCustom: true }, i))
+      : [];
+    localStorage.setItem(CUSTOM_RECIPES_STORAGE_KEY, JSON.stringify(valid));
+  } catch (e) {}
+}
+
+function mergeCustomRecipeLists(primaryList, secondaryList) {
+  const seen = new Set();
+  const merged = [];
+  const pushList = (arr) => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach((r, idx) => {
+      if (!validateRecipeObject(r)) return;
+      const norm = normalizeImportedRecipe({ ...r, isCustom: true }, idx);
+      if (!seen.has(norm.id)) {
+        seen.add(norm.id);
+        merged.push(norm);
+      }
+    });
+  };
+  pushList(primaryList);
+  pushList(secondaryList);
+  return merged;
+}
+
 function createDefaultProfiles() {
   return [
     {
@@ -535,13 +599,16 @@ function createDefaultProfiles() {
 
 function createDefaultState() {
   const profiles = createDefaultProfiles();
-  const pool = externalRecipesList.length ? [...externalRecipesList] : [...FALLBACK_RECIPES];
+  const dedicatedKey = loadDedicatedApiKey();
+  const dedicatedCustom = loadDedicatedCustomRecipes();
+  const pool = getAllRecipes(dedicatedCustom, externalRecipesList);
+
   const state = {
     activeProfileId: profiles[0].id,
     profiles: profiles,
-    customRecipes: [],
+    customRecipes: dedicatedCustom,
     pantry: JSON.parse(JSON.stringify(DEFAULT_PANTRY)),
-    apiKey: '',
+    apiKey: dedicatedKey,
     theme: (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
     activeTab: 'planner',
     recipeSubTab: 'db',
@@ -572,13 +639,28 @@ function createDefaultState() {
 
 function sanitizeState(parsed) {
   const fallback = createDefaultState();
+  const dedicatedKey = loadDedicatedApiKey();
+  const dedicatedCustom = loadDedicatedCustomRecipes();
+
   if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.profiles) || !parsed.profiles.length) {
     return fallback;
   }
   const validProfiles = parsed.profiles.filter(p => p && typeof p === 'object' && typeof p.id === 'string' && typeof p.name === 'string');
   if (!validProfiles.length) return fallback;
 
-  const pool = externalRecipesList.length ? [...externalRecipesList] : [...FALLBACK_RECIPES];
+  const stateCustom = Array.isArray(parsed.customRecipes) ? parsed.customRecipes : [];
+  parsed.customRecipes = mergeCustomRecipeLists(dedicatedCustom, stateCustom);
+  if (parsed.customRecipes.length) {
+    saveDedicatedCustomRecipes(parsed.customRecipes);
+  }
+
+  const stateKey = typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '';
+  parsed.apiKey = dedicatedKey || stateKey;
+  if (parsed.apiKey && !dedicatedKey) {
+    saveDedicatedApiKey(parsed.apiKey);
+  }
+
+  const pool = getAllRecipes(parsed.customRecipes, externalRecipesList);
   const validSlotIds = new Set(MEAL_SLOT_DEFS.map(s => s.id));
 
   validProfiles.forEach(p => {
@@ -643,11 +725,6 @@ function sanitizeState(parsed) {
   }
   if (!parsed.recipeFilter.cuisine) parsed.recipeFilter.cuisine = 'all';
   if (typeof parsed.recipeFilter.pantryReadyOnly !== 'boolean') parsed.recipeFilter.pantryReadyOnly = false;
-  if (!Array.isArray(parsed.customRecipes)) {
-    parsed.customRecipes = [];
-  } else {
-    parsed.customRecipes = parsed.customRecipes.filter(validateRecipeObject).map((r, i) => normalizeImportedRecipe({ ...r, isCustom: true }, i));
-  }
   if (!Array.isArray(parsed.pantry)) {
     parsed.pantry = JSON.parse(JSON.stringify(DEFAULT_PANTRY));
   }
@@ -656,7 +733,6 @@ function sanitizeState(parsed) {
   if (!parsed.recipeSubTab) parsed.recipeSubTab = 'db';
   if (!parsed.profileSubTab) parsed.profileSubTab = 'settings';
   if (!parsed.theme) parsed.theme = 'light';
-  if (typeof parsed.apiKey !== 'string') parsed.apiKey = '';
   if (!parsed.booster || typeof parsed.booster !== 'object') {
     parsed.booster = fallback.booster;
   } else {
@@ -698,6 +774,9 @@ let appState = loadState();
 
 function saveState() {
   try {
+    appState.apiKey = String(appState.apiKey || '').trim();
+    saveDedicatedApiKey(appState.apiKey);
+    saveDedicatedCustomRecipes(appState.customRecipes);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
   } catch (e) {}
 }
@@ -795,6 +874,9 @@ async function loadExternalRecipes() {
     try {
       localStorage.setItem(EXTERNAL_RECIPES_CACHE_KEY, JSON.stringify(externalRecipesList));
     } catch (e) {}
+
+    // customRecipes aus eigenem Speicher immer absichern & niemals überschreiben
+    appState.customRecipes = mergeCustomRecipeLists(appState.customRecipes, loadDedicatedCustomRecipes());
     appState.externalRecipesSource = 'recipes.json (' + externalRecipesList.length + ' Rezepte geladen)';
     repairAllProfilePlans(true);
     saveState();
@@ -1363,7 +1445,6 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
     const displayAmount = formatAmountWithUnit(entry.amount, entry.unit, true);
     const isCheckedInCart = !!checkedMap[entry.key];
 
-    // Im-Wagen-Schutz: Abgehakte Artikel bleiben trotz status='full' sichtbar im Wagen
     if (!isCheckedInCart && match && (match.status === 'have' || match.status === 'full')) {
       deducted.push({
         name: entry.name,
@@ -1437,11 +1518,6 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
   return { items, deducted, byDept, rangeKey };
 }
 
-/**
- * Sofort-Sync beim Abhaken eines Einkaufsartikels:
- * - checked = true  -> Vorrat sofort auf 'full' setzen (oder neu anlegen mit addedByShop: true)
- * - checked = false -> Fehlklick sauber rückgängig machen (neu angelegtes entfernen / prevStatus wiederherstellen)
- */
 function toggleShopItem(profile, key, pantryOverride, poolOverride, rangeOverride) {
   if (!profile || !key) return { ok: false, checked: false };
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
@@ -1504,11 +1580,6 @@ function toggleShopItem(profile, key, pantryOverride, poolOverride, rangeOverrid
   }
 }
 
-/**
- * Einkauf abschließen:
- * Stellt sicher, dass alle abgehakten Artikel mit status='full' im Vorrat stehen,
- * räumt temporäre Einkaufs-Häkchen & Sync-Metadaten auf und entfernt abgehakte Custom-Artikel.
- */
 function completeShopping(profile, pantryOverride, poolOverride, rangeOverride) {
   if (!profile) return { syncedCount: 0 };
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
@@ -1559,7 +1630,7 @@ function computeSupplementStreak(mapOverride) {
 }
 
 /*************************************************************************
- * 6. GEMINI API INTEGRATION (FAST/QUALITY ROUTING, 24h-CACHE & FALLBACKS)
+ * 6. GEMINI API INTEGRATION (FAST/QUALITY ROUTING, LOW-THINKING SPEED)
  *************************************************************************/
 function getCachedGeminiModel(mode) {
   const m = mode === 'fast' ? 'fast' : 'quality';
@@ -1829,7 +1900,7 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
 }
 
 async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
-  const apiKey = String(appState.apiKey || '').trim();
+  const apiKey = String(appState.apiKey || loadDedicatedApiKey() || '').trim();
   if (!apiKey) {
     throw new Error('Kein Gemini API-Key hinterlegt. Trage ihn unter Profil → Einstellungen → Erweiterte Einstellungen ein.');
   }
@@ -1839,7 +1910,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
     contents: [{ parts: [{ text: userPrompt }] }],
     generationConfig: {
       responseMimeType: 'application/json',
-      thinkingConfig: { thinkingLevel: 'MEDIUM' },
+      thinkingConfig: { thinkingLevel: 'LOW' },
       responseSchema: {
         type: 'OBJECT',
         properties: {
@@ -1888,7 +1959,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
 }
 
 async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
-  const apiKey = String(appState.apiKey || '').trim();
+  const apiKey = String(appState.apiKey || loadDedicatedApiKey() || '').trim();
   if (!apiKey) {
     throw new Error('Kein Gemini API-Key hinterlegt.');
   }
@@ -1935,7 +2006,7 @@ async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
 }
 
 /*************************************************************************
- * 7. PWA SETUP & VERSTECKTE INTEGRATION-TEST-SUITE (ENTWICKLER-MODUS)
+ * 7. PWA SETUP (INKL. PERSISTENT STORAGE) & INTEGRATION-TEST-SUITE
  *************************************************************************/
 function initPWA() {
   try {
@@ -1945,6 +2016,15 @@ function initPWA() {
   } catch (e) {
     pwaStatus.storageReady = false;
   }
+
+  // Browser (z. B. Brave/Android) signalisieren, lokale Daten dauerhaft zu behalten
+  try {
+    if (navigator.storage && typeof navigator.storage.persist === 'function') {
+      navigator.storage.persist().then(granted => {
+        pwaStatus.persisted = !!granted;
+      }).catch(() => {});
+    }
+  } catch (e) {}
 
   try {
     const iconSvg = '<svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#059669"/><text x="96" y="124" font-size="96" text-anchor="middle">🥗</text></svg>';
@@ -2084,7 +2164,6 @@ function runFullIntegrationTests() {
   const readySt = getRecipePantryStatus(readyRec, smartPantry);
   s4.assert(readySt.status === 'ready' && readySt.have === 2 && readySt.total === 2 && readySt.missing === 0, 'getRecipePantryStatus(ready) fehlerhaft');
 
-  // Einkauf -> Vorrat Sofort-Sync Test (neues Produkt abhaken -> 'full' -> im Wagen sichtbar -> wieder abwählen -> entfernt)
   const syncProf = {
     ...JSON.parse(JSON.stringify(baseProfile)),
     dayModes: { mon: 'out', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' },
@@ -2103,7 +2182,6 @@ function runFullIntegrationTests() {
   toggleShopItem(syncProf, 'custom_c_test_1', syncPantry, livePool, 'all');
   s4.assert(!findPantryMatch('Mandelmilch Test', syncPantry), 'Abgewähltes neues Produkt wurde nicht sauber aus dem Vorrat entfernt');
 
-  // Bestehendes Vorrats-Item (low) abhaken -> full -> abwählen -> wieder low
   toggleShopItem(syncProf, 'pantry_sp_low', syncPantry, livePool, 'all');
   s4.assert(syncPantry[0].status === 'full', 'Bestehendes Produkt wurde beim Abhaken nicht auf "full" gesetzt');
   toggleShopItem(syncProf, 'pantry_sp_low', syncPantry, livePool, 'all');
