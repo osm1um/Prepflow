@@ -417,7 +417,8 @@
     "budget": "sparsam",
     "allergens": [
       "Gluten",
-      "Soja"
+      "Soja",
+      "Nüsse"
     ],
     "kcal": 660,
     "protein": 36,
@@ -604,7 +605,8 @@
     "budget": "normal",
     "allergens": [
       "Gluten",
-      "Soja"
+      "Soja",
+      "Sesam"
     ],
     "kcal": 680,
     "protein": 35,
@@ -932,7 +934,8 @@
     "budget": "sparsam",
     "allergens": [
       "Soja",
-      "Erdnüsse"
+      "Erdnüsse",
+      "Gluten"
     ],
     "kcal": 890,
     "protein": 44,
@@ -1081,7 +1084,8 @@
     "allergens": [
       "Soja",
       "Erdnüsse",
-      "Sesam"
+      "Sesam",
+      "Gluten"
     ],
     "kcal": 860,
     "protein": 48,
@@ -1153,7 +1157,8 @@
     ],
     "budget": "normal",
     "allergens": [
-      "Gluten"
+      "Gluten",
+      "Soja"
     ],
     "kcal": 840,
     "protein": 36,
@@ -1832,7 +1837,8 @@
     "budget": "sparsam",
     "allergens": [
       "Soja",
-      "Sesam"
+      "Sesam",
+      "Gluten"
     ],
     "kcal": 810,
     "protein": 44,
@@ -2409,7 +2415,8 @@
     "budget": "normal",
     "allergens": [
       "Soja",
-      "Sesam"
+      "Sesam",
+      "Gluten"
     ],
     "kcal": 840,
     "protein": 42,

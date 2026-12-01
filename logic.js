@@ -3,7 +3,7 @@
 /*************************************************************************
  * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v1.3';
+const APP_VERSION = 'PrepFlow v1.4';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
@@ -61,6 +61,27 @@ const ALLERGEN_INGREDIENT_KEYWORDS = {
     'sesam', 'tahin', 'tahini', 'hummus'
   ]
 };
+
+const GLUTEN_FREE_INGREDIENT_EXCEPTIONS = [
+  'glutenfrei',
+  'reisnudel',
+  'glasnudel',
+  'linsen-pasta',
+  'linsenpasta',
+  'kichererbsen-pasta',
+  'kichererbsenpasta',
+  'erbsen-pasta',
+  'erbsenpasta',
+  'kichererbsenmehl',
+  'reismehl',
+  'maismehl',
+  'buchweizenmehl',
+  'mandelmehl',
+  'kokosmehl',
+  'sojamehl',
+  'lupinenmehl',
+  'kartoffelmehl'
+];
 
 const DAYS = [
   { key: 'mon', short: 'Mo', label: 'Montag' },
@@ -660,6 +681,7 @@ function createDefaultState() {
     profileSubTab: 'settings',
     advancedProfileOpen: false,
     devModeUnlocked: false,
+    welcomeBannerDismissed: false,
     selectedDay: getTodayDayKey(),
     showAllDays: false,
     shopHideChecked: false,
@@ -765,6 +787,7 @@ function sanitizeState(parsed) {
   if (typeof parsed.shopHideChecked !== 'boolean') parsed.shopHideChecked = false;
   if (!SHOP_RANGES[parsed.shopRange]) parsed.shopRange = 'all';
   if (typeof parsed.devModeUnlocked !== 'boolean') parsed.devModeUnlocked = false;
+  if (typeof parsed.welcomeBannerDismissed !== 'boolean') parsed.welcomeBannerDismissed = false;
   if (!parsed.recipeFilter || typeof parsed.recipeFilter !== 'object') {
     parsed.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false };
   }
@@ -1094,7 +1117,9 @@ function getRecipeAllergenConflicts(recipe, profile) {
     for (let i = 0; i < ingNamesLower.length; i++) {
       const ingName = ingNamesLower[i];
       if (!ingName) continue;
-      if (alLower === 'gluten' && ingName.includes('glutenfrei')) continue;
+      if (alLower === 'gluten' && GLUTEN_FREE_INGREDIENT_EXCEPTIONS.some(ex => ingName.includes(ex))) {
+        continue;
+      }
       if (alLower === 'nüsse' && ingName.includes('erdnuss')) continue;
       if (keywords.some(kw => ingName.includes(kw))) {
         conflicts.add(al);
@@ -1649,7 +1674,8 @@ function toggleShopItem(profile, key, pantryOverride, poolOverride, rangeOverrid
     const item = shopData.items.find(it => it.key === key);
     profile.checkedShopping[key] = true;
 
-    if (item && item.name) {
+    // Eigene Einkaufs-Artikel (z. B. Spülmittel, Klopapier) NICHT automatisch in den Lebensmittel-Vorrat schreiben
+    if (item && item.name && !item.isCustom) {
       const match = findPantryMatch(item.name, pantry);
       if (match) {
         profile.shopSyncMeta[key] = {
@@ -1708,23 +1734,24 @@ function completeShopping(profile, pantryOverride, poolOverride, rangeOverride) 
 
   shopData.items.forEach(it => {
     if (!checkedMap[it.key]) return;
-    const match = findPantryMatch(it.name, pantry);
-    if (match) {
-      match.status = 'full';
-    } else if (it.name) {
-      pantry.unshift({
-        id: 'p_shop_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
-        name: String(it.name).trim(),
-        dept: DEPARTMENTS.includes(it.dept) ? it.dept : 'Trockenware & Konserven',
-        status: 'full'
-      });
-    }
-    syncedCount++;
-    delete checkedMap[it.key];
-    delete syncMeta[it.key];
     if (it.isCustom) {
       profile.customShoppingItems = (profile.customShoppingItems || []).filter(c => c.id !== it.customId);
+    } else {
+      const match = findPantryMatch(it.name, pantry);
+      if (match) {
+        match.status = 'full';
+      } else if (it.name) {
+        pantry.unshift({
+          id: 'p_shop_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+          name: String(it.name).trim(),
+          dept: DEPARTMENTS.includes(it.dept) ? it.dept : 'Trockenware & Konserven',
+          status: 'full'
+        });
+      }
+      syncedCount++;
     }
+    delete checkedMap[it.key];
+    delete syncMeta[it.key];
   });
 
   profile.checkedShopping = checkedMap;
@@ -2164,7 +2191,7 @@ async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
               type: 'OBJECT',
               properties: {
                 name: { type: 'STRING' },
-                dept: { type: 'STRING' }
+                dept: { type: 'STRING', enum: DEPARTMENTS }
               },
               required: ['name', 'dept']
             }
@@ -2266,7 +2293,7 @@ function runFullIntegrationTests() {
   const livePool = JSON.parse(JSON.stringify(getAllRecipes()));
   const baseProfile = JSON.parse(JSON.stringify(getActiveProfile()));
 
-  /* --- SUITE 1: Daten-, Allergie- (inkl. Zutaten) & Vegan-Integrität --- */
+  /* --- SUITE 1: Daten-, Allergie- (inkl. Zutaten & GF-Ausnahmen) & Vegan-Integrität --- */
   const s1 = createSuite('1. Daten-, Allergie- & Vegan-Integrität');
   const seenIds = new Set();
   let dupIds = 0;
@@ -2290,12 +2317,14 @@ function runFullIntegrationTests() {
     'Essgewohnheit Omnivor vs. Vegan liefert unterschiedlichen Wochenplan'
   );
 
-  // Allergie-Zutaten-Schutz (auch wenn allergens: [] leer ist!)
+  // Allergie-Zutaten-Schutz (inkl. GF-Ausnahmen wie Kichererbsenmehl & Rote-Linsen-Pasta)
   const untaggedSojaRec = { id: 'test_untagged', name: 'Test', allergens: [], ingredients: [{ name: 'Sojasauce', amount: 15, unit: 'ml' }] };
+  const gfSoccaRec = { id: 'test_gf_socca', name: 'Socca', allergens: [], ingredients: [{ name: 'Kichererbsenmehl', amount: 100, unit: 'g' }, { name: 'Rote-Linsen-Pasta', amount: 120, unit: 'g' }] };
   const glutenProf = { ...JSON.parse(JSON.stringify(baseProfile)), allergies: ['Gluten'] };
   s1.assert(isRecipeAllowed(untaggedSojaRec, glutenProf) === false, 'Zutaten-Allergie-Schutz für Sojasauce/Gluten greift nicht');
+  s1.assert(isRecipeAllowed(gfSoccaRec, glutenProf) === true, 'False Positive: Gluten-Filter blockt Kichererbsenmehl/Linsenpasta');
   s1.assert(sanitizeApiKey('  AIzaTest\u200B123  ') === 'AIzaTest123', 'API-Key ASCII-Sanitizing fehlgeschlagen');
-  s1.finish(livePool.length + ' Rezepte geprüft • 100 % vegan • Zutaten-Allergie-Schutz & ASCII-Key-Filter aktiv.');
+  s1.finish(livePool.length + ' Rezepte geprüft • 100 % vegan • Zutaten-Allergie-Schutz (inkl. GF) & ASCII-Key-Filter aktiv.');
 
   /* --- SUITE 2: Freie Slots, Mensa-Abzug, Fixieren (🔒) & Zwei-Wege-Einplanen --- */
   const s2 = createSuite('2. Freie Slots, Mensa-Logik, Fixieren (🔒) & Einplanen');
@@ -2363,18 +2392,27 @@ function runFullIntegrationTests() {
     weekPlan: {},
     checkedShopping: {},
     shopSyncMeta: {},
-    customShoppingItems: [{ id: 'c_test_1', name: 'Mandelmilch Test', amount: '1 L', dept: 'Kühlregal' }]
+    customShoppingItems: [{ id: 'c_test_1', name: 'Spülmittel Test', amount: '1×', dept: 'Gewürze & Sonstiges' }]
   };
   const syncPantry = [{ id: 'sp_low', name: 'Haferflocken', dept: 'Trockenware & Konserven', status: 'low' }];
-  toggleShopItem(syncProf, 'custom_c_test_1', syncPantry, livePool, 'all');
-  const addedInPantry = findPantryMatch('Mandelmilch Test', syncPantry);
-  const stillInShop = buildShoppingList(syncProf, syncPantry, livePool, 'all').items.some(it => it.key === 'custom_c_test_1');
-  s4.assert(addedInPantry && addedInPantry.status === 'full', 'Abgehaktes neues Produkt landete nicht als "full" im Vorrat');
-  s4.assert(stillInShop, 'Abgehaktes Produkt verschwand vorzeitig aus dem Bereich "Im Wagen"');
 
+  // Custom-Item bleibt im Wagen, landet aber NICHT im Vorrat
   toggleShopItem(syncProf, 'custom_c_test_1', syncPantry, livePool, 'all');
-  s4.assert(!findPantryMatch('Mandelmilch Test', syncPantry), 'Abgewähltes neues Produkt wurde nicht sauber aus dem Vorrat entfernt');
-  s4.finish('Tofu ≠ Räuchertofu • Rezept-Status • Sofort-Sync bestanden.');
+  const customStillInShop = buildShoppingList(syncProf, syncPantry, livePool, 'all').items.some(it => it.key === 'custom_c_test_1');
+  s4.assert(customStillInShop, 'Abgehakter Custom-Artikel verschwand aus "Im Wagen"');
+  s4.assert(!findPantryMatch('Spülmittel Test', syncPantry), 'Custom-Artikel landete fälschlicherweise im Vorrat');
+
+  // Vorrats-Artikel wird auf "full" gesetzt und bei Abwahl auf "low" zurückgesetzt
+  toggleShopItem(syncProf, 'pantry_sp_low', syncPantry, livePool, 'all');
+  s4.assert(syncPantry[0].status === 'full', 'Vorrats-Artikel wurde beim Abhaken nicht auf "full" gesetzt');
+  toggleShopItem(syncProf, 'pantry_sp_low', syncPantry, livePool, 'all');
+  s4.assert(syncPantry[0].status === 'low', 'Vorrats-Artikel wurde beim Abwählen nicht auf "low" zurückgesetzt');
+
+  // Abschließen entfernt Custom-Artikel ohne Vorrats-Eintrag
+  completeShopping(syncProf, syncPantry, livePool, 'all');
+  s4.assert(syncProf.customShoppingItems.length === 0, 'Abgehakter Custom-Artikel wurde bei Abschluss nicht entfernt');
+  s4.assert(!findPantryMatch('Spülmittel Test', syncPantry), 'Custom-Artikel landete bei Abschluss im Vorrat');
+  s4.finish('Tofu ≠ Räuchertofu • Rezept-Status • Sofort-Sync & Custom-Trennung bestanden.');
 
   /* --- SUITE 5: Meal-Prep-Sync (slotId), Booster & Loading-Quotes --- */
   const s5 = createSuite('5. Meal-Prep-Sync (slotId), Booster & Lade-Sprüche');

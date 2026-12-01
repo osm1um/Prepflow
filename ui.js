@@ -267,6 +267,44 @@ function toggleSupplementCheck(suppId) {
   renderApp(true);
 }
 
+function dismissWelcomeBanner() {
+  appState.welcomeBannerDismissed = true;
+  saveState();
+  renderApp(true);
+}
+
+function startFromWelcomeBanner() {
+  appState.welcomeBannerDismissed = true;
+  saveState();
+  renderApp(true);
+  openNewProfileModal();
+}
+
+function renderWelcomeBanner() {
+  if (appState.welcomeBannerDismissed) return '';
+  return `
+    <section class="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-brand-50 to-emerald-50 dark:from-brand-950/50 dark:to-emerald-950/40 border border-brand-200 dark:border-brand-800/70 shadow-sm space-y-2.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs sm:text-sm font-extrabold text-brand-900 dark:text-brand-200">👋 Willkommen bei PrepFlow!</div>
+          <p class="text-[11px] sm:text-xs text-brand-800/90 dark:text-brand-300/90 mt-0.5 leading-relaxed">
+            Du siehst gerade Beispiel-Daten (3200 kcal). Klick dich gern um – oder leg in 10 Sekunden dein eigenes Profil an.
+          </p>
+        </div>
+        <button type="button" onclick="dismissWelcomeBanner()" aria-label="Hinweis schließen" class="w-7 h-7 rounded-lg bg-white/80 dark:bg-slate-900/70 text-slate-500 hover:text-slate-800 dark:hover:text-white text-xs font-bold shrink-0">✕</button>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="startFromWelcomeBanner()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shadow-sm">
+          ✨ Eigenes Profil anlegen
+        </button>
+        <button type="button" onclick="dismissWelcomeBanner()" class="px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-900/80 border border-brand-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200">
+          Erstmal testen
+        </button>
+      </div>
+    </section>
+  `;
+}
+
 /*************************************************************************
  * 6. HAUPT-RENDERER
  *************************************************************************/
@@ -317,7 +355,7 @@ function renderApp(skipAnim) {
 }
 
 /*************************************************************************
- * 7. TAB 1: PLANER (MIT 📖 WÄHLEN -> REZEPTE-ECKE PICKER-MODUS)
+ * 7. TAB 1: PLANER (MIT ERSTSTART-BANNER & 📖 WÄHLEN -> PICKER-MODUS)
  *************************************************************************/
 function renderPlannerTab(profile, skipAnim) {
   const dayKey = appState.selectedDay || getTodayDayKey();
@@ -329,6 +367,8 @@ function renderPlannerTab(profile, skipAnim) {
 
   return `
     <div class="space-y-4 ${skipAnim ? '' : 'animate-in'}">
+      ${renderWelcomeBanner()}
+
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1827,6 +1867,7 @@ function toggleProfileSlot(slotId) {
   profile.activeSlots = MEAL_SLOT_DEFS.map(s => s.id).filter(id => active.includes(id));
   profile.mealsCount = profile.activeSlots.length;
   profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+  appState.welcomeBannerDismissed = true;
   saveState();
   renderApp(true);
 }
@@ -1845,6 +1886,7 @@ function updateProfileField(field, value, rebuildPlan) {
   if (rebuildPlan) {
     profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
   }
+  appState.welcomeBannerDismissed = true;
   saveState();
   renderApp(true);
 }
@@ -2374,6 +2416,7 @@ function lockDevMode() {
  *************************************************************************/
 function switchProfile(profileId) {
   appState.activeProfileId = profileId;
+  appState.welcomeBannerDismissed = true;
   saveState();
   closeModal();
   renderApp();
@@ -2518,6 +2561,7 @@ function createNewProfile(e) {
   appState.profiles.push(newProf);
   appState.activeProfileId = newProf.id;
   appState.activeTab = 'planner';
+  appState.welcomeBannerDismissed = true;
   saveState();
   closeModal();
   renderApp();
