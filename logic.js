@@ -14,6 +14,7 @@ const GEMINI_MODEL_CACHE_KEY_PREFIX = 'prepflow_gemini_working_model_v2_';
 const GEMINI_MODELS_LIST_CACHE_KEY = 'prepflow_gemini_models_list_v1';
 const GEMINI_MODELS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const GEMINI_TIMEOUT_MS = 45000;
+const GEMINI_PER_MODEL_TIMEOUT_MS = 15000;
 const GEMINI_MODELS_TIMEOUT_MS = 10000;
 
 const FALLBACK_TO_EXTERNAL_ID_MAP = {
@@ -2305,13 +2306,17 @@ async function resolveGeminiModels(apiKey, mode) {
 
   const parsedMeta = modelNames.map(parseGeminiModelMeta);
   parsedMeta.sort((a, b) => {
+    // Stabile Flash-Modelle vor Preview/Experimental bevorzugen (schneller & zuverlässiger ohne Qualitätsverlust)
+    if (a.isUnstable !== b.isUnstable) return a.isUnstable ? 1 : -1;
+    // Konkrete Versions-Modelle (z. B. gemini-2.5-flash) vor generischen *-latest-Aliasen bevorzugen
+    const aHasVer = a.version > 0 ? 1 : 0;
+    const bHasVer = b.version > 0 ? 1 : 0;
+    if (aHasVer !== bHasVer) return bHasVer - aHasVer;
     if (targetMode === 'fast') {
       if (a.isLite !== b.isLite) return a.isLite ? -1 : 1;
     } else {
       if (a.isLite !== b.isLite) return a.isLite ? 1 : -1;
     }
-    // Stabile Flash-Modelle vor Preview/Experimental bevorzugen (schneller & zuverlässiger ohne Qualitätsverlust)
-    if (a.isUnstable !== b.isUnstable) return a.isUnstable ? 1 : -1;
     if (b.version !== a.version) return b.version - a.version;
     return a.name.localeCompare(b.name);
   });
@@ -2328,7 +2333,10 @@ function adaptPayloadForModel(payload, modelName) {
   const copy = JSON.parse(JSON.stringify(payload));
   if (copy && copy.generationConfig && copy.generationConfig.thinkingConfig) {
     const lower = String(modelName || '').toLowerCase();
-    if (lower.includes('gemini-2.5')) {
+    if (lower.includes('gemini-3')) {
+      copy.generationConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
+    } else if (lower.includes('gemini-2.5') || lower.includes('-latest')) {
+      // Thinking bei 2.5/latest explizit auf 0 setzen -> 2–5 Sek. statt 30–60 Sek. bei gleicher Rezept-Qualität
       copy.generationConfig.thinkingConfig = { thinkingBudget: 0 };
     } else if (lower.includes('gemini-2.0') || lower.includes('gemini-1.5')) {
       delete copy.generationConfig.thinkingConfig;
@@ -2350,7 +2358,7 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
   const key = sanitizeApiKey(apiKey);
   const targetMode = mode === 'fast' ? 'fast' : 'quality';
 
-  // Separates 10-Sekunden-Timeout für GET /models (verbraucht nicht das 45-Sekunden-Budget von generateContent)
+  // Separates 10-Sekunden-Timeout für GET /models (verbraucht nicht das Budget von generateContent)
   const models = await resolveGeminiModels(key, targetMode);
 
   if (!models.length) {
@@ -2359,7 +2367,9 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
 
   const deadline = Date.now() + GEMINI_TIMEOUT_MS;
   const retryableStatuses = [404, 429, 500, 503];
+  const triedSummary = [];
   let hadOverloadError = false;
+  let hadTimeoutError = false;
   let lastStatus = 0;
   let lastErrorSnippet = '';
 
@@ -2370,27 +2380,39 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
       throw abortErr;
     }
     const remainingMs = deadline - Date.now();
-    if (remainingMs <= 800) {
-      throw createGeminiTimeoutError();
+    if (remainingMs <= 1200) {
+      break;
     }
 
     const modelName = models[i];
+    const shortModel = modelName.replace(/^models\//, '');
     const endpoint = GEMINI_API_BASE + '/' + modelName + ':generateContent';
     const adaptedPayload = adaptPayloadForModel(payload, modelName);
 
+    // Pro-Modell-Timeout (max. 15 Sek.), damit ein einzelner hängender Endpoint nicht alle 45 Sek. blockiert
+    const hasMoreModels = i < models.length - 1;
+    const perModelLimit = hasMoreModels
+      ? Math.min(GEMINI_PER_MODEL_TIMEOUT_MS, remainingMs)
+      : remainingMs;
+
     const sendRequest = async (bodyObj) => {
-      const left = deadline - Date.now();
-      if (left <= 500) {
-        throw createGeminiTimeoutError();
+      const left = Math.min(perModelLimit, deadline - Date.now());
+      if (left <= 800) {
+        throw createGeminiTimeoutError('Zeitüberschreitung bei ' + shortModel);
       }
-      return await fetchWithTimeout(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': key
+      return await fetchWithTimeout(
+        endpoint,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': key
+          },
+          body: JSON.stringify(bodyObj)
         },
-        body: JSON.stringify(bodyObj)
-      }, left);
+        left,
+        'Zeitüberschreitung bei ' + shortModel
+      );
     };
 
     let res;
@@ -2402,13 +2424,22 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
         abortErr.isUserAbort = true;
         throw abortErr;
       }
+      if (getCachedGeminiModel(targetMode) === modelName) {
+        setCachedGeminiModel(targetMode, null);
+      }
       if (netErr && netErr.isTimeout) {
-        throw netErr;
+        hadTimeoutError = true;
+        triedSummary.push(shortModel + ' (Timeout)');
+        if (hasMoreModels && (deadline - Date.now()) > 2000) {
+          continue;
+        }
+        break;
       }
       hadOverloadError = true;
       lastErrorSnippet = netErr && netErr.message ? netErr.message : 'Netzwerkfehler';
-      if (i < models.length - 1 && (deadline - Date.now()) > 1500) {
-        await new Promise(r => setTimeout(r, 500));
+      triedSummary.push(shortModel + ' (Netzwerk)');
+      if (hasMoreModels && (deadline - Date.now()) > 2000) {
+        await new Promise(r => setTimeout(r, 400));
         continue;
       }
       throw new Error(lastErrorSnippet);
@@ -2423,13 +2454,22 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
           abortErr.isUserAbort = true;
           throw abortErr;
         }
+        if (getCachedGeminiModel(targetMode) === modelName) {
+          setCachedGeminiModel(targetMode, null);
+        }
         if (netErr && netErr.isTimeout) {
-          throw netErr;
+          hadTimeoutError = true;
+          triedSummary.push(shortModel + ' (Timeout)');
+          if (hasMoreModels && (deadline - Date.now()) > 2000) {
+            continue;
+          }
+          break;
         }
         hadOverloadError = true;
         lastErrorSnippet = netErr && netErr.message ? netErr.message : 'Netzwerkfehler';
-        if (i < models.length - 1 && (deadline - Date.now()) > 1500) {
-          await new Promise(r => setTimeout(r, 500));
+        triedSummary.push(shortModel + ' (Netzwerk)');
+        if (hasMoreModels && (deadline - Date.now()) > 2000) {
+          await new Promise(r => setTimeout(r, 400));
           continue;
         }
         throw new Error(lastErrorSnippet);
@@ -2438,6 +2478,7 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
 
     if (retryableStatuses.includes(res.status)) {
       lastStatus = res.status;
+      triedSummary.push(shortModel + ' (HTTP ' + res.status + ')');
       if (res.status === 503 || res.status === 429 || res.status === 500) {
         hadOverloadError = true;
       }
@@ -2445,8 +2486,8 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
         setCachedGeminiModel(targetMode, null);
       }
       lastErrorSnippet = (await res.text().catch(() => '')).slice(0, 100);
-      if (i < models.length - 1 && (deadline - Date.now()) > 1500) {
-        await new Promise(r => setTimeout(r, 500));
+      if (hasMoreModels && (deadline - Date.now()) > 2000) {
+        await new Promise(r => setTimeout(r, 400));
         continue;
       }
       break;
@@ -2454,18 +2495,26 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
 
     if (!res.ok) {
       const errTxt = await res.text().catch(() => '');
-      throw new Error('API-Status ' + res.status + ' (' + modelName + '): ' + errTxt.slice(0, 140));
+      throw new Error('API-Status ' + res.status + ' (' + shortModel + '): ' + errTxt.slice(0, 140));
     }
 
     setCachedGeminiModel(targetMode, modelName);
     return await res.json();
   }
 
-  if (hadOverloadError) {
-    throw new Error('Google KI gerade kurz überlastet (Status ' + (lastStatus || 503) + ') – bitte gleich nochmal probieren.');
+  const triedInfo = triedSummary.length ? (' [' + triedSummary.slice(0, 3).join(', ') + ']') : '';
+
+  if (hadTimeoutError) {
+    throw createGeminiTimeoutError(
+      'Die KI hat nach 45 Sek. noch nicht geantwortet (evtl. gerade ausgelastet) – bitte nochmal probieren.' + triedInfo
+    );
   }
 
-  const top3 = models.slice(0, 3).join(', ');
+  if (hadOverloadError) {
+    throw new Error('Google KI gerade kurz überlastet (Status ' + (lastStatus || 503) + ') – bitte gleich nochmal probieren.' + triedInfo);
+  }
+
+  const top3 = models.slice(0, 3).map(m => m.replace(/^models\//, '')).join(', ');
   throw new Error('Kein verfügbares Gemini-Modell hat geantwortet (HTTP ' + (lastStatus || 404) + '). Geprüfte Modelle u. a.: ' + top3 + (lastErrorSnippet ? ' – ' + lastErrorSnippet : ''));
 }
 
@@ -2484,7 +2533,9 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
     contents: [{ parts: [{ text: fullPrompt }] }],
     generationConfig: {
       responseMimeType: 'application/json',
-      thinkingConfig: { thinkingLevel: 'LOW' },
+      temperature: 0.7,
+      maxOutputTokens: 1600,
+      thinkingConfig: { thinkingBudget: 0 },
       responseSchema: {
         type: 'OBJECT',
         properties: {
@@ -2550,7 +2601,9 @@ async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
     }],
     generationConfig: {
       responseMimeType: 'application/json',
-      thinkingConfig: { thinkingLevel: 'LOW' },
+      temperature: 0.1,
+      maxOutputTokens: 1200,
+      thinkingConfig: { thinkingBudget: 0 },
       responseSchema: {
         type: 'OBJECT',
         properties: {
