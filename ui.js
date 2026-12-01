@@ -20,11 +20,12 @@ let loadingOverlaySecondsTimer = null;
 let lastLoadingQuoteIdx = -1;
 let recipePickerContext = null; // { dayKey, slotId, slotLabel, dayLabel }
 let savedRecipeFilterBeforePicker = null;
-let planModalState = { recipeId: null, dayKey: 'mon' };
+let planModalState = { recipeId: null, dayKey: 'mon', customMultiplier: null, lockPortion: false };
 let activeModalRecipe = {
   id: null,
   multiplier: 1,
   isDoublePrep: false,
+  portionChanged: false,
   checkedIngs: {},
   checkedSteps: {}
 };
@@ -688,7 +689,12 @@ function renderMealCard(profile, dayKey, meal, idx) {
         <button type="button" onclick="openSwapModal('${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold min-h-[34px]">🔄 Tauschen</button>
         <button type="button" onclick="startRecipePickerForSlot('${dayKey}', '${safeSlotId}', '${safeSlotLabel}')" class="px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 text-[11px] font-bold min-h-[34px]">📖 Wählen</button>
         <button type="button" onclick="toggleMealOut('${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold min-h-[34px]">🍽️ Auswärts</button>
-        <button type="button" onclick="toggleMealLock('${dayKey}', ${idx})" title="Fixieren (bleibt beim Neu-Mixen erhalten)" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
+        <button type="button" onclick="setMealFullPortion('${dayKey}', ${idx})" title="Auf 1× volle Portion setzen &amp; Restkalorien auf den Tag verteilen" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
+          (locked && meal.multiplier === 1)
+            ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
+        }">🍽️ 1×</button>
+        <button type="button" onclick="toggleMealLock('${dayKey}', ${idx})" title="Fixieren (Portion &amp; Gericht bleiben beim Neu-Mixen erhalten)" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
           locked ? 'bg-amber-500 text-white border-amber-500' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
         }">${locked ? '🔒' : '🔓'}</button>
         ${canPrep ? `
@@ -862,11 +868,14 @@ function cancelRecipePickerMode() {
   renderApp(true);
 }
 
-function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy) {
+function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy, customMultiplier) {
   if (!recipePickerContext) return;
   const profile = getActiveProfile();
   const rec = getRecipeById(recipeId);
   if (!profile || !rec) return;
+
+  const hasCustom = isFinite(Number(customMultiplier)) && Number(customMultiplier) > 0;
+  const customArg = hasCustom ? Number(customMultiplier) : 'null';
 
   const conflicts = getRecipeAllergenConflicts(rec, profile);
   if (conflicts.length && !forceIgnoreAllergy) {
@@ -881,7 +890,7 @@ function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy) {
         </div>
         <div class="flex gap-2">
           <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Abbrechen</button>
-          <button type="button" onclick="closeModal(); applyPickedRecipeToSlot('${escJsAttr(recipeId)}', true)" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold">Trotzdem übernehmen</button>
+          <button type="button" onclick="closeModal(); applyPickedRecipeToSlot('${escJsAttr(recipeId)}', true, ${customArg})" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold">Trotzdem übernehmen</button>
         </div>
       </div>
     `);
@@ -891,7 +900,8 @@ function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy) {
   const ctx = { ...recipePickerContext };
   const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
   const prevModes = JSON.parse(JSON.stringify(profile.dayModes || {}));
-  const res = assignRecipeToWeekSlot(profile, ctx.dayKey, ctx.slotId, recipeId);
+  const opts = hasCustom ? { multiplier: Number(customMultiplier), isLocked: true } : undefined;
+  const res = assignRecipeToWeekSlot(profile, ctx.dayKey, ctx.slotId, recipeId, undefined, opts);
   if (!res.ok) {
     showToast(res.reason || 'Konnte nicht übernommen werden.', 'error');
     return;
@@ -907,7 +917,7 @@ function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy) {
   showUndoBar('Am ' + res.dayLabel + ' (' + res.slotLabel + ') eingeplant', prevPlan, profile.id, null, prevModes);
 }
 
-function openPlanRecipeModal(recipeId) {
+function openPlanRecipeModal(recipeId, customMultiplier, lockPortion) {
   const profile = getActiveProfile();
   if (!profile) {
     showToast('Bitte leg zuerst ein Profil an, um Rezepte einzuplanen.', 'info');
@@ -920,15 +930,23 @@ function openPlanRecipeModal(recipeId) {
   }
   const r = getRecipeById(recipeId);
   if (!r) return;
+  const hasCustom = isFinite(Number(customMultiplier)) && Number(customMultiplier) > 0;
   planModalState = {
     recipeId: recipeId,
-    dayKey: appState.selectedDay || getTodayDayKey()
+    dayKey: appState.selectedDay || getTodayDayKey(),
+    customMultiplier: hasCustom ? normalizeCustomMultiplier(customMultiplier) : 1,
+    lockPortion: lockPortion !== undefined ? !!lockPortion : hasCustom
   };
   renderPlanRecipeModalContent();
 }
 
 function selectPlanModalDay(dayKey) {
   planModalState.dayKey = dayKey;
+  renderPlanRecipeModalContent();
+}
+
+function togglePlanModalLockPortion() {
+  planModalState.lockPortion = !planModalState.lockPortion;
   renderPlanRecipeModalContent();
 }
 
@@ -941,6 +959,8 @@ function renderPlanRecipeModalContent() {
   const activeSlots = getActiveSlotDefs(profile);
   const dayMeals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
   const allergenConflicts = getRecipeAllergenConflicts(r, profile);
+  const chosenMult = normalizeCustomMultiplier(planModalState.customMultiplier || 1);
+  const multLabel = String(chosenMult).replace('.', ',') + '×';
 
   openModal(`
     <div class="p-5 space-y-4">
@@ -957,6 +977,24 @@ function renderPlanRecipeModalContent() {
           ⚠️ Allergie-Hinweis: Dieses Rezept enthält ausgeschlossene Allergene (<strong>${escHtml(allergenConflicts.join(', '))}</strong>).
         </div>
       ` : ''}
+
+      <label class="flex items-center justify-between gap-3 p-3 rounded-xl border cursor-pointer select-none transition ${
+        planModalState.lockPortion
+          ? 'bg-brand-50 dark:bg-brand-950/40 border-brand-300 dark:border-brand-700'
+          : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'
+      }">
+        <div class="min-w-0">
+          <div class="text-xs font-extrabold ${planModalState.lockPortion ? 'text-brand-800 dark:text-brand-200' : ''}">
+            🔒 Portion ${escHtml(multLabel)} fixieren
+          </div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            ${planModalState.lockPortion
+              ? 'Bleibt exakt auf ' + escHtml(multLabel) + ' – offene Tageskalorien werden auf die anderen Mahlzeiten verteilt.'
+              : 'Wird automatisch an dein Tages-Kalorienziel angepasst.'}
+          </div>
+        </div>
+        <input type="checkbox" ${planModalState.lockPortion ? 'checked' : ''} onchange="togglePlanModalLockPortion()" class="w-5 h-5 rounded accent-brand-600 shrink-0" />
+      </label>
 
       <div class="space-y-1.5">
         <div class="text-xs font-bold text-slate-500">1. Wochentag wählen:</div>
@@ -1001,7 +1039,10 @@ function confirmPlanRecipeToSlot(dayKey, slotId) {
   if (!profile) return;
   const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
   const prevModes = JSON.parse(JSON.stringify(profile.dayModes || {}));
-  const res = assignRecipeToWeekSlot(profile, dayKey, slotId, planModalState.recipeId);
+  const opts = planModalState.lockPortion
+    ? { multiplier: planModalState.customMultiplier || 1, isLocked: true }
+    : { isLocked: false };
+  const res = assignRecipeToWeekSlot(profile, dayKey, slotId, planModalState.recipeId, undefined, opts);
   if (!res.ok) {
     showToast(res.reason || 'Fehler beim Einplanen.', 'error');
     return;
@@ -1009,7 +1050,8 @@ function confirmPlanRecipeToSlot(dayKey, slotId) {
   saveState();
   closeModal();
   renderApp(true);
-  showUndoBar('Am ' + res.dayLabel + ' (' + res.slotLabel + ') eingeplant', prevPlan, profile.id, null, prevModes);
+  const multSuffix = res.isLocked ? (' (' + String(res.multiplier).replace('.', ',') + '× 🔒)') : '';
+  showUndoBar('Am ' + res.dayLabel + ' (' + res.slotLabel + ')' + multSuffix + ' eingeplant', prevPlan, profile.id, null, prevModes);
 }
 
 /*************************************************************************
@@ -1147,8 +1189,10 @@ function pickSpecificSwapRecipe(dayKey, mealIdx, recipeId) {
   current.multiplier = calcPortionMultiplier(rec, effectiveKcal * (current.share || 0.25));
   current.isDoublePrep = false;
   current.fromPrevDayPrep = false;
+  current.isLocked = false;
   current.isOut = false;
   current.eaten = false;
+  rebalanceDayPortionsForProfile(profile, dayKey);
   syncMealPrepAfterDayChange(profile, dayKey);
   saveState();
   closeModal();
@@ -1184,6 +1228,7 @@ function toggleMealOut(dayKey, mealIdx) {
     meal.isDoublePrep = false;
     meal.eaten = false;
   }
+  rebalanceDayPortionsForProfile(profile, dayKey);
   syncMealPrepAfterDayChange(profile, dayKey);
   saveState();
   renderApp(true);
@@ -1194,16 +1239,49 @@ function toggleMealOut(dayKey, mealIdx) {
   }
 }
 
+function setMealFullPortion(dayKey, mealIdx) {
+  const profile = getActiveProfile();
+  if (!profile) return;
+  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const meal = meals[mealIdx];
+  if (!meal || meal.isOut) return;
+
+  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
+  if (meal.isLocked && meal.multiplier === 1) {
+    meal.isLocked = false;
+    rebalanceDayPortionsForProfile(profile, dayKey);
+    syncMealPrepAfterDayChange(profile, dayKey);
+    triggerHaptic(10);
+    saveState();
+    renderApp(true);
+    showUndoBar('🔓 ' + meal.slotLabel + ' wieder automatisch skaliert', prevPlan, profile.id);
+    return;
+  }
+
+  const res = setMealPortionOnProfile(profile, dayKey, mealIdx, 1, true);
+  if (!res.ok) {
+    showToast(res.reason || 'Portion konnte nicht geändert werden.', 'info');
+    return;
+  }
+  triggerHaptic(12);
+  saveState();
+  renderApp(true);
+  showUndoBar('🍽️ ' + meal.slotLabel + ' auf 1× fixiert & Tag ausbalanciert', prevPlan, profile.id);
+}
+
 function toggleMealLock(dayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
   const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
   if (!meals[mealIdx]) return;
   meals[mealIdx].isLocked = !meals[mealIdx].isLocked;
+  if (!meals[mealIdx].isLocked) {
+    rebalanceDayPortionsForProfile(profile, dayKey);
+  }
   triggerHaptic(10);
   saveState();
   renderApp(true);
-  showToast(meals[mealIdx].isLocked ? '🔒 Mahlzeit fixiert (bleibt beim Neu-Mixen).' : '🔓 Fixierung gelöst.', 'info');
+  showToast(meals[mealIdx].isLocked ? '🔒 Mahlzeit & Portion fixiert (bleiben beim Neu-Mixen).' : '🔓 Fixierung gelöst & Tag ausbalanciert.', 'info');
 }
 
 function toggleMealEaten(dayKey, mealIdx) {
@@ -2292,10 +2370,13 @@ function renderPantryView() {
             📸 Kassenbon scannen
           </button>
         </div>
-        <form onsubmit="addPantryItem(event)" class="flex gap-2">
-          <input id="pantry-add-input" type="text" required placeholder="Vorratszutat hinzufügen (z. B. Mandelmus, Reis)..."
-            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
-          <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0">+ Neu</button>
+        <form onsubmit="addPantryItem(event)" class="space-y-2">
+          <textarea id="pantry-add-input" rows="2" required placeholder="Einzeln oder ganze Liste einfügen (Komma, Semikolon oder neue Zeile), z. B.:&#10;Leinsamen, Sojamilch, Bakedbeans"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm leading-snug resize-y"></textarea>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400">Komma, Semikolon oder Zeilenumbruch trennt automatisch.</span>
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shrink-0 shadow-sm">+ Hinzufügen</button>
+          </div>
         </form>
       </section>
 
@@ -2334,12 +2415,22 @@ function renderPantryView() {
 function addPantryItem(e) {
   e.preventDefault();
   const el = document.getElementById('pantry-add-input');
-  const name = (el && el.value || '').trim();
-  if (!name) return;
-  appState.pantry.unshift({ id: 'p_' + Date.now(), name, dept: 'Trockenware & Konserven', status: 'full' });
+  const raw = (el && el.value || '').trim();
+  if (!raw) return;
+  const res = parseAndAddPantryItems(raw);
+  if (!res.total) {
+    showToast('Bitte mindestens eine gültige Zutat eingeben.', 'info');
+    return;
+  }
   saveState();
   renderApp(true);
-  showToast('🥫 "' + name + '" zum Vorrat hinzugefügt.', 'success');
+  if (res.added > 0 && res.updated > 0) {
+    showToast('🥫 Vorrat aktualisiert: ' + res.added + ' neu, ' + res.updated + ' auf "Da"', 'success');
+  } else if (res.added > 0) {
+    showToast('🥫 Vorrat aktualisiert: ' + res.added + ' neu hinzugefügt', 'success');
+  } else {
+    showToast('🥫 Vorrat aktualisiert: ' + res.updated + ' auf "Da" gesetzt', 'success');
+  }
 }
 
 function deletePantryItem(id) {
@@ -3071,9 +3162,9 @@ function renderRecipeModalContent() {
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           ${picker ? `
-            <button type="button" onclick="closeModal(); applyPickedRecipeToSlot('${safeId}', false)" class="px-2.5 h-9 rounded-xl ${allergenConflicts.length ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-600 hover:bg-brand-700'} text-white text-xs font-extrabold">✅ Übernehmen</button>
+            <button type="button" onclick="closeModal(); applyPickedRecipeToSlot('${safeId}', false, ${activeModalRecipe.portionChanged ? m : 'null'})" class="px-2.5 h-9 rounded-xl ${allergenConflicts.length ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-600 hover:bg-brand-700'} text-white text-xs font-extrabold">✅ Übernehmen</button>
           ` : `
-            <button type="button" onclick="openPlanRecipeModal('${safeId}')" class="px-2.5 h-9 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold">📅 Einplanen</button>
+            <button type="button" onclick="openPlanRecipeModal('${safeId}', ${m}, ${activeModalRecipe.portionChanged ? 'true' : 'false'})" class="px-2.5 h-9 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold">📅 Einplanen</button>
           `}
           <button type="button" onclick="toggleFavorite('${safeId}'); renderRecipeModalContent();" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">${isFav ? '❤️' : '🤍'}</button>
           <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
@@ -3151,6 +3242,7 @@ function openRecipeModal(recipeId, multiplier, isDoublePrep) {
     id: recipeId,
     multiplier: Math.max(0.25, Number(multiplier) || 1),
     isDoublePrep: !!isDoublePrep,
+    portionChanged: false,
     checkedIngs: {},
     checkedSteps: {}
   };
@@ -3161,6 +3253,7 @@ function openRecipeModal(recipeId, multiplier, isDoublePrep) {
 function adjustModalMultiplier(delta) {
   const next = Math.round((activeModalRecipe.multiplier + delta) * 4) / 4;
   activeModalRecipe.multiplier = Math.max(0.5, Math.min(6, next));
+  activeModalRecipe.portionChanged = true;
   renderRecipeModalContent();
 }
 

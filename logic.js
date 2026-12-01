@@ -3,7 +3,7 @@
 /*************************************************************************
  * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v1.5.1';
+const APP_VERSION = 'PrepFlow v1.6';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
@@ -1400,9 +1400,107 @@ function scoreRecipeForSlot(recipe, profile, timeMode, usedIds, deterministic) {
 
 function calcPortionMultiplier(recipe, slotKcal) {
   const base = Math.max(100, Number(recipe.kcal) || 600);
-  const raw = slotKcal / base;
-  const clamped = Math.max(0.5, Math.min(2.75, raw));
+  const raw = (Number(slotKcal) || 0) / base;
+  const clamped = Math.max(0.5, Math.min(2.5, raw));
   return Math.round(clamped * 4) / 4;
+}
+
+function normalizeCustomMultiplier(val) {
+  const num = Number(val);
+  if (!isFinite(num) || num <= 0) return 1;
+  const clamped = Math.max(0.25, Math.min(6, num));
+  return Math.round(clamped * 4) / 4;
+}
+
+function rebalanceDayMeals(meals, profile, poolOverride) {
+  if (!Array.isArray(meals) || !meals.length || !profile) return meals;
+  const pool = poolOverride || getAllRecipes();
+  const effectiveKcal = getMensaDeductionInfo(profile).effectiveKcal;
+
+  const allShareSum = meals.reduce((sum, m) => sum + (Number(m && m.share) || 0.25), 0) || 1;
+  const activeMeals = meals.filter(m => m && !m.isOut && getRecipeById(m.recipeId, pool));
+  if (!activeMeals.length) return meals;
+
+  const activeShareSum = activeMeals.reduce((sum, m) => sum + (Number(m.share) || 0.25), 0);
+  const activeTargetKcal = effectiveKcal * (activeShareSum / allShareSum);
+
+  const lockedMeals = activeMeals.filter(m => !!m.isLocked);
+  const openMeals = activeMeals.filter(m => !m.isLocked);
+  if (!openMeals.length) return meals;
+
+  let fixedKcal = 0;
+  lockedMeals.forEach(m => {
+    const rec = getRecipeById(m.recipeId, pool);
+    if (!rec) return;
+    fixedKcal += getScaledRecipeMacros(rec, m.multiplier).kcal;
+  });
+
+  const remainingKcal = activeTargetKcal - fixedKcal;
+  const openShareSum = openMeals.reduce((sum, m) => sum + (Number(m.share) || 0.25), 0) || 1;
+
+  openMeals.forEach(m => {
+    const rec = getRecipeById(m.recipeId, pool);
+    if (!rec) return;
+    if (remainingKcal <= 0) {
+      m.multiplier = 0.5;
+    } else {
+      const slotKcal = remainingKcal * ((Number(m.share) || 0.25) / openShareSum);
+      m.multiplier = calcPortionMultiplier(rec, slotKcal);
+    }
+  });
+
+  return meals;
+}
+
+function rebalanceDayPortionsForProfile(profile, dayKey, poolOverride) {
+  if (!profile || !profile.weekPlan || !Array.isArray(profile.weekPlan[dayKey])) return;
+  const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+  if (mode === 'out') return;
+
+  const pool = poolOverride || getAllRecipes();
+  const meals = profile.weekPlan[dayKey];
+  rebalanceDayMeals(meals, profile, pool);
+
+  const dayIdx = DAYS.findIndex(d => d.key === dayKey);
+  if (dayIdx >= 0 && dayIdx < DAYS.length - 1) {
+    const nextKey = DAYS[dayIdx + 1].key;
+    const nextMode = (profile.dayModes && profile.dayModes[nextKey]) || 'normal';
+    const nextMeals = (nextMode !== 'out' && Array.isArray(profile.weekPlan[nextKey])) ? profile.weekPlan[nextKey] : [];
+    let nextDayChanged = false;
+
+    meals.forEach((m, i) => {
+      if (!m || m.isOut || !m.isDoublePrep) return;
+      const nextIdx = findMatchingMealSlotIndex(nextMeals, m.slotId, i);
+      const nextMeal = nextIdx >= 0 ? nextMeals[nextIdx] : null;
+      if (nextMeal && !nextMeal.isOut && nextMeal.fromPrevDayPrep && nextMeal.recipeId === m.recipeId && !nextMeal.isLocked) {
+        if (nextMeal.multiplier !== m.multiplier) {
+          nextMeal.multiplier = m.multiplier;
+          nextDayChanged = true;
+        }
+      }
+    });
+
+    if (nextDayChanged) {
+      rebalanceDayMeals(nextMeals, profile, pool);
+    }
+  }
+}
+
+function setMealPortionOnProfile(profile, dayKey, mealIdx, multiplier, lockMeal, poolOverride) {
+  if (!profile || !profile.weekPlan) return { ok: false, reason: 'Kein Wochenplan vorhanden.' };
+  const meals = profile.weekPlan[dayKey];
+  if (!Array.isArray(meals) || !meals[mealIdx]) return { ok: false, reason: 'Mahlzeit nicht gefunden.' };
+
+  const meal = meals[mealIdx];
+  if (meal.isOut) return { ok: false, reason: 'Mahlzeit steht auf Auswärts.' };
+
+  const pool = poolOverride || getAllRecipes();
+  meal.multiplier = normalizeCustomMultiplier(multiplier);
+  meal.isLocked = lockMeal !== false;
+
+  rebalanceDayPortionsForProfile(profile, dayKey, pool);
+  syncMealPrepAfterDayChange(profile, dayKey);
+  return { ok: true, multiplier: meal.multiplier, isLocked: meal.isLocked };
 }
 
 function pickBestRecipe(pool, profile, category, timeMode, usedIds, excludeIds, deterministic) {
@@ -1524,12 +1622,11 @@ function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, pres
   slots.forEach(slot => {
     if (preserveLocked && lockedBySlotId[slot.slotId]) {
       const keptBase = lockedBySlotId[slot.slotId];
-      const keptRec = getRecipeById(keptBase.recipeId, pool);
       const kept = {
         ...keptBase,
         slotLabel: slot.slotLabel,
         share: slot.share,
-        multiplier: keptRec ? calcPortionMultiplier(keptRec, effectiveKcal * slot.share) : keptBase.multiplier
+        multiplier: normalizeCustomMultiplier(keptBase.multiplier)
       };
       built.push(kept);
       return;
@@ -1553,6 +1650,7 @@ function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, pres
     });
   });
 
+  rebalanceDayMeals(built, profile, pool);
   return built;
 }
 
@@ -1606,13 +1704,15 @@ function swapMealOnProfile(profile, dayKey, mealIdx, poolOverride, forceQuick) {
   current.multiplier = calcPortionMultiplier(newRec, effectiveKcal * (current.share || 0.25));
   current.isDoublePrep = false;
   current.fromPrevDayPrep = false;
+  current.isLocked = false;
   current.isOut = false;
   current.eaten = false;
+  rebalanceDayPortionsForProfile(profile, dayKey, pool);
   syncMealPrepAfterDayChange(profile, dayKey);
   return newRec;
 }
 
-function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride) {
+function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride, options) {
   const pool = poolOverride || getAllRecipes();
   const rec = getRecipeById(recipeId, pool);
   if (!profile || !rec) return { ok: false, reason: 'Rezept nicht gefunden.' };
@@ -1632,9 +1732,14 @@ function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride)
     || MEAL_SLOT_DEFS.find(s => s.id === slotId)
     || normSlots[0];
 
+  const opts = options || {};
+  const hasCustomMult = isFinite(Number(opts.multiplier)) && Number(opts.multiplier) > 0;
   const effectiveKcal = getMensaDeductionInfo(profile).effectiveKcal;
   const share = (slotDef && slotDef.share) ? slotDef.share : 0.28;
-  const mult = calcPortionMultiplier(rec, effectiveKcal * share);
+  const mult = hasCustomMult
+    ? normalizeCustomMultiplier(opts.multiplier)
+    : calcPortionMultiplier(rec, effectiveKcal * share);
+  const shouldLock = opts.isLocked !== undefined ? !!opts.isLocked : hasCustomMult;
 
   const dayMeals = profile.weekPlan[dayKey];
   const existingIdx = dayMeals.findIndex(m => m.slotId === slotId);
@@ -1643,6 +1748,7 @@ function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride)
   if (existingIdx >= 0) {
     dayMeals[existingIdx].recipeId = rec.id;
     dayMeals[existingIdx].multiplier = mult;
+    dayMeals[existingIdx].isLocked = shouldLock;
     dayMeals[existingIdx].isDoublePrep = false;
     dayMeals[existingIdx].fromPrevDayPrep = false;
     dayMeals[existingIdx].isOut = false;
@@ -1657,7 +1763,7 @@ function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride)
       multiplier: mult,
       isDoublePrep: false,
       fromPrevDayPrep: false,
-      isLocked: false,
+      isLocked: shouldLock,
       isOut: false,
       eaten: false
     });
@@ -1666,12 +1772,15 @@ function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride)
     dayMeals.sort((a, b) => (orderMap[a.slotId] ?? 99) - (orderMap[b.slotId] ?? 99));
   }
 
+  rebalanceDayPortionsForProfile(profile, dayKey, pool);
   syncMealPrepAfterDayChange(profile, dayKey);
   return {
     ok: true,
     recipe: rec,
     dayLabel: dayObj.label,
-    slotLabel: targetSlotLabel
+    slotLabel: targetSlotLabel,
+    multiplier: mult,
+    isLocked: shouldLock
   };
 }
 
@@ -1741,6 +1850,76 @@ function findPantryMatch(ingName, pantryList) {
     }
   }
   return null;
+}
+
+function guessDepartmentForIngredient(name, poolOverride) {
+  const clean = String(name || '').trim().toLowerCase();
+  if (!clean) return 'Trockenware & Konserven';
+
+  const pool = poolOverride || getAllRecipes();
+  for (let i = 0; i < pool.length; i++) {
+    const ings = pool[i] && pool[i].ingredients;
+    if (!Array.isArray(ings)) continue;
+    for (let j = 0; j < ings.length; j++) {
+      const ing = ings[j];
+      if (!ing || !ing.name || !DEPARTMENTS.includes(ing.dept)) continue;
+      const ingLow = String(ing.name).trim().toLowerCase();
+      const ingBase = ingLow.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+      if (ingLow === clean || ingBase === clean) {
+        return ing.dept;
+      }
+    }
+  }
+
+  if (/(^tk[\s-]|tiefkühl|tiefkuehl|beerenmix|edamame|spinat\s*tk|erbsen\s*tk)/.test(clean)) return 'Tiefkühl';
+  if (/(tofu|tempeh|sojamilch|hafermilch|mandelmilch|mandeldrink|haferdrink|sojadrink|joghurt|skyr|hummus|cuisine|feta|käse|kaese|gnocchi|seitan)/.test(clean)) return 'Kühlregal';
+  if (/(apfel|banane|beere|brokkoli|gurke|tomate|paprika|zwiebel|knoblauch|karotte|möhre|kartoffel|süßkartoffel|spinat|rucola|salat|avocado|zitrone|limette|ingwer|champignon|pilz|zucchini|blumenkohl|pak choi|lauch|mango|obst|gemüse)/.test(clean)) return 'Obst & Gemüse';
+  if (/(nuss|nüsse|mandel|cashew|walnuss|erdnuss|pistazie|samen|leinsamen|chia|sesam|hanf|kürbiskern|sonnenblumenkern|tahini|tahin|mus$|proteinpulver|erbsenprotein|cranberr|rosine|dattel)/.test(clean)) return 'Nüsse, Samen & Snacks';
+  if (/(öl$|oel$|sojasauce|tamari|teriyaki|essig|brühe|bruehe|currypaste|miso|zimt|kurkuma|paprikapulver|chili|senf|hefeflocken|backpulver|gewürz|gewuerz|kräuter|kraeuter|pfeffer|salz|sirup)/.test(clean)) return 'Gewürze & Sonstiges';
+
+  return 'Trockenware & Konserven';
+}
+
+function parseAndAddPantryItems(rawInput, pantryOverride, poolOverride) {
+  const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
+  const rawParts = String(rawInput || '').split(/[,;\r\n]+/);
+  const seenLower = new Set();
+  const uniqueNames = [];
+
+  rawParts.forEach(part => {
+    const cleaned = String(part || '')
+      .replace(/^[\s•*\-–—\d.)]+/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleaned) return;
+    const key = cleaned.toLowerCase();
+    if (!seenLower.has(key)) {
+      seenLower.add(key);
+      uniqueNames.push(cleaned);
+    }
+  });
+
+  let added = 0;
+  let updated = 0;
+  const now = Date.now();
+
+  uniqueNames.forEach((name, idx) => {
+    const match = findPantryMatch(name, pantry);
+    if (match) {
+      match.status = 'full';
+      updated++;
+    } else {
+      pantry.unshift({
+        id: 'p_' + now + '_' + idx + '_' + Math.floor(Math.random() * 1000),
+        name: name,
+        dept: guessDepartmentForIngredient(name, poolOverride),
+        status: 'full'
+      });
+      added++;
+    }
+  });
+
+  return { added, updated, total: added + updated };
 }
 
 function isBasicIgnoredSpice(ingName) {
@@ -2775,16 +2954,17 @@ function runFullIntegrationTests() {
 
   mensaProf.weekPlan = buildWeekPlanForProfile(mensaProf, livePool, true, false);
   const lockedRecipeId = mensaProf.weekPlan.mon[0].recipeId;
-  const oldMult = mensaProf.weekPlan.mon[0].multiplier;
+  mensaProf.weekPlan.mon[0].multiplier = 1;
   mensaProf.weekPlan.mon[0].isLocked = true;
-  mensaProf.kcalTarget = 4200;
+  const oldSecondMult = mensaProf.weekPlan.mon[1].multiplier;
+  mensaProf.kcalTarget = 3200;
   const remixed = buildWeekPlanForProfile(mensaProf, livePool, false, true);
-  s2.assert(remixed.mon[0].recipeId === lockedRecipeId && remixed.mon[0].isLocked === true, 'Fixierte Mahlzeit wurde beim Neu-Mixen überschrieben');
-  s2.assert(remixed.mon[0].multiplier > oldMult, 'Fixierte Mahlzeit hat Portion bei neuem Kalorienziel nicht nachskaliert');
+  s2.assert(remixed.mon[0].recipeId === lockedRecipeId && remixed.mon[0].isLocked === true && remixed.mon[0].multiplier === 1, 'Fixierte 1×-Mahlzeit hat Rezept oder Multiplier verloren');
+  s2.assert(remixed.mon[1].multiplier > oldSecondMult, 'Restkalorien wurden nicht auf offene Mahlzeit verteilt');
 
-  const assignRes = assignRecipeToWeekSlot(mensaProf, 'sat', 'dinner', livePool[0].id, livePool);
-  s2.assert(assignRes.ok && mensaProf.weekPlan.sat.some(m => m.slotId === 'dinner' && m.recipeId === livePool[0].id), 'Gezieltes Einplanen in Slot fehlgeschlagen');
-  s2.finish('Mensa-Abzug (-650 kcal), 🔒-Schutz, Nachskalierung & Einplanen bestanden.');
+  const assignRes = assignRecipeToWeekSlot(mensaProf, 'sat', 'dinner', livePool[0].id, livePool, { multiplier: 1, isLocked: true });
+  s2.assert(assignRes.ok && mensaProf.weekPlan.sat.some(m => m.slotId === 'dinner' && m.recipeId === livePool[0].id && m.multiplier === 1 && m.isLocked === true), 'Gezieltes Einplanen mit 1×-Portion & Lock fehlgeschlagen');
+  s2.finish('Mensa-Abzug (-650 kcal), 🔒-Portion (1×), Restkalorien & Einplanen bestanden.');
 
   /* --- SUITE 3: Einzel-Auswärts (🍽️), Zeitraum & Einkaufs-Duplikat-Schutz --- */
   const s3 = createSuite('3. Einzel-Auswärts, Zeitraum & Einkaufs-Deduplizierung');
@@ -2828,6 +3008,10 @@ function runFullIntegrationTests() {
   s4.assert(findPantryMatch('Tofu', smartPantry) !== null, 'Exakter Match "Tofu" fehlgeschlagen');
   s4.assert(findPantryMatch('Räuchertofu', smartPantry) === null, 'False Positive: Tofu == Räuchertofu');
   s4.assert(findPantryMatch('Reiswaffeln', smartPantry) === null, 'False Positive: Basmatireis == Reiswaffeln');
+
+  const bulkPantry = [{ id: 'bp1', name: 'Sojamilch', dept: 'Kühlregal', status: 'empty' }];
+  const bulkRes = parseAndAddPantryItems('Leinsamen, Sojamilch; Bakedbeans\nLeinsamen\n  ', bulkPantry, livePool);
+  s4.assert(bulkRes.added === 2 && bulkRes.updated === 1 && bulkPantry.find(p => p.id === 'bp1').status === 'full', 'Vorrats-Listen-Import fehlerhaft');
 
   const readyRec = {
     ingredients: [
