@@ -663,6 +663,38 @@ function createDefaultProfiles() {
   ];
 }
 
+function createCleanState(themeOverride) {
+  return {
+    cleanStart: true,
+    activeProfileId: null,
+    profiles: [],
+    customRecipes: [],
+    pantry: [],
+    apiKey: '',
+    theme: themeOverride || ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'),
+    activeTab: 'planner',
+    recipeSubTab: 'db',
+    profileSubTab: 'settings',
+    advancedProfileOpen: false,
+    devModeUnlocked: false,
+    welcomeBannerDismissed: true,
+    selectedDay: getTodayDayKey(),
+    showAllDays: false,
+    shopHideChecked: false,
+    shopRange: 'all',
+    recipeFilter: { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false },
+    lastIntegrationReport: null,
+    booster: {
+      mode: ['supplements', 'funfact', 'tip'][getDayOfYearIndex() % 3],
+      tipIndex: getDayOfYearIndex(),
+      supplementsByDate: {}
+    },
+    externalRecipesSource: externalRecipesList.length
+      ? ('Offline-Cache (' + externalRecipesList.length + ' Rezepte geladen)')
+      : 'Basis-Fallback (5 Rezepte)'
+  };
+}
+
 function createDefaultState() {
   const profiles = createDefaultProfiles();
   const dedicatedKey = loadDedicatedApiKey();
@@ -670,6 +702,7 @@ function createDefaultState() {
   const pool = getAllRecipes(dedicatedCustom, externalRecipesList);
 
   const state = {
+    cleanStart: false,
     activeProfileId: profiles[0].id,
     profiles: profiles,
     customRecipes: dedicatedCustom,
@@ -709,11 +742,15 @@ function sanitizeState(parsed) {
   const dedicatedKey = loadDedicatedApiKey();
   const dedicatedCustom = loadDedicatedCustomRecipes();
 
-  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.profiles) || !parsed.profiles.length) {
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.profiles)) {
     return fallback;
   }
+
   const validProfiles = parsed.profiles.filter(p => p && typeof p === 'object' && typeof p.id === 'string' && typeof p.name === 'string');
-  if (!validProfiles.length) return fallback;
+  const isCleanStart = !!parsed.cleanStart && validProfiles.length === 0;
+  if (!validProfiles.length && !isCleanStart) return fallback;
+
+  parsed.cleanStart = isCleanStart;
 
   const stateCustom = Array.isArray(parsed.customRecipes) ? parsed.customRecipes : [];
   parsed.customRecipes = mergeCustomRecipeLists(dedicatedCustom, stateCustom);
@@ -781,20 +818,22 @@ function sanitizeState(parsed) {
   });
 
   parsed.profiles = validProfiles;
-  if (!validProfiles.some(p => p.id === parsed.activeProfileId)) {
+  if (isCleanStart) {
+    parsed.activeProfileId = null;
+  } else if (!validProfiles.some(p => p.id === parsed.activeProfileId)) {
     parsed.activeProfileId = validProfiles[0].id;
   }
   if (typeof parsed.shopHideChecked !== 'boolean') parsed.shopHideChecked = false;
   if (!SHOP_RANGES[parsed.shopRange]) parsed.shopRange = 'all';
   if (typeof parsed.devModeUnlocked !== 'boolean') parsed.devModeUnlocked = false;
-  if (typeof parsed.welcomeBannerDismissed !== 'boolean') parsed.welcomeBannerDismissed = false;
+  if (typeof parsed.welcomeBannerDismissed !== 'boolean') parsed.welcomeBannerDismissed = isCleanStart;
   if (!parsed.recipeFilter || typeof parsed.recipeFilter !== 'object') {
     parsed.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false };
   }
   if (!parsed.recipeFilter.cuisine) parsed.recipeFilter.cuisine = 'all';
   if (typeof parsed.recipeFilter.pantryReadyOnly !== 'boolean') parsed.recipeFilter.pantryReadyOnly = false;
   if (!Array.isArray(parsed.pantry)) {
-    parsed.pantry = JSON.parse(JSON.stringify(DEFAULT_PANTRY));
+    parsed.pantry = isCleanStart ? [] : JSON.parse(JSON.stringify(DEFAULT_PANTRY));
   }
   if (!parsed.activeTab) parsed.activeTab = 'planner';
   if (!parsed.selectedDay || !DAYS.some(d => d.key === parsed.selectedDay)) parsed.selectedDay = getTodayDayKey();
@@ -854,8 +893,84 @@ function saveState() {
   }
 }
 
+function resetAppToCleanState() {
+  const keepTheme = appState && appState.theme ? appState.theme : undefined;
+  try {
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k !== EXTERNAL_RECIPES_CACHE_KEY && (k === STORAGE_KEY || k.indexOf('prepflow') === 0)) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
+  clearGeminiModelCaches();
+  appState = createCleanState(keepTheme);
+  saveState();
+  return appState;
+}
+
+function restoreDemoSetup() {
+  const keepTheme = appState && appState.theme ? appState.theme : undefined;
+  const keepKey = sanitizeApiKey(appState && appState.apiKey);
+  const keepCustom = Array.isArray(appState && appState.customRecipes) ? appState.customRecipes : [];
+  appState = createDefaultState();
+  if (keepTheme) appState.theme = keepTheme;
+  if (keepKey) appState.apiKey = keepKey;
+  if (keepCustom.length) appState.customRecipes = keepCustom;
+  appState.welcomeBannerDismissed = true;
+  saveState();
+  return appState;
+}
+
+function createProfileFromPreset(presetId, supermarketOverride) {
+  const pr = PROFILE_PRESETS.find(x => x.id === presetId) || PROFILE_PRESETS[0];
+  const market = supermarketOverride || 'REWE';
+  const activeSlots = Array.isArray(pr.activeSlots) && pr.activeSlots.length ? [...pr.activeSlots] : ['breakfast', 'lunch', 'dinner'];
+
+  const newProf = {
+    id: 'prof_' + Date.now(),
+    name: pr.label + ' – ' + pr.kcalTarget + ' kcal – ' + market,
+    kcalTarget: pr.kcalTarget,
+    proteinMode: 'g',
+    proteinGrams: pr.proteinGrams || Math.round(pr.kcalTarget * 0.052),
+    bodyWeight: 75,
+    proteinPerKg: 1.8,
+    carbFatRatio: 65,
+    goal: pr.goal || 'halten',
+    diet: pr.diet || 'omnivor',
+    allergies: [],
+    blacklistIngredients: [],
+    cuisines: Array.isArray(pr.cuisines) ? [...pr.cuisines] : ['Mediterran', 'Bowls', 'Pasta'],
+    activeSlots: activeSlots,
+    mensaDeductionEnabled: pr.mensaDeductionEnabled !== false,
+    mealsCount: activeSlots.length,
+    equipment: ['Herd', 'Ofen', 'Mixer'],
+    budget: 'normal',
+    supermarket: market,
+    dayModes: { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'normal', sat: 'long', sun: 'normal' },
+    favorites: [],
+    blacklistedRecipes: [],
+    weekPlan: {},
+    checkedShopping: {},
+    shopSyncMeta: {},
+    customShoppingItems: []
+  };
+
+  newProf.weekPlan = buildWeekPlanForProfile(newProf, getAllRecipes(), false, false);
+  appState.profiles.push(newProf);
+  appState.activeProfileId = newProf.id;
+  appState.cleanStart = false;
+  appState.welcomeBannerDismissed = true;
+  appState.activeTab = 'planner';
+  saveState();
+  return newProf;
+}
+
 function getActiveProfile(stateObj) {
   const st = stateObj || appState;
+  if (!st || !Array.isArray(st.profiles) || !st.profiles.length) return null;
   return st.profiles.find(p => p.id === st.activeProfileId) || st.profiles[0];
 }
 
@@ -884,6 +999,7 @@ function getRecipeById(id, poolOverride) {
 }
 
 function repairWeekPlanForProfile(profile, pool, rebuildFallbackOnly) {
+  if (!profile) return false;
   const fallbackIds = new Set(FALLBACK_RECIPES.map(r => r.id));
   const plan = profile.weekPlan || {};
   let usesOnlyFallback = true;
@@ -909,7 +1025,7 @@ function repairWeekPlanForProfile(profile, pool, rebuildFallbackOnly) {
 function repairAllProfilePlans(rebuildFallbackOnly) {
   const all = getAllRecipes();
   let changed = false;
-  appState.profiles.forEach(p => {
+  (appState.profiles || []).forEach(p => {
     if (repairWeekPlanForProfile(p, all, rebuildFallbackOnly)) changed = true;
   });
   if (changed) saveState();
@@ -1137,6 +1253,7 @@ function getRecipeAllergenConflicts(recipe, profile) {
  */
 function isRecipeAllowed(recipe, profile) {
   if (!recipe) return false;
+  if (!profile) return true;
   if ((profile.blacklistedRecipes || []).includes(recipe.id)) return false;
 
   if (getRecipeAllergenConflicts(recipe, profile).length > 0) return false;
@@ -1307,7 +1424,7 @@ function buildWeekPlanForProfile(profile, recipePool, deterministic, preserveLoc
 
 function getDayMacros(profile, dayKey, poolOverride) {
   const pool = poolOverride || getAllRecipes();
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const meals = (profile && profile.weekPlan && profile.weekPlan[dayKey]) || [];
   return meals.reduce((acc, m) => {
     if (m.isOut) return acc;
     const r = getRecipeById(m.recipeId, pool);
@@ -1543,9 +1660,15 @@ function getRecipePantryStatus(recipe, pantryOverride) {
 }
 
 function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride) {
+  const rangeKey = rangeOverride || appState.shopRange || 'all';
+  const emptyByDept = {};
+  DEPARTMENTS.forEach(d => { emptyByDept[d] = []; });
+  if (!profile) {
+    return { items: [], deducted: [], byDept: emptyByDept, rangeKey };
+  }
+
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
   const pool = poolOverride || getAllRecipes();
-  const rangeKey = rangeOverride || appState.shopRange || 'all';
   const allowedDayKeys = (SHOP_RANGES[rangeKey] || SHOP_RANGES.all).days;
   const checkedMap = (profile && profile.checkedShopping) || {};
   const totalsMap = new Map();
@@ -2231,11 +2354,14 @@ function initPWA() {
   } catch (e) {}
 
   try {
-    const iconSvg = '<svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#059669"/><text x="96" y="124" font-size="96" text-anchor="middle">🥗</text></svg>';
+    const svgNs = 'http://' + 'www.w3.org/2000/svg';
+    const iconSvg = '<svg xmlns="' + svgNs + '" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#059669"/><text x="96" y="124" font-size="96" text-anchor="middle">🥗</text></svg>';
     const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
     const appleIcon = document.getElementById('pwa-apple-icon');
     if (appleIcon) {
-      appleIcon.href = iconUrl;
+      if (!appleIcon.getAttribute('href')) {
+        appleIcon.href = iconUrl;
+      }
       pwaStatus.iconReady = true;
     }
     const mLink = document.getElementById('pwa-manifest-link');
@@ -2291,10 +2417,10 @@ function runFullIntegrationTests() {
   }
 
   const livePool = JSON.parse(JSON.stringify(getAllRecipes()));
-  const baseProfile = JSON.parse(JSON.stringify(getActiveProfile()));
+  const baseProfile = JSON.parse(JSON.stringify(getActiveProfile() || createDefaultProfiles()[0]));
 
-  /* --- SUITE 1: Daten-, Allergie- (inkl. Zutaten & GF-Ausnahmen) & Vegan-Integrität --- */
-  const s1 = createSuite('1. Daten-, Allergie- & Vegan-Integrität');
+  /* --- SUITE 1: Daten-, Allergie- (inkl. Zutaten & GF-Ausnahmen) & Clean-State --- */
+  const s1 = createSuite('1. Daten-, Allergie-, Vegan- & Clean-State-Integrität');
   const seenIds = new Set();
   let dupIds = 0;
   let invalidFields = 0;
@@ -2317,14 +2443,16 @@ function runFullIntegrationTests() {
     'Essgewohnheit Omnivor vs. Vegan liefert unterschiedlichen Wochenplan'
   );
 
-  // Allergie-Zutaten-Schutz (inkl. GF-Ausnahmen wie Kichererbsenmehl & Rote-Linsen-Pasta)
   const untaggedSojaRec = { id: 'test_untagged', name: 'Test', allergens: [], ingredients: [{ name: 'Sojasauce', amount: 15, unit: 'ml' }] };
   const gfSoccaRec = { id: 'test_gf_socca', name: 'Socca', allergens: [], ingredients: [{ name: 'Kichererbsenmehl', amount: 100, unit: 'g' }, { name: 'Rote-Linsen-Pasta', amount: 120, unit: 'g' }] };
   const glutenProf = { ...JSON.parse(JSON.stringify(baseProfile)), allergies: ['Gluten'] };
   s1.assert(isRecipeAllowed(untaggedSojaRec, glutenProf) === false, 'Zutaten-Allergie-Schutz für Sojasauce/Gluten greift nicht');
   s1.assert(isRecipeAllowed(gfSoccaRec, glutenProf) === true, 'False Positive: Gluten-Filter blockt Kichererbsenmehl/Linsenpasta');
   s1.assert(sanitizeApiKey('  AIzaTest\u200B123  ') === 'AIzaTest123', 'API-Key ASCII-Sanitizing fehlgeschlagen');
-  s1.finish(livePool.length + ' Rezepte geprüft • 100 % vegan • Zutaten-Allergie-Schutz (inkl. GF) & ASCII-Key-Filter aktiv.');
+
+  const cleanSanitized = sanitizeState(createCleanState('dark'));
+  s1.assert(cleanSanitized.cleanStart === true && cleanSanitized.profiles.length === 0 && cleanSanitized.pantry.length === 0, 'Clean-State wurde durch sanitizeState überschrieben');
+  s1.finish(livePool.length + ' Rezepte geprüft • 100 % vegan • Zutaten-Allergie-Schutz & Clean-State aktiv.');
 
   /* --- SUITE 2: Freie Slots, Mensa-Abzug, Fixieren (🔒) & Zwei-Wege-Einplanen --- */
   const s2 = createSuite('2. Freie Slots, Mensa-Logik, Fixieren (🔒) & Einplanen');
@@ -2396,19 +2524,16 @@ function runFullIntegrationTests() {
   };
   const syncPantry = [{ id: 'sp_low', name: 'Haferflocken', dept: 'Trockenware & Konserven', status: 'low' }];
 
-  // Custom-Item bleibt im Wagen, landet aber NICHT im Vorrat
   toggleShopItem(syncProf, 'custom_c_test_1', syncPantry, livePool, 'all');
   const customStillInShop = buildShoppingList(syncProf, syncPantry, livePool, 'all').items.some(it => it.key === 'custom_c_test_1');
   s4.assert(customStillInShop, 'Abgehakter Custom-Artikel verschwand aus "Im Wagen"');
   s4.assert(!findPantryMatch('Spülmittel Test', syncPantry), 'Custom-Artikel landete fälschlicherweise im Vorrat');
 
-  // Vorrats-Artikel wird auf "full" gesetzt und bei Abwahl auf "low" zurückgesetzt
   toggleShopItem(syncProf, 'pantry_sp_low', syncPantry, livePool, 'all');
   s4.assert(syncPantry[0].status === 'full', 'Vorrats-Artikel wurde beim Abhaken nicht auf "full" gesetzt');
   toggleShopItem(syncProf, 'pantry_sp_low', syncPantry, livePool, 'all');
   s4.assert(syncPantry[0].status === 'low', 'Vorrats-Artikel wurde beim Abwählen nicht auf "low" zurückgesetzt');
 
-  // Abschließen entfernt Custom-Artikel ohne Vorrats-Eintrag
   completeShopping(syncProf, syncPantry, livePool, 'all');
   s4.assert(syncProf.customShoppingItems.length === 0, 'Abgehakter Custom-Artikel wurde bei Abschluss nicht entfernt');
   s4.assert(!findPantryMatch('Spülmittel Test', syncPantry), 'Custom-Artikel landete bei Abschluss im Vorrat');

@@ -216,7 +216,7 @@ function performUndo() {
 }
 
 /*************************************************************************
- * 5. NAVIGATION, THEME & 3-MODI-BOOSTER
+ * 5. NAVIGATION, THEME, WILLKOMMENS-BANNER & CLEAN-STATE-STARTBILDSCHIRM
  *************************************************************************/
 function applyTheme() {
   const isDark = appState.theme === 'dark';
@@ -280,10 +280,23 @@ function startFromWelcomeBanner() {
   openNewProfileModal();
 }
 
+function startPresetFromCleanState(presetId) {
+  const newProf = createProfileFromPreset(presetId, 'REWE');
+  renderApp();
+  showToast('🎉 Profil "' + newProf.name + '" gestartet!', 'success');
+}
+
+function loadDemoDataFromCleanState() {
+  restoreDemoSetup();
+  closeModal();
+  renderApp();
+  showToast('🥗 Beispieldaten geladen!', 'info');
+}
+
 function renderWelcomeBanner() {
   if (appState.welcomeBannerDismissed) return '';
   return `
-    <section class="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-brand-50 to-emerald-50 dark:from-brand-950/50 dark:to-emerald-950/40 border border-brand-200 dark:border-brand-800/70 shadow-sm space-y-2.5">
+    <section class="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-brand-50 to-emerald-50 dark:from-brand-950/60 dark:to-emerald-950/50 border border-brand-200 dark:border-brand-800/70 shadow-sm space-y-2.5">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <div class="text-xs sm:text-sm font-extrabold text-brand-900 dark:text-brand-200">👋 Willkommen bei PrepFlow!</div>
@@ -305,16 +318,63 @@ function renderWelcomeBanner() {
   `;
 }
 
+function renderCleanStartScreen(skipAnim) {
+  return `
+    <div class="space-y-4 ${skipAnim ? '' : 'animate-in'}">
+      <section class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
+        <div class="text-center space-y-2">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-brand-500 to-teal-600 flex items-center justify-center text-3xl shadow-md shadow-brand-500/20">
+            🥗
+          </div>
+          <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Frisch gestartet – ganz bei Null!</h1>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+            Dein Vorrat und Wochenplan sind komplett leer. Wähle eine Vorlage für den 1-Klick-Start oder konfiguriere dein eigenes Profil.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          ${PROFILE_PRESETS.map(pr => `
+            <button type="button" onclick="startPresetFromCleanState('${escJsAttr(pr.id)}')" class="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/70 hover:border-brand-500 dark:hover:border-brand-500 text-left space-y-1.5 transition active:scale-[0.99]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-2xl leading-none">${pr.icon}</span>
+                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-brand-100 dark:bg-brand-950/70 text-brand-700 dark:text-brand-300">${pr.kcalTarget} kcal</span>
+              </div>
+              <div class="text-sm font-extrabold text-slate-900 dark:text-white">${escHtml(pr.label)}</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">${escHtml(pr.desc)}</div>
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+          <button type="button" onclick="openNewProfileModal()" class="flex-1 py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-extrabold shadow-sm">
+            + Eigenes Profil konfigurieren
+          </button>
+          <button type="button" onclick="loadDemoDataFromCleanState()" class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold">
+            Beispieldaten laden
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
 /*************************************************************************
  * 6. HAUPT-RENDERER
  *************************************************************************/
 function updateBadgesAndHeader(profile, shopData) {
   const nameEl = document.getElementById('header-profile-name');
   const metaEl = document.getElementById('header-profile-meta');
-  if (nameEl) nameEl.textContent = profile.name;
-  if (metaEl) metaEl.textContent = profile.kcalTarget + ' kcal • ' + profile.supermarket;
+  if (!profile) {
+    if (nameEl) nameEl.textContent = 'Kein Profil aktiv';
+    if (metaEl) metaEl.textContent = 'Tippen zum Anlegen';
+  } else {
+    if (nameEl) nameEl.textContent = profile.name;
+    if (metaEl) metaEl.textContent = profile.kcalTarget + ' kcal • ' + profile.supermarket;
+  }
 
-  const openCount = shopData.items.filter(it => !(profile.checkedShopping && profile.checkedShopping[it.key])).length;
+  const openCount = profile
+    ? shopData.items.filter(it => !(profile.checkedShopping && profile.checkedShopping[it.key])).length
+    : 0;
   const dBadge = document.getElementById('desktop-shop-badge');
   const mBadge = document.getElementById('mobile-shop-badge');
   if (dBadge) dBadge.textContent = String(openCount);
@@ -328,8 +388,6 @@ function renderApp(skipAnim) {
   clearArmedAction();
   applyTheme();
   const profile = getActiveProfile();
-  if (!profile) return;
-
   const shopData = buildShoppingList(profile);
   updateBadgesAndHeader(profile, shopData);
 
@@ -348,6 +406,18 @@ function renderApp(skipAnim) {
 
   const container = document.getElementById('app-content');
   if (!container) return;
+
+  if (!profile) {
+    if (appState.activeTab === 'recipes') {
+      container.innerHTML = renderRecipesTab(null, skipAnim);
+    } else if (appState.activeTab === 'profile') {
+      container.innerHTML = renderProfileTab(null, skipAnim);
+    } else {
+      container.innerHTML = renderCleanStartScreen(skipAnim);
+    }
+    return;
+  }
+
   if (appState.activeTab === 'planner') container.innerHTML = renderPlannerTab(profile, skipAnim);
   else if (appState.activeTab === 'shopping') container.innerHTML = renderShoppingTab(profile, shopData, skipAnim);
   else if (appState.activeTab === 'recipes') container.innerHTML = renderRecipesTab(profile, skipAnim);
@@ -736,7 +806,7 @@ function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy) {
   if (!recipePickerContext) return;
   const profile = getActiveProfile();
   const rec = getRecipeById(recipeId);
-  if (!rec) return;
+  if (!profile || !rec) return;
 
   const conflicts = getRecipeAllergenConflicts(rec, profile);
   if (conflicts.length && !forceIgnoreAllergy) {
@@ -776,6 +846,12 @@ function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy) {
 }
 
 function openPlanRecipeModal(recipeId) {
+  const profile = getActiveProfile();
+  if (!profile) {
+    showToast('Bitte leg zuerst ein Profil an, um Rezepte einzuplanen.', 'info');
+    openNewProfileModal();
+    return;
+  }
   const r = getRecipeById(recipeId);
   if (!r) return;
   planModalState = {
@@ -792,8 +868,8 @@ function selectPlanModalDay(dayKey) {
 
 function renderPlanRecipeModalContent() {
   const r = getRecipeById(planModalState.recipeId);
-  if (!r) return;
   const profile = getActiveProfile();
+  if (!r || !profile) return;
   const dayKey = planModalState.dayKey || getTodayDayKey();
   const dayObj = DAYS.find(d => d.key === dayKey) || DAYS[0];
   const activeSlots = getActiveSlotDefs(profile);
@@ -856,6 +932,7 @@ function renderPlanRecipeModalContent() {
 
 function confirmPlanRecipeToSlot(dayKey, slotId) {
   const profile = getActiveProfile();
+  if (!profile) return;
   const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
   const res = assignRecipeToWeekSlot(profile, dayKey, slotId, planModalState.recipeId);
   if (!res.ok) {
@@ -873,6 +950,7 @@ function confirmPlanRecipeToSlot(dayKey, slotId) {
  *************************************************************************/
 function setDayMode(dayKey, mode) {
   const profile = getActiveProfile();
+  if (!profile) return;
   profile.dayModes[dayKey] = mode;
   profile.weekPlan[dayKey] = buildDayPlanForProfile(profile, dayKey, getAllRecipes(), false, true);
   syncMealPrepAfterDayChange(profile, dayKey);
@@ -883,6 +961,7 @@ function setDayMode(dayKey, mode) {
 function cycleDayMode(dayKey) {
   const order = ['normal', 'quick', 'long', 'out'];
   const profile = getActiveProfile();
+  if (!profile) return;
   const cur = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
   const next = order[(order.indexOf(cur) + 1) % order.length];
   setDayMode(dayKey, next);
@@ -904,6 +983,7 @@ function toggleShowAllDays() {
 
 function executeRemixWeek() {
   const profile = getActiveProfile();
+  if (!profile) return;
   profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
   profile.checkedShopping = {};
   profile.shopSyncMeta = {};
@@ -914,6 +994,7 @@ function executeRemixWeek() {
 
 function executeRemixDay(dayKey) {
   const profile = getActiveProfile();
+  if (!profile) return;
   profile.weekPlan[dayKey] = buildDayPlanForProfile(profile, dayKey, getAllRecipes(), false, true);
   syncMealPrepAfterDayChange(profile, dayKey);
   saveState();
@@ -924,6 +1005,7 @@ function executeRemixDay(dayKey) {
 
 function openSwapModal(dayKey, mealIdx) {
   const profile = getActiveProfile();
+  if (!profile) return;
   const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
   const meal = meals[mealIdx];
   if (!meal) return;
@@ -986,6 +1068,7 @@ function openSwapModal(dayKey, mealIdx) {
 
 function pickSpecificSwapRecipe(dayKey, mealIdx, recipeId) {
   const profile = getActiveProfile();
+  if (!profile) return;
   const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
   const current = meals[mealIdx];
   const rec = getRecipeById(recipeId);
@@ -1008,6 +1091,7 @@ function pickSpecificSwapRecipe(dayKey, mealIdx, recipeId) {
 
 function swapMeal(dayKey, mealIdx, forceQuick) {
   const profile = getActiveProfile();
+  if (!profile) return;
   const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
   const newRec = swapMealOnProfile(profile, dayKey, mealIdx, undefined, !!forceQuick);
   closeModal();
@@ -1022,6 +1106,7 @@ function swapMeal(dayKey, mealIdx, forceQuick) {
 
 function toggleMealOut(dayKey, mealIdx) {
   const profile = getActiveProfile();
+  if (!profile) return;
   const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
   const meal = meals[mealIdx];
   if (!meal) return;
@@ -1044,6 +1129,7 @@ function toggleMealOut(dayKey, mealIdx) {
 
 function toggleMealLock(dayKey, mealIdx) {
   const profile = getActiveProfile();
+  if (!profile) return;
   const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
   if (!meals[mealIdx]) return;
   meals[mealIdx].isLocked = !meals[mealIdx].isLocked;
@@ -1055,6 +1141,7 @@ function toggleMealLock(dayKey, mealIdx) {
 
 function toggleMealEaten(dayKey, mealIdx) {
   const profile = getActiveProfile();
+  if (!profile) return;
   const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
   if (!meals[mealIdx]) return;
   meals[mealIdx].eaten = !meals[mealIdx].eaten;
@@ -1065,6 +1152,7 @@ function toggleMealEaten(dayKey, mealIdx) {
 
 function toggleMealPrep(dayKey, mealIdx) {
   const profile = getActiveProfile();
+  if (!profile) return;
   const res = toggleMealPrepOnProfile(profile, dayKey, mealIdx);
   if (!res.ok) {
     showToast(res.reason, 'info');
@@ -1077,6 +1165,10 @@ function toggleMealPrep(dayKey, mealIdx) {
 
 function toggleFavorite(recipeId) {
   const profile = getActiveProfile();
+  if (!profile) {
+    showToast('Bitte leg zuerst ein Profil an, um Favoriten zu speichern.', 'info');
+    return;
+  }
   const idx = profile.favorites.indexOf(recipeId);
   triggerHaptic(10);
   if (idx >= 0) {
@@ -1096,6 +1188,7 @@ function toggleFavorite(recipeId) {
 
 function blockRecipe(recipeId, dayKey, mealIdx) {
   const profile = getActiveProfile();
+  if (!profile) return;
   const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
   const prevBlacklist = [...(profile.blacklistedRecipes || [])];
   if (!profile.blacklistedRecipes.includes(recipeId)) {
@@ -1114,6 +1207,7 @@ function blockRecipe(recipeId, dayKey, mealIdx) {
 
 function unblockRecipe(recipeId) {
   const profile = getActiveProfile();
+  if (!profile) return;
   profile.blacklistedRecipes = profile.blacklistedRecipes.filter(id => id !== recipeId);
   saveState();
   if (appState.activeTab === 'recipes' && appState.recipeSubTab === 'db') {
@@ -1281,6 +1375,7 @@ function toggleShopItemByEl(el) {
   const key = el.getAttribute('data-shop-key');
   if (!key) return;
   const profile = getActiveProfile();
+  if (!profile) return;
   toggleShopItem(profile, key);
   triggerHaptic(10);
   saveState();
@@ -1295,6 +1390,7 @@ function toggleShopHideChecked() {
 
 function clearCheckedShopping() {
   const profile = getActiveProfile();
+  if (!profile) return;
   const checkedKeys = Object.keys(profile.checkedShopping || {}).filter(k => profile.checkedShopping[k]);
   checkedKeys.forEach(k => {
     toggleShopItem(profile, k);
@@ -1308,6 +1404,7 @@ function clearCheckedShopping() {
 
 function finishShoppingTrip() {
   const profile = getActiveProfile();
+  if (!profile) return;
   const res = completeShopping(profile);
   saveState();
   renderApp(true);
@@ -1324,8 +1421,8 @@ function addCustomShopItem(e) {
   e.preventDefault();
   const input = document.getElementById('custom-shop-input');
   const val = (input && input.value || '').trim();
-  if (!val) return;
   const profile = getActiveProfile();
+  if (!val || !profile) return;
   profile.customShoppingItems.unshift({ id: String(Date.now()), name: val, amount: '1×', dept: 'Gewürze & Sonstiges' });
   saveState();
   renderApp(true);
@@ -1334,8 +1431,8 @@ function addCustomShopItem(e) {
 
 function deleteCustomShopItemByEl(el) {
   const customId = el.getAttribute('data-custom-id');
-  if (!customId) return;
   const profile = getActiveProfile();
+  if (!customId || !profile) return;
   const key = 'custom_' + customId;
   if (profile.checkedShopping && profile.checkedShopping[key]) {
     toggleShopItem(profile, key);
@@ -1347,6 +1444,7 @@ function deleteCustomShopItemByEl(el) {
 
 function copyShoppingListWhatsApp() {
   const profile = getActiveProfile();
+  if (!profile) return;
   const shopData = buildShoppingList(profile);
   const checkedMap = profile.checkedShopping || {};
   const rangeLabel = (SHOP_RANGES[appState.shopRange || 'all'] || SHOP_RANGES.all).label;
@@ -1371,7 +1469,7 @@ function copyShoppingListWhatsApp() {
  *************************************************************************/
 function renderRecipesTab(profile, skipAnim) {
   const sub = appState.recipeSubTab || 'db';
-  const picker = recipePickerContext;
+  const picker = profile ? recipePickerContext : null;
 
   return `
     <div class="space-y-4 ${skipAnim ? '' : 'animate-in'}">
@@ -1436,14 +1534,16 @@ function buildRecipeGridHtml(profile) {
   const f = appState.recipeFilter || { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false };
   const all = getAllRecipes();
   const q = (f.search || '').trim().toLowerCase();
-  const picker = recipePickerContext;
+  const picker = profile ? recipePickerContext : null;
+  const favs = (profile && profile.favorites) || [];
+  const blocked = (profile && profile.blacklistedRecipes) || [];
 
   const filtered = all.filter(r => {
     if (q && !r.name.toLowerCase().includes(q) && !(r.ingredients || []).some(i => i.name.toLowerCase().includes(q))) return false;
     if (f.category !== 'all' && r.category !== f.category) return false;
     if (f.cuisine !== 'all' && !(r.cuisine || []).includes(f.cuisine)) return false;
     if (f.time !== 'all' && r.timeBucket !== f.time) return false;
-    if (f.favOnly && !(profile.favorites || []).includes(r.id)) return false;
+    if (f.favOnly && !favs.includes(r.id)) return false;
     if (f.pantryReadyOnly && getRecipePantryStatus(r).status !== 'ready') return false;
     return true;
   });
@@ -1453,10 +1553,10 @@ function buildRecipeGridHtml(profile) {
   }
 
   return filtered.map(r => {
-    const isFav = (profile.favorites || []).includes(r.id);
-    const isBlocked = (profile.blacklistedRecipes || []).includes(r.id);
+    const isFav = favs.includes(r.id);
+    const isBlocked = blocked.includes(r.id);
     const ps = getRecipePantryStatus(r);
-    const allergenConflicts = getRecipeAllergenConflicts(r, profile);
+    const allergenConflicts = profile ? getRecipeAllergenConflicts(r, profile) : [];
     const safeId = escJsAttr(r.id);
 
     let badgeHtml = '';
@@ -1826,7 +1926,7 @@ function renderProfileTab(profile, skipAnim) {
         <button type="button" onclick="setProfileSubTab('system')" class="py-2.5 rounded-xl text-xs font-extrabold transition ${sub === 'system' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}">👥 Profile &amp; System</button>
       </div>
 
-      ${sub === 'settings' ? renderProfileSettingsView(profile) : ''}
+      ${sub === 'settings' ? (profile ? renderProfileSettingsView(profile) : renderCleanStartScreen(true)) : ''}
       ${sub === 'pantry' ? renderPantryView() : ''}
       ${sub === 'system' ? renderProfilesAndSystemView(profile) : ''}
     </div>
@@ -1853,6 +1953,7 @@ function previewKcalSlider(val) {
 
 function toggleProfileSlot(slotId) {
   const profile = getActiveProfile();
+  if (!profile) return;
   const active = getActiveSlotDefs(profile).map(s => s.id);
   const idx = active.indexOf(slotId);
   if (idx >= 0) {
@@ -1874,6 +1975,7 @@ function toggleProfileSlot(slotId) {
 
 function toggleMensaDeduction() {
   const profile = getActiveProfile();
+  if (!profile) return;
   profile.mensaDeductionEnabled = !(profile.mensaDeductionEnabled !== false);
   profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
   saveState();
@@ -1882,6 +1984,7 @@ function toggleMensaDeduction() {
 
 function updateProfileField(field, value, rebuildPlan) {
   const profile = getActiveProfile();
+  if (!profile) return;
   profile[field] = value;
   if (rebuildPlan) {
     profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
@@ -1893,6 +1996,7 @@ function updateProfileField(field, value, rebuildPlan) {
 
 function toggleProfileArrayItem(field, item, rebuildOnChange) {
   const profile = getActiveProfile();
+  if (!profile) return;
   if (!Array.isArray(profile[field])) profile[field] = [];
   const idx = profile[field].indexOf(item);
   if (idx >= 0) profile[field].splice(idx, 1);
@@ -1907,6 +2011,7 @@ function toggleProfileArrayItem(field, item, rebuildOnChange) {
 
 function updateBlacklistIngredients(raw) {
   const profile = getActiveProfile();
+  if (!profile) return;
   profile.blacklistIngredients = String(raw || '').split(',').map(s => s.trim()).filter(Boolean);
   profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
   saveState();
@@ -2174,6 +2279,7 @@ function deletePantryItem(id) {
 function renderProfilesAndSystemView(profile) {
   const report = appState.lastIntegrationReport;
   const devOpen = !!appState.devModeUnlocked;
+  const activeId = profile ? profile.id : null;
 
   return `
     <div class="space-y-4">
@@ -2182,28 +2288,35 @@ function renderProfilesAndSystemView(profile) {
           <h2 class="text-base font-extrabold">👥 Profile (für dich &amp; Freunde)</h2>
           <button type="button" onclick="openNewProfileModal()" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0">+ Neues Profil</button>
         </div>
-        <div class="space-y-2">
-          ${appState.profiles.map(p => {
-            const active = p.id === profile.id;
-            const slotCount = getActiveSlotDefs(p).length;
-            const safeProfId = escJsAttr(p.id);
-            return `
-              <div class="p-3 rounded-xl border flex items-center justify-between gap-2 ${active ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30' : 'border-slate-200 dark:border-slate-800'}">
-                <div class="min-w-0">
-                  <div class="text-sm font-extrabold truncate">${escHtml(p.name)}</div>
-                  <div class="text-[11px] text-slate-500 truncate">${p.kcalTarget} kcal • ${slotCount} Slots • ${escHtml(p.supermarket)}</div>
+        ${appState.profiles.length === 0 ? `
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-center space-y-2 text-xs text-slate-500">
+            <div>Noch kein Profil angelegt.</div>
+            <button type="button" onclick="loadDemoDataFromCleanState()" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold">Beispieldaten laden</button>
+          </div>
+        ` : `
+          <div class="space-y-2">
+            ${appState.profiles.map(p => {
+              const active = p.id === activeId;
+              const slotCount = getActiveSlotDefs(p).length;
+              const safeProfId = escJsAttr(p.id);
+              return `
+                <div class="p-3 rounded-xl border flex items-center justify-between gap-2 ${active ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/40' : 'border-slate-200 dark:border-slate-800'}">
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold truncate">${escHtml(p.name)}</div>
+                    <div class="text-[11px] text-slate-500 truncate">${p.kcalTarget} kcal • ${slotCount} Slots • ${escHtml(p.supermarket)}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${active
+                      ? `<span class="px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold">Aktiv</span>`
+                      : `<button type="button" onclick="switchProfile('${safeProfId}')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">Wechseln</button>`
+                    }
+                    ${appState.profiles.length > 1 ? `<button type="button" onclick="deleteProfile('${safeProfId}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs" title="Löschen">🗑️</button>` : ''}
+                  </div>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  ${active
-                    ? `<span class="px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold">Aktiv</span>`
-                    : `<button type="button" onclick="switchProfile('${safeProfId}')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">Wechseln</button>`
-                  }
-                  ${appState.profiles.length > 1 ? `<button type="button" onclick="deleteProfile('${safeProfId}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs" title="Löschen">🗑️</button>` : ''}
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
+              `;
+            }).join('')}
+          </div>
+        `}
       </section>
 
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
@@ -2222,7 +2335,7 @@ function renderProfilesAndSystemView(profile) {
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-red-200/80 dark:border-red-900/60 shadow-sm space-y-3">
         <div>
           <h2 class="text-base font-extrabold text-red-700 dark:text-red-400">🛡️ Zurücksetzen (2-Klick-Schutz)</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">1. Tipp entsichert den Button rot (5 Sek.) • 2. Tipp führt direkt aus.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">1. Tipp entsichert den Button rot (5 Sek.) • 2. Tipp führt direkt aus. „Werkseinstellungen“ leert alles komplett (0 Profile, leerer Vorrat).</p>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <button type="button" id="reset-btn-pantry" onclick="handleTwoClickAction('pantry', this)" class="px-3 py-3 rounded-xl text-xs font-bold transition min-h-[46px] bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
@@ -2361,6 +2474,10 @@ function handleTwoClickAction(actionType, btnEl, extraParam) {
     showToast('🥫 Vorratsschrank komplett geleert.', 'success');
   } else if (actionType === 'weekplan') {
     const profile = getActiveProfile();
+    if (!profile) {
+      showToast('Kein aktives Profil vorhanden.', 'info');
+      return;
+    }
     DAYS.forEach(d => {
       profile.weekPlan[d.key] = [];
     });
@@ -2370,20 +2487,14 @@ function handleTwoClickAction(actionType, btnEl, extraParam) {
     renderApp(true);
     showToast('📅 Wochenplan & Einkaufs-Häkchen komplett geleert.', 'success');
   } else if (actionType === 'factory') {
-    try {
-      const keysToRemove = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && (k === STORAGE_KEY || k === EXTERNAL_RECIPES_CACHE_KEY || k.indexOf('prepflow') === 0)) {
-          keysToRemove.push(k);
-        }
-      }
-      keysToRemove.forEach(k => localStorage.removeItem(k));
-    } catch (e) {}
-    showToast('✨ Werkseinstellungen werden geladen...', 'success');
-    setTimeout(() => {
-      window.location.reload();
-    }, 250);
+    recipePickerContext = null;
+    aiChefFeedback = null;
+    clearUndoBar();
+    closeModal();
+    resetAppToCleanState();
+    renderApp();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast('✨ Alles geleert! Starte jetzt frisch bei Null.', 'success');
   }
 }
 
@@ -2416,6 +2527,7 @@ function lockDevMode() {
  *************************************************************************/
 function switchProfile(profileId) {
   appState.activeProfileId = profileId;
+  appState.cleanStart = false;
   appState.welcomeBannerDismissed = true;
   saveState();
   closeModal();
@@ -2560,6 +2672,7 @@ function createNewProfile(e) {
   newProf.weekPlan = buildWeekPlanForProfile(newProf, getAllRecipes(), false, false);
   appState.profiles.push(newProf);
   appState.activeProfileId = newProf.id;
+  appState.cleanStart = false;
   appState.activeTab = 'planner';
   appState.welcomeBannerDismissed = true;
   saveState();
@@ -2854,11 +2967,11 @@ function renderRecipeModalContent() {
   const r = getRecipeById(activeModalRecipe.id);
   if (!r) return;
   const profile = getActiveProfile();
-  const isFav = (profile.favorites || []).includes(r.id);
+  const isFav = !!(profile && (profile.favorites || []).includes(r.id));
   const m = activeModalRecipe.multiplier;
   const sc = getScaledRecipeMacros(r, m);
   const ings = getScaledIngredients(r, m);
-  const allergenConflicts = getRecipeAllergenConflicts(r, profile);
+  const allergenConflicts = profile ? getRecipeAllergenConflicts(r, profile) : [];
   const safeId = escJsAttr(r.id);
 
   openModal(`
@@ -2961,29 +3074,37 @@ function adjustModalMultiplier(delta) {
 
 function openProfileSwitcherModal() {
   const active = getActiveProfile();
+  const activeId = active ? active.id : null;
   openModal(`
     <div class="p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="text-base font-extrabold">👤 Profil wechseln</h2>
         <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
       </div>
-      <div class="space-y-2">
-        ${appState.profiles.map(p => {
-          const slotCount = getActiveSlotDefs(p).length;
-          return `
-            <button type="button" onclick="switchProfile('${escJsAttr(p.id)}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition ${
-              p.id === active.id ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/40' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
-            }">
-              <div class="min-w-0">
-                <div class="text-sm font-extrabold truncate">${escHtml(p.name)}</div>
-                <div class="text-[11px] text-slate-500 truncate">${p.kcalTarget} kcal • ${slotCount} Slots • ${escHtml(p.supermarket)}</div>
-              </div>
-              ${p.id === active.id ? '<span class="text-brand-600 font-bold text-xs shrink-0">✓ Aktiv</span>' : ''}
-            </button>
-          `;
-        }).join('')}
-      </div>
-      <button type="button" onclick="openNewProfileModal()" class="w-full py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold">+ Neues Profil anlegen</button>
+      ${appState.profiles.length === 0 ? `
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-center space-y-2 text-xs text-slate-500">
+          <div>Aktuell ist noch kein Profil angelegt.</div>
+          <button type="button" onclick="loadDemoDataFromCleanState()" class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold">Beispieldaten laden</button>
+        </div>
+      ` : `
+        <div class="space-y-2">
+          ${appState.profiles.map(p => {
+            const slotCount = getActiveSlotDefs(p).length;
+            return `
+              <button type="button" onclick="switchProfile('${escJsAttr(p.id)}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition ${
+                p.id === activeId ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }">
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold truncate">${escHtml(p.name)}</div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${p.kcalTarget} kcal • ${slotCount} Slots • ${escHtml(p.supermarket)}</div>
+                </div>
+                ${p.id === activeId ? '<span class="text-brand-600 dark:text-brand-400 font-bold text-xs shrink-0">✓ Aktiv</span>' : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `}
+      <button type="button" onclick="openNewProfileModal()" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">+ Neues Profil anlegen</button>
     </div>
   `);
 }
