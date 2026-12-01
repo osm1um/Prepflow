@@ -3,7 +3,7 @@
 /*************************************************************************
  * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v1.5';
+const APP_VERSION = 'PrepFlow v1.5.1';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
@@ -13,7 +13,8 @@ const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const GEMINI_MODEL_CACHE_KEY_PREFIX = 'prepflow_gemini_working_model_v2_';
 const GEMINI_MODELS_LIST_CACHE_KEY = 'prepflow_gemini_models_list_v1';
 const GEMINI_MODELS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const GEMINI_TIMEOUT_MS = 25000;
+const GEMINI_TIMEOUT_MS = 45000;
+const GEMINI_MODELS_TIMEOUT_MS = 10000;
 
 const FALLBACK_TO_EXTERNAL_ID_MAP = {
   fb01: 'r01',
@@ -2070,7 +2071,7 @@ function computeSupplementStreak(mapOverride) {
 }
 
 /*************************************************************************
- * 6. GEMINI API INTEGRATION (GLOBALES TIMEOUT-BUDGET, ABBRUCH, 2.5-FIX)
+ * 6. GEMINI API INTEGRATION (45s GENERATE / 10s MODELS + STALE-CACHE FALLBACK)
  *************************************************************************/
 function abortActiveGeminiRequest() {
   geminiUserAborted = true;
@@ -2084,6 +2085,12 @@ function abortActiveGeminiRequest() {
 
 function isGeminiAbortError(err) {
   return !!(err && (err.isUserAbort || err.message === 'KI-Anfrage abgebrochen.'));
+}
+
+function createGeminiTimeoutError(customMsg) {
+  const err = new Error(customMsg || 'Die KI hat nach 45 Sek. noch nicht geantwortet (evtl. gerade ausgelastet) – bitte nochmal probieren.');
+  err.isTimeout = true;
+  return err;
 }
 
 function getCachedGeminiModel(mode) {
@@ -2108,13 +2115,15 @@ function setCachedGeminiModel(mode, modelName) {
   } catch (e) {}
 }
 
-function loadCachedGeminiModelsList() {
+function loadCachedGeminiModelsList(allowExpired) {
   try {
     const raw = localStorage.getItem(GEMINI_MODELS_LIST_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.models) || !parsed.models.length) return null;
-    if (!parsed.ts || (Date.now() - Number(parsed.ts)) > GEMINI_MODELS_CACHE_TTL_MS) return null;
+    if (!allowExpired && (!parsed.ts || (Date.now() - Number(parsed.ts)) > GEMINI_MODELS_CACHE_TTL_MS)) {
+      return null;
+    }
     return parsed.models;
   } catch (e) {
     return null;
@@ -2195,7 +2204,7 @@ function extractAndParseGeminiJSON(rawText) {
   throw new Error('KI-Antwort konnte nicht als JSON gelesen werden. Bitte nochmal probieren.');
 }
 
-async function fetchWithTimeout(url, options, timeoutMs) {
+async function fetchWithTimeout(url, options, timeoutMs, timeoutMsg) {
   const effectiveTimeout = Math.max(500, Number(timeoutMs) || GEMINI_TIMEOUT_MS);
   const controller = new AbortController();
   activeGeminiAbortController = controller;
@@ -2214,14 +2223,10 @@ async function fetchWithTimeout(url, options, timeoutMs) {
         abortErr.isUserAbort = true;
         throw abortErr;
       }
-      const timeoutErr = new Error('Zeitüberschreitung (25 Sek.) – bitte Verbindung prüfen und nochmal probieren.');
-      timeoutErr.isTimeout = true;
-      throw timeoutErr;
+      throw createGeminiTimeoutError(timeoutMsg);
     }
     if (timedOut) {
-      const timeoutErr = new Error('Zeitüberschreitung (25 Sek.) – bitte Verbindung prüfen und nochmal probieren.');
-      timeoutErr.isTimeout = true;
-      throw timeoutErr;
+      throw createGeminiTimeoutError(timeoutMsg);
     }
     throw err;
   } finally {
@@ -2232,51 +2237,69 @@ async function fetchWithTimeout(url, options, timeoutMs) {
   }
 }
 
-async function resolveGeminiModels(apiKey, mode, deadline) {
+async function resolveGeminiModels(apiKey, mode) {
   const key = sanitizeApiKey(apiKey);
   if (!key) throw new Error('Kein gültiger Gemini API-Key hinterlegt.');
   const targetMode = mode === 'fast' ? 'fast' : 'quality';
 
-  let modelNames = loadCachedGeminiModelsList();
+  let modelNames = loadCachedGeminiModelsList(false);
   if (!modelNames) {
-    const remainingMs = deadline ? (deadline - Date.now()) : GEMINI_TIMEOUT_MS;
-    if (remainingMs <= 500) {
-      const timeoutErr = new Error('Zeitüberschreitung (25 Sek.) – bitte Verbindung prüfen und nochmal probieren.');
-      timeoutErr.isTimeout = true;
-      throw timeoutErr;
-    }
-    const res = await fetchWithTimeout(GEMINI_API_BASE + '/models', {
-      method: 'GET',
-      headers: {
-        'x-goog-api-key': key
+    try {
+      const res = await fetchWithTimeout(
+        GEMINI_API_BASE + '/models',
+        {
+          method: 'GET',
+          headers: {
+            'x-goog-api-key': key
+          }
+        },
+        GEMINI_MODELS_TIMEOUT_MS,
+        'Modell-Abfrage hat nach 10 Sek. nicht geantwortet.'
+      );
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => '');
+        if (res.status === 400 || res.status === 401 || res.status === 403) {
+          const authErr = new Error('Gemini API-Key ungültig oder ohne Berechtigung (HTTP ' + res.status + ').');
+          authErr.isAuthError = true;
+          throw authErr;
+        }
+        throw new Error('Modell-Abfrage fehlgeschlagen (Status ' + res.status + '): ' + errTxt.slice(0, 140));
       }
-    }, remainingMs);
-    if (!res.ok) {
-      const errTxt = await res.text().catch(() => '');
-      if (res.status === 400 || res.status === 401 || res.status === 403) {
-        throw new Error('Gemini API-Key ungültig oder ohne Berechtigung (HTTP ' + res.status + ').');
+
+      const data = await res.json();
+      const rawModels = Array.isArray(data.models) ? data.models : [];
+      const excludedTerms = ['tts', 'audio', 'image', 'live', 'embedding', 'robotics', 'computer-use'];
+
+      modelNames = rawModels
+        .filter(m => {
+          if (!m || typeof m.name !== 'string') return false;
+          const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+          if (!methods.includes('generateContent')) return false;
+          const lower = m.name.toLowerCase();
+          if (!lower.includes('gemini') || !lower.includes('flash')) return false;
+          if (excludedTerms.some(term => lower.includes(term))) return false;
+          return true;
+        })
+        .map(m => (m.name.startsWith('models/') ? m.name : ('models/' + m.name)));
+
+      if (modelNames.length) {
+        saveCachedGeminiModelsList(modelNames);
       }
-      throw new Error('Modell-Abfrage fehlgeschlagen (Status ' + res.status + '): ' + errTxt.slice(0, 140));
-    }
-
-    const data = await res.json();
-    const rawModels = Array.isArray(data.models) ? data.models : [];
-    const excludedTerms = ['tts', 'audio', 'image', 'live', 'embedding', 'robotics', 'computer-use'];
-
-    modelNames = rawModels
-      .filter(m => {
-        if (!m || typeof m.name !== 'string') return false;
-        const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
-        if (!methods.includes('generateContent')) return false;
-        const lower = m.name.toLowerCase();
-        if (!lower.includes('gemini') || !lower.includes('flash')) return false;
-        if (excludedTerms.some(term => lower.includes(term))) return false;
-        return true;
-      })
-      .map(m => (m.name.startsWith('models/') ? m.name : ('models/' + m.name)));
-
-    if (modelNames.length) {
-      saveCachedGeminiModelsList(modelNames);
+    } catch (err) {
+      if (geminiUserAborted || isGeminiAbortError(err) || (err && err.isAuthError)) {
+        throw err;
+      }
+      // Bei Timeout oder Netzwerkhänger auf bereits gecachte Modelle zurückfallen
+      const staleList = loadCachedGeminiModelsList(true);
+      const sessionCached = getCachedGeminiModel(targetMode)
+        || getCachedGeminiModel(targetMode === 'fast' ? 'quality' : 'fast');
+      if (staleList && staleList.length) {
+        modelNames = staleList;
+      } else if (sessionCached) {
+        modelNames = [sessionCached];
+      } else {
+        throw err;
+      }
     }
   }
 
@@ -2287,8 +2310,9 @@ async function resolveGeminiModels(apiKey, mode, deadline) {
     } else {
       if (a.isLite !== b.isLite) return a.isLite ? 1 : -1;
     }
-    if (b.version !== a.version) return b.version - a.version;
+    // Stabile Flash-Modelle vor Preview/Experimental bevorzugen (schneller & zuverlässiger ohne Qualitätsverlust)
     if (a.isUnstable !== b.isUnstable) return a.isUnstable ? 1 : -1;
+    if (b.version !== a.version) return b.version - a.version;
     return a.name.localeCompare(b.name);
   });
 
@@ -2323,15 +2347,17 @@ function clonePayloadWithoutThinkingConfig(payload) {
 
 async function postGeminiWithAutoModel(apiKey, payload, mode) {
   geminiUserAborted = false;
-  const deadline = Date.now() + GEMINI_TIMEOUT_MS;
   const key = sanitizeApiKey(apiKey);
   const targetMode = mode === 'fast' ? 'fast' : 'quality';
-  const models = await resolveGeminiModels(key, targetMode, deadline);
+
+  // Separates 10-Sekunden-Timeout für GET /models (verbraucht nicht das 45-Sekunden-Budget von generateContent)
+  const models = await resolveGeminiModels(key, targetMode);
 
   if (!models.length) {
     throw new Error('Kein passendes Gemini-Flash-Modell für diesen API-Key gefunden.');
   }
 
+  const deadline = Date.now() + GEMINI_TIMEOUT_MS;
   const retryableStatuses = [404, 429, 500, 503];
   let hadOverloadError = false;
   let lastStatus = 0;
@@ -2345,7 +2371,7 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
     }
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 800) {
-      throw new Error('Zeitüberschreitung (25 Sek.) – bitte Verbindung prüfen und nochmal probieren.');
+      throw createGeminiTimeoutError();
     }
 
     const modelName = models[i];
@@ -2355,9 +2381,7 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
     const sendRequest = async (bodyObj) => {
       const left = deadline - Date.now();
       if (left <= 500) {
-        const timeoutErr = new Error('Zeitüberschreitung (25 Sek.) – bitte Verbindung prüfen und nochmal probieren.');
-        timeoutErr.isTimeout = true;
-        throw timeoutErr;
+        throw createGeminiTimeoutError();
       }
       return await fetchWithTimeout(endpoint, {
         method: 'POST',

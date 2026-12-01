@@ -16,6 +16,7 @@ let undoTimer = null;
 let aiChefFeedback = null;
 let activeAIContext = null; // 'chef' | 'receipt' | null
 let loadingOverlayTimer = null;
+let loadingOverlaySecondsTimer = null;
 let lastLoadingQuoteIdx = -1;
 let recipePickerContext = null; // { dayKey, slotId, slotLabel, dayLabel }
 let savedRecipeFilterBeforePicker = null;
@@ -57,6 +58,7 @@ function pickNextLoadingQuote() {
 function showAILoadingOverlay(statusText, contextType) {
   hideAILoadingOverlay();
   activeAIContext = contextType || null;
+  const startedAt = Date.now();
 
   const overlay = document.createElement('div');
   overlay.id = 'prepflow-ai-loading-overlay';
@@ -66,7 +68,10 @@ function showAILoadingOverlay(statusText, contextType) {
       <div class="flex justify-center">
         <div class="w-12 h-12 rounded-full border-4 border-brand-200 dark:border-brand-900 border-t-brand-600 dark:border-t-brand-400 animate-spin"></div>
       </div>
-      <div class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">${escHtml(statusText || '👨‍🍳 Rezept wird erstellt...')}</div>
+      <div class="space-y-1">
+        <div class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">${escHtml(statusText || '👨‍🍳 Rezept wird erstellt...')}</div>
+        <div id="ai-loading-elapsed" class="text-[11px] font-bold text-slate-400 dark:text-slate-500">⏱️ 0 Sek.</div>
+      </div>
       <div class="min-h-[76px] flex items-center justify-center px-2">
         <p id="ai-loading-quote-text" class="text-xs sm:text-sm italic leading-relaxed text-slate-600 dark:text-slate-300 transition-opacity duration-300">
           „${escHtml(pickNextLoadingQuote())}“
@@ -83,6 +88,13 @@ function showAILoadingOverlay(statusText, contextType) {
     </div>
   `;
   document.body.appendChild(overlay);
+
+  loadingOverlaySecondsTimer = setInterval(() => {
+    const tEl = document.getElementById('ai-loading-elapsed');
+    if (!tEl) return;
+    const secs = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+    tEl.textContent = '⏱️ ' + secs + ' Sek.';
+  }, 1000);
 
   loadingOverlayTimer = setInterval(() => {
     const qEl = document.getElementById('ai-loading-quote-text');
@@ -101,6 +113,10 @@ function hideAILoadingOverlay() {
   if (loadingOverlayTimer) {
     clearInterval(loadingOverlayTimer);
     loadingOverlayTimer = null;
+  }
+  if (loadingOverlaySecondsTimer) {
+    clearInterval(loadingOverlaySecondsTimer);
+    loadingOverlaySecondsTimer = null;
   }
   const existing = document.getElementById('prepflow-ai-loading-overlay');
   if (existing) existing.remove();
@@ -2738,19 +2754,24 @@ function createNewProfile(e) {
   showToast('👤 Profil "' + name + '" bereit!', 'success');
 }
 
+function buildSafeExportState() {
+  return { ...appState, apiKey: '' };
+}
+
 function exportDataJSON() {
-  const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+  const safeData = buildSafeExportState();
+  const blob = new Blob([JSON.stringify(safeData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = 'prepflow-backup-' + getTodayDateKey() + '.json';
   a.click();
   URL.revokeObjectURL(url);
-  showToast('Backup heruntergeladen!', 'success');
+  showToast('Backup heruntergeladen (ohne API-Key)!', 'success');
 }
 
 function copyDataJSON() {
-  copyTextToClipboard(JSON.stringify(appState), 'Backup-JSON kopiert! 📋');
+  copyTextToClipboard(JSON.stringify(buildSafeExportState()), 'Backup-JSON kopiert (ohne API-Key)! 📋');
 }
 
 function importDataJSON(e) {
