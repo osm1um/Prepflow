@@ -983,6 +983,12 @@
         "amount": 20,
         "unit": "ml",
         "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Limette",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
       }
     ],
     "steps": [
@@ -1084,7 +1090,6 @@
     "allergens": [
       "Soja",
       "Erdnüsse",
-      "Sesam",
       "Gluten"
     ],
     "kcal": 860,
@@ -1133,12 +1138,18 @@
         "amount": 25,
         "unit": "ml",
         "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Limette",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
       }
     ],
     "steps": [
       "Tempeh in Würfel schneiden, mit Sojasauce mischen und 14 Min. bei 195 °C im Airfryer knusprig backen.",
       "Jasminreis kochen, Edamame die letzten 4 Min. im Reiswasser mitgaren.",
-      "Aus Erdnussmus, Sojasauce, etwas warmem Wasser und Limette einen cremigen Dip rühren.",
+      "Aus Erdnussmus, Sojasauce, etwas warmem Wasser und Limettensaft einen cremigen Dip rühren.",
       "Alles mit Gurke und geraspelter Karotte als Bowl anrichten."
     ]
   },
@@ -1206,11 +1217,17 @@
         "amount": 60,
         "unit": "g",
         "dept": "Kühlregal"
+      },
+      {
+        "name": "Limette",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
       }
     ],
     "steps": [
       "Paprika würfeln und mit schwarzen Bohnen, Mais, Tomatenmark, Kreuzkümmel und geräuchertem Paprikapulver 6 Min. anbraten.",
-      "Avocado mit einer Gabel zerdrücken und mit Salz und Limette zu Guacamole verrühren.",
+      "Avocado mit einer Gabel zerdrücken und mit Salz und Limettensaft zu Guacamole verrühren.",
       "Wraps kurz erwärmen, mit Bohnenfüllung, Guacamole und Sojajoghurt füllen und fest einrollen."
     ]
   },
@@ -1277,6 +1294,12 @@
         "dept": "Obst & Gemüse"
       },
       {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
         "name": "Sesamöl",
         "amount": 10,
         "unit": "ml",
@@ -1285,7 +1308,7 @@
     ],
     "steps": [
       "Räuchertofu in Scheiben schneiden und in Sesamöl knusprig anbraten.",
-      "450 ml Wasser erhitzen, Misopaste, Erdnussmus, Knoblauch und Chili darin glatt rühren.",
+      "450 ml Wasser erhitzen, Misopaste, Erdnussmus, gehackten Knoblauch und Chili darin glatt rühren.",
       "Ramen-Nudeln und Pak Choi 4 Min. in der cremigen Brühe garen.",
       "In einer tiefen Schüssel mit krossem Tofu und Frühlingszwiebeln toppen."
     ]
@@ -1341,6 +1364,18 @@
         "amount": 2,
         "unit": "Stk",
         "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zitrone",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Gemüsebrühe",
+        "amount": 150,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
       },
       {
         "name": "Olivenöl",
@@ -1457,6 +1492,12 @@
       },
       {
         "name": "Avocado",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zitrone",
         "amount": 0.5,
         "unit": "Stk",
         "dept": "Obst & Gemüse"
@@ -1612,10 +1653,16 @@
         "amount": 1,
         "unit": "Stk",
         "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Gemüsebrühe",
+        "amount": 200,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
       }
     ],
     "steps": [
-      "Sojagranulat mit 180 ml heißer Gemüsebrühe und 1 EL Sojasauce 5 Min. einweichen.",
+      "Sojagranulat 5 Min. in 200 ml heißer Gemüsebrühe mit etwas geräuchertem Paprikapulver einweichen.",
       "Zwiebel, Paprika und eingeweichtes Granulat kräftig anbraten.",
       "Gehackte Tomaten, Bohnen, Mais, Kreuzkümmel und Chili zugeben und 20 Min. schmoren.",
       "Mit gekochtem Basmatireis servieren."
@@ -1681,6 +1728,12 @@
         "amount": 2,
         "unit": "Stk",
         "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
       }
     ],
     "steps": [
@@ -1741,9 +1794,15 @@
         "dept": "Trockenware & Konserven"
       },
       {
-        "name": "Ingwer & Knoblauch",
-        "amount": 15,
+        "name": "Ingwer (frisch)",
+        "amount": 10,
         "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 2,
+        "unit": "Stk",
         "dept": "Obst & Gemüse"
       }
     ],
@@ -1880,12 +1939,24 @@
         "amount": 15,
         "unit": "g",
         "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Speisestärke",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
       }
     ],
     "steps": [
-      "Tofu würfeln, mit 1 TL Speisestärke und etwas Öl wenden und 15 Min. bei 200 °C im Airfryer rösten.",
+      "Tofu würfeln, mit Speisestärke und etwas Öl wenden und 15 Min. bei 200 °C im Airfryer rösten.",
       "Jasminreis kochen und Brokkoli 5 Min. dämpfen.",
-      "Sojasauce, Ahornsirup, Knoblauch und Sesam kurz aufkochen und den krossen Tofu darin schwenken."
+      "Sojasauce, Ahornsirup, gehackten Knoblauch und Sesam kurz aufkochen und den krossen Tofu darin schwenken."
     ]
   },
   {
@@ -1959,7 +2030,7 @@
     "name": "High-Protein Linsen-Pesto-Pasta mit Räuchertofu",
     "category": "main",
     "diet": "vegan",
-    "timeBucket": "quick",
+    "timeBucket": "normal",
     "prepMinutes": 12,
     "cuisine": [
       "Pasta",
@@ -2061,6 +2132,12 @@
         "amount": 35,
         "unit": "g",
         "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Zitrone",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
       },
       {
         "name": "Olivenöl",
@@ -2261,6 +2338,18 @@
         "dept": "Obst & Gemüse"
       },
       {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Gemüsebrühe",
+        "amount": 250,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
         "name": "Olivenöl",
         "amount": 15,
         "unit": "ml",
@@ -2269,7 +2358,7 @@
     ],
     "steps": [
       "Sojaschnetzel 8 Min. in Gemüsebrühe einweichen, gut ausdrücken und mit Gyrosgewürz und Zwiebel in Öl kross braten.",
-      "Aus Sojajoghurt, geraspelter Gurke, Knoblauch und Salz schnelles Tzatziki rühren.",
+      "Aus Sojajoghurt, geraspelter Gurke, fein gehacktem Knoblauch und Salz schnelles Tzatziki rühren.",
       "Mit gekochtem Basmatireis servieren."
     ]
   },
@@ -2325,6 +2414,12 @@
         "amount": 80,
         "unit": "ml",
         "dept": "Kühlregal"
+      },
+      {
+        "name": "Gemüsebrühe",
+        "amount": 250,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
       },
       {
         "name": "Hefeflocken",
@@ -2400,10 +2495,10 @@
   },
   {
     "id": "r37",
-    "name": "Teriyaki-Linsen-Tofu-Stir-Fry mit Reisnudeln",
+    "name": "Teriyaki-Tofu-Wok mit Reisnudeln",
     "category": "main",
     "diet": "vegan",
-    "timeBucket": "quick",
+    "timeBucket": "normal",
     "prepMinutes": 15,
     "cuisine": [
       "Asiatisch",
@@ -2859,7 +2954,7 @@
         "dept": "Trockenware & Konserven"
       },
       {
-        "name": "Rosinen oder Cranberries",
+        "name": "Cranberries (getrocknet)",
         "amount": 30,
         "unit": "g",
         "dept": "Nüsse, Samen & Snacks"
@@ -2985,8 +3080,7 @@
     "budget": "sparsam",
     "allergens": [
       "Gluten",
-      "Erdnüsse",
-      "Soja"
+      "Erdnüsse"
     ],
     "kcal": 520,
     "protein": 26,
@@ -3021,6 +3115,442 @@
     "steps": [
       "Alle Zutaten mit 2 EL Wasser zu einer formbaren Masse verkneten.",
       "Zu 4–5 mundgerechten Kugeln rollen und kurz kühl stellen."
+    ]
+  },
+  {
+    "id": "r49",
+    "name": "Cremiges Reisflocken-Beeren-Porridge mit Erbsenprotein",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 7,
+    "cuisine": [
+      "Süß",
+      "Bowls"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Nüsse"
+    ],
+    "kcal": 700,
+    "protein": 38,
+    "carbs": 96,
+    "fat": 16,
+    "ingredients": [
+      {
+        "name": "Reisflocken",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Mandeldrink",
+        "amount": 250,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Erbsenprotein Vanille",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "TK-Beerenmix",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Kürbiskerne",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Banane",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Reisflocken mit Mandeldrink und 100 ml Wasser im Topf 3 Min. cremig aufkochen.",
+      "Vom Herd nehmen und Erbsenprotein klümpchenfrei unterrühren.",
+      "Mit warmen Beeren, Bananenscheiben und Kürbiskernen toppen."
+    ]
+  },
+  {
+    "id": "r50",
+    "name": "Kokos-Chia-Beeren-Bowl mit Hanfsamen & Banane",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 5,
+    "cuisine": [
+      "Süß",
+      "Bowls"
+    ],
+    "equipment": [],
+    "budget": "normal",
+    "allergens": [],
+    "kcal": 710,
+    "protein": 26,
+    "carbs": 48,
+    "fat": 45,
+    "ingredients": [
+      {
+        "name": "Chiasamen",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Kokosmilch",
+        "amount": 80,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Hanfsamen (geschält)",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Kürbiskerne",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "TK-Beerenmix",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Banane",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Chiasamen mit Kokosmilch und 120 ml Wasser glatt rühren und mindestens 30 Min. oder über Nacht quellen lassen.",
+      "Mit aufgetauten Beeren, Bananenscheiben, Hanfsamen und Kürbiskernen toppen."
+    ]
+  },
+  {
+    "id": "r51",
+    "name": "Herzhafte Kichererbsen-Quinoa-Frühstücksbowl mit Avocado",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 18,
+    "cuisine": [
+      "Herzhaft",
+      "Bowls",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [],
+    "kcal": 680,
+    "protein": 29,
+    "carbs": 72,
+    "fat": 30,
+    "ingredients": [
+      {
+        "name": "Quinoa",
+        "amount": 70,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Babyspinat",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Avocado",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Cherrytomaten",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Kürbiskerne",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Quinoa heiß abspülen und 14 Min. in leicht gesalzenem Wasser garen.",
+      "Kichererbsen und halbierte Cherrytomaten 4 Min. in Olivenöl mit Paprikapulver anbraten, Spinat kurz zusammenfallen lassen.",
+      "Alles warm in einer Schüssel anrichten und mit Avocado-Scheiben und Kürbiskernen toppen."
+    ]
+  },
+  {
+    "id": "r52",
+    "name": "Blitz-Kichererbsen-Curry mit Express-Basmatireis",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 8,
+    "cuisine": [
+      "Asiatisch",
+      "Currys"
+    ],
+    "equipment": [
+      "Herd",
+      "Mikrowelle"
+    ],
+    "budget": "sparsam",
+    "allergens": [],
+    "kcal": 850,
+    "protein": 30,
+    "carbs": 108,
+    "fat": 31,
+    "ingredients": [
+      {
+        "name": "Express-Basmatireis (Mikrowelle)",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 240,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kokosmilch",
+        "amount": 120,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Babyspinat",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Rote Currypaste",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Limette",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Rote Currypaste in einer Pfanne kurz anrösten, Kokosmilch und abgetropfte Kichererbsen zugeben und 5 Min. köcheln.",
+      "Express-Basmatireis 2 Min. in der Mikrowelle erwärmen.",
+      "Babyspinat ins Curry rühren, mit Limettensaft und Salz abschmecken und mit dem Reis servieren."
+    ]
+  },
+  {
+    "id": "r53",
+    "name": "5-Minuten Black-Bean-Guacamole-Wraps",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 7,
+    "cuisine": [
+      "Mexikanisch",
+      "Herzhaft"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 810,
+    "protein": 32,
+    "carbs": 106,
+    "fat": 23,
+    "ingredients": [
+      {
+        "name": "Vollkorn-Wraps",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Schwarze Bohnen (Dose)",
+        "amount": 240,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Mais (Dose)",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Avocado",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Rucola",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Limette",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Avocado mit einer Gabel zerdrücken und mit Limettensaft, Salz und Chiliflocken zu schneller Guacamole mischen.",
+      "Schwarze Bohnen und Mais abgießen und kurz abspülen.",
+      "Wraps mit Guacamole bestreichen, mit Bohnen, Mais und Rucola belegen und fest einrollen."
+    ]
+  },
+  {
+    "id": "r54",
+    "name": "Turbo-Gnocchi-Pesto-Pfanne mit weißen Bohnen",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 9,
+    "cuisine": [
+      "Pasta",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Nüsse"
+    ],
+    "kcal": 830,
+    "protein": 28,
+    "carbs": 113,
+    "fat": 24,
+    "ingredients": [
+      {
+        "name": "Gnocchi",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Weiße Bohnen (Dose)",
+        "amount": 160,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Veganes Pesto Rosso",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Babyspinat",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Cherrytomaten",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Gnocchi mit 2 EL Wasser oder etwas Öl 5 Min. in einer beschichteten Pfanne goldbraun braten.",
+      "Abgetropfte weiße Bohnen und halbierte Cherrytomaten 2 Min. mitbraten.",
+      "Pesto Rosso und Babyspinat untermischen, kurz durchschwenken und servieren."
+    ]
+  },
+  {
+    "id": "r55",
+    "name": "Knusprige Linsenwaffeln mit Avocado & Kürbiskernen",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 4,
+    "cuisine": [
+      "Herzhaft"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [],
+    "kcal": 435,
+    "protein": 20,
+    "carbs": 28,
+    "fat": 25,
+    "ingredients": [
+      {
+        "name": "Linsenwaffeln",
+        "amount": 5,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Avocado",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Cherrytomaten",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Kürbiskerne",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Avocado in Scheiben schneiden oder grob auf den Linsenwaffeln zerdrücken.",
+      "Mit Salz, Pfeffer, Kürbiskernen und halbierten Cherrytomaten toppen."
     ]
   }
 ]

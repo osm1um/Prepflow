@@ -1,6 +1,7 @@
 'use strict';
 
-const CACHE_NAME = 'prepflow-cache-v1.4';
+const CACHE_NAME = 'prepflow-cache-v1.5';
+
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -10,16 +11,60 @@ const APP_SHELL_ASSETS = [
   './manifest.json'
 ];
 
+const OPTIONAL_LOCAL_ASSETS = [
+  './icon-192.png',
+  './icon-512.png'
+];
+
+const EXTERNAL_PRECACHE_URLS = [
+  'https://cdn.tailwindcss.com',
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap'
+];
+
 const EXTERNAL_ASSET_HOSTS = [
   'cdn.tailwindcss.com',
   'fonts.googleapis.com',
   'fonts.gstatic.com'
 ];
 
+function isCacheableResponse(res) {
+  return !!(res && (res.ok || res.type === 'opaque'));
+}
+
+async function precacheOptionalAssets(cache) {
+  const localTasks = OPTIONAL_LOCAL_ASSETS.map(async (assetUrl) => {
+    try {
+      const res = await fetch(assetUrl, { cache: 'no-cache' });
+      if (res && res.ok) {
+        await cache.put(assetUrl, res.clone());
+      }
+    } catch (e) {
+      // Optionales Asset (z. B. PNG-Icons noch nicht im Repo) still ignorieren
+    }
+  });
+
+  const externalTasks = EXTERNAL_PRECACHE_URLS.map(async (assetUrl) => {
+    try {
+      const req = new Request(assetUrl, { mode: 'no-cors' });
+      const res = await fetch(req);
+      if (isCacheableResponse(res)) {
+        await cache.put(req, res.clone());
+      }
+    } catch (e) {
+      // Externer CDN-Fehler darf die PWA-Installation niemals blockieren
+    }
+  });
+
+  await Promise.all([...localTasks, ...externalTasks]);
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL_ASSETS))
+      .then(async (cache) => {
+        await cache.addAll(APP_SHELL_ASSETS);
+        await precacheOptionalAssets(cache);
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -36,23 +81,24 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-function isCacheableResponse(res) {
-  return !!(res && (res.ok || res.type === 'opaque'));
-}
-
-function handleCacheFirstWithRevalidate(req, fallbackToIndex) {
+function handleCacheFirstWithRevalidate(event, req, fallbackToIndex) {
   return caches.match(req).then((cached) => {
     const networkFetch = fetch(req)
       .then((networkRes) => {
         if (isCacheableResponse(networkRes)) {
           const resClone = networkRes.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
+          return caches.open(CACHE_NAME)
+            .then((cache) => cache.put(req, resClone))
+            .then(() => networkRes);
         }
         return networkRes;
       })
       .catch(() => null);
 
     if (cached) {
+      if (event && typeof event.waitUntil === 'function') {
+        event.waitUntil(networkFetch);
+      }
       return cached;
     }
 
@@ -83,12 +129,12 @@ self.addEventListener('fetch', (event) => {
 
   // Eigene Origin (App-Shell & recipes.json) Cache-First + stilles Update
   if (url.origin === self.location.origin) {
-    event.respondWith(handleCacheFirstWithRevalidate(req, true));
+    event.respondWith(handleCacheFirstWithRevalidate(event, req, true));
     return;
   }
 
   // Externe Design-Assets (Tailwind CDN & Google Fonts) für echten Offline-Modus cachen
   if (EXTERNAL_ASSET_HOSTS.includes(url.hostname)) {
-    event.respondWith(handleCacheFirstWithRevalidate(req, false));
+    event.respondWith(handleCacheFirstWithRevalidate(event, req, false));
   }
 });

@@ -14,9 +14,11 @@ let wakeLockSentinel = null;
 let undoSnapshot = null;
 let undoTimer = null;
 let aiChefFeedback = null;
+let activeAIContext = null; // 'chef' | 'receipt' | null
 let loadingOverlayTimer = null;
 let lastLoadingQuoteIdx = -1;
 let recipePickerContext = null; // { dayKey, slotId, slotLabel, dayLabel }
+let savedRecipeFilterBeforePicker = null;
 let planModalState = { recipeId: null, dayKey: 'mon' };
 let activeModalRecipe = {
   id: null,
@@ -37,7 +39,7 @@ function escJsAttr(str) {
 }
 
 /*************************************************************************
- * 2. KI-LADE-OVERLAY MIT ETHISCHEN SPRÜCHEN & ABBRECHEN-BUTTON
+ * 2. KI-LADE-OVERLAY MIT ETHISCHEN SPRÜCHEN & SAUBEREM ABBRECHEN
  *************************************************************************/
 function pickNextLoadingQuote() {
   const list = (typeof LOADING_QUOTES !== 'undefined' && Array.isArray(LOADING_QUOTES) && LOADING_QUOTES.length)
@@ -52,8 +54,9 @@ function pickNextLoadingQuote() {
   return list[idx];
 }
 
-function showAILoadingOverlay(statusText) {
+function showAILoadingOverlay(statusText, contextType) {
   hideAILoadingOverlay();
+  activeAIContext = contextType || null;
 
   const overlay = document.createElement('div');
   overlay.id = 'prepflow-ai-loading-overlay';
@@ -104,11 +107,24 @@ function hideAILoadingOverlay() {
 }
 
 function cancelActiveAIRequest() {
+  const ctx = activeAIContext;
+  activeAIContext = null;
   if (typeof abortActiveGeminiRequest === 'function') {
     abortActiveGeminiRequest();
   }
   hideAILoadingOverlay();
-  setAIChefFeedback('error', '⏹️ KI-Anfrage wurde abgebrochen.');
+
+  if (ctx === 'chef') {
+    setAIChefFeedback('error', '⏹️ KI-Anfrage wurde abgebrochen.');
+  } else if (ctx === 'receipt') {
+    const statusEl = document.getElementById('receipt-scan-status');
+    const resultsEl = document.getElementById('receipt-scan-results');
+    if (statusEl) statusEl.classList.add('hidden');
+    if (resultsEl) {
+      resultsEl.classList.remove('hidden');
+      resultsEl.innerHTML = '<div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs text-center text-slate-500">⏹️ Scan abgebrochen. Du kannst jederzeit ein neues Foto wählen.</div>';
+    }
+  }
   showToast('KI-Anfrage abgebrochen.', 'info');
 }
 
@@ -156,21 +172,22 @@ function triggerHaptic(ms) {
 }
 
 /*************************************************************************
- * 4. UNDO-BALKEN (4 SEKUNDEN RÜCKGÄNGIG, INKL. BLACKLIST-RESTORE)
+ * 4. UNDO-BALKEN (6 SEKUNDEN RÜCKGÄNGIG, INKL. BLACKLIST & DAYMODES)
  *************************************************************************/
-function showUndoBar(label, prevWeekPlan, profileId, prevBlacklistedRecipes) {
+function showUndoBar(label, prevWeekPlan, profileId, prevBlacklistedRecipes, prevDayModes) {
   clearUndoBar();
   undoSnapshot = {
     profileId: profileId,
     weekPlan: prevWeekPlan,
-    blacklistedRecipes: Array.isArray(prevBlacklistedRecipes) ? prevBlacklistedRecipes : null
+    blacklistedRecipes: Array.isArray(prevBlacklistedRecipes) ? prevBlacklistedRecipes : null,
+    dayModes: (prevDayModes && typeof prevDayModes === 'object') ? prevDayModes : null
   };
 
   let bar = document.getElementById('prepflow-undo-bar');
   if (!bar) {
     bar = document.createElement('div');
     bar.id = 'prepflow-undo-bar';
-    bar.className = 'fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-md pointer-events-auto animate-in';
+    bar.className = 'fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-md pointer-events-auto animate-in';
     document.body.appendChild(bar);
   }
 
@@ -185,7 +202,7 @@ function showUndoBar(label, prevWeekPlan, profileId, prevBlacklistedRecipes) {
 
   undoTimer = setTimeout(() => {
     clearUndoBar();
-  }, 4000);
+  }, 6000);
 }
 
 function clearUndoBar() {
@@ -205,6 +222,9 @@ function performUndo() {
     targetProf.weekPlan = undoSnapshot.weekPlan;
     if (Array.isArray(undoSnapshot.blacklistedRecipes)) {
       targetProf.blacklistedRecipes = undoSnapshot.blacklistedRecipes;
+    }
+    if (undoSnapshot.dayModes && typeof undoSnapshot.dayModes === 'object') {
+      targetProf.dayModes = undoSnapshot.dayModes;
     }
     saveState();
     clearUndoBar();
@@ -231,10 +251,18 @@ function toggleTheme() {
   applyTheme();
 }
 
+function restoreRecipeFilterAfterPicker() {
+  if (savedRecipeFilterBeforePicker) {
+    appState.recipeFilter = { ...savedRecipeFilterBeforePicker };
+    savedRecipeFilterBeforePicker = null;
+  }
+}
+
 function switchTab(tab) {
   appState.activeTab = tab;
-  if (tab !== 'recipes') {
+  if (tab !== 'recipes' && recipePickerContext) {
     recipePickerContext = null;
+    restoreRecipeFilterAfterPicker();
   }
   clearArmedAction();
   saveState();
@@ -655,7 +683,7 @@ function renderMealCard(profile, dayKey, meal, idx) {
         <button type="button" onclick="toggleFavorite('${safeId}')" title="Als Favorit merken" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
           isFav ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border-rose-300 dark:border-rose-800' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
         }">${isFav ? '❤️' : '🤍'}</button>
-        <button type="button" onclick="blockRecipe('${safeId}', '${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-500 hover:text-red-600 min-h-[34px]" title="Nie wieder vorschlagen">🚫</button>
+        <button type="button" onclick="blockRecipe('${safeId}', '${dayKey}', ${idx})" class="ml-auto px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-500 hover:text-red-600 min-h-[34px]" title="Nie wieder vorschlagen">🚫</button>
       </div>
     </article>
   `;
@@ -780,6 +808,21 @@ function renderBoosterCard(profile) {
  *************************************************************************/
 function startRecipePickerForSlot(dayKey, slotId, slotLabel) {
   const dayObj = DAYS.find(d => d.key === dayKey) || DAYS[0];
+  const slotDef = MEAL_SLOT_DEFS.find(s => s.id === slotId);
+
+  if (!savedRecipeFilterBeforePicker) {
+    savedRecipeFilterBeforePicker = { ...(appState.recipeFilter || { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false }) };
+  }
+
+  appState.recipeFilter = {
+    search: '',
+    category: (slotDef && slotDef.category) ? slotDef.category : 'all',
+    cuisine: 'all',
+    time: 'all',
+    favOnly: false,
+    pantryReadyOnly: false
+  };
+
   recipePickerContext = {
     dayKey: dayKey,
     slotId: slotId,
@@ -796,6 +839,7 @@ function startRecipePickerForSlot(dayKey, slotId, slotLabel) {
 function cancelRecipePickerMode() {
   const targetDay = recipePickerContext ? recipePickerContext.dayKey : appState.selectedDay;
   recipePickerContext = null;
+  restoreRecipeFilterAfterPicker();
   appState.activeTab = 'planner';
   if (targetDay) appState.selectedDay = targetDay;
   saveState();
@@ -830,6 +874,7 @@ function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy) {
 
   const ctx = { ...recipePickerContext };
   const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
+  const prevModes = JSON.parse(JSON.stringify(profile.dayModes || {}));
   const res = assignRecipeToWeekSlot(profile, ctx.dayKey, ctx.slotId, recipeId);
   if (!res.ok) {
     showToast(res.reason || 'Konnte nicht übernommen werden.', 'error');
@@ -837,12 +882,13 @@ function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy) {
   }
 
   recipePickerContext = null;
+  restoreRecipeFilterAfterPicker();
   appState.activeTab = 'planner';
   appState.selectedDay = ctx.dayKey;
   appState.showAllDays = false;
   saveState();
   renderApp(true);
-  showUndoBar('Am ' + res.dayLabel + ' (' + res.slotLabel + ') eingeplant', prevPlan, profile.id);
+  showUndoBar('Am ' + res.dayLabel + ' (' + res.slotLabel + ') eingeplant', prevPlan, profile.id, null, prevModes);
 }
 
 function openPlanRecipeModal(recipeId) {
@@ -851,6 +897,10 @@ function openPlanRecipeModal(recipeId) {
     showToast('Bitte leg zuerst ein Profil an, um Rezepte einzuplanen.', 'info');
     openNewProfileModal();
     return;
+  }
+  if (recipePickerContext) {
+    recipePickerContext = null;
+    restoreRecipeFilterAfterPicker();
   }
   const r = getRecipeById(recipeId);
   if (!r) return;
@@ -934,6 +984,7 @@ function confirmPlanRecipeToSlot(dayKey, slotId) {
   const profile = getActiveProfile();
   if (!profile) return;
   const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
+  const prevModes = JSON.parse(JSON.stringify(profile.dayModes || {}));
   const res = assignRecipeToWeekSlot(profile, dayKey, slotId, planModalState.recipeId);
   if (!res.ok) {
     showToast(res.reason || 'Fehler beim Einplanen.', 'error');
@@ -942,7 +993,7 @@ function confirmPlanRecipeToSlot(dayKey, slotId) {
   saveState();
   closeModal();
   renderApp(true);
-  showUndoBar('Am ' + res.dayLabel + ' (' + res.slotLabel + ') eingeplant', prevPlan, profile.id);
+  showUndoBar('Am ' + res.dayLabel + ' (' + res.slotLabel + ') eingeplant', prevPlan, profile.id, null, prevModes);
 }
 
 /*************************************************************************
@@ -1198,6 +1249,7 @@ function blockRecipe(recipeId, dayKey, mealIdx) {
     const swapped = swapMealOnProfile(profile, dayKey, mealIdx, undefined, false);
     if (!swapped && profile.weekPlan[dayKey]) {
       profile.weekPlan[dayKey].splice(mealIdx, 1);
+      syncMealPrepAfterDayChange(profile, dayKey);
     }
   }
   saveState();
@@ -1474,7 +1526,7 @@ function renderRecipesTab(profile, skipAnim) {
   return `
     <div class="space-y-4 ${skipAnim ? '' : 'animate-in'}">
       ${picker ? `
-        <div class="sticky top-[68px] z-20 p-3.5 rounded-2xl bg-brand-600 text-white shadow-lg flex items-center justify-between gap-2">
+        <div class="sticky top-[68px] md:top-[120px] z-20 p-3.5 rounded-2xl bg-brand-600 text-white shadow-lg flex items-center justify-between gap-2">
           <div class="min-w-0">
             <div class="text-xs sm:text-sm font-extrabold truncate">🎯 Gericht wählen für ${escHtml(picker.dayLabel)} · ${escHtml(picker.slotLabel)}</div>
             <div class="text-[11px] text-brand-100">Suche &amp; Filter nutzen und dann auf „Übernehmen“ tippen.</div>
@@ -1579,7 +1631,7 @@ function buildRecipeGridHtml(profile) {
       <article class="rounded-2xl p-3.5 border shadow-sm flex flex-col justify-between gap-2.5 transition ${cardBorderClass}">
         <div class="cursor-pointer space-y-1.5" onclick="openRecipeModal('${safeId}', 1, false)">
           <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400 font-bold">
-            <span>⏱️ ${r.prepMinutes} Min • ${(r.cuisine || []).slice(0, 2).join(', ')}</span>
+            <span>⏱️ ${r.prepMinutes} Min • ${escHtml((r.cuisine || []).slice(0, 2).join(', '))}</span>
             ${r.isAI ? '<span class="text-purple-600">✨ KI</span>' : (r.isCustom ? '<span class="text-brand-600">👤 Eigen</span>' : '')}
           </div>
           <h3 class="text-sm font-extrabold leading-snug break-words">${escHtml(r.name)}</h3>
@@ -1644,7 +1696,7 @@ function renderRecipeDatabaseView(profile) {
           </select>
           <select onchange="updateRecipeFilter('cuisine', this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
             <option value="all" ${f.cuisine === 'all' ? 'selected' : ''}>Alle Küchen</option>
-            ${CUISINES.map(c => `<option value="${c}" ${f.cuisine === c ? 'selected' : ''}>${c}</option>`).join('')}
+            ${CUISINES.map(c => `<option value="${escHtml(c)}" ${f.cuisine === c ? 'selected' : ''}>${escHtml(c)}</option>`).join('')}
           </select>
           <select onchange="updateRecipeFilter('time', this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
             <option value="all" ${f.time === 'all' ? 'selected' : ''}>Alle Zeiten</option>
@@ -1763,7 +1815,7 @@ async function handleAIGeneration(btnId, prompt, sys) {
     btn.textContent = '👨‍🍳 Rezept wird erstellt...';
   }
   setAIChefFeedback('loading', '👨‍🍳 Rezept wird erstellt...');
-  showAILoadingOverlay('👨‍🍳 Rezept wird erstellt...');
+  showAILoadingOverlay('👨‍🍳 Rezept wird erstellt...', 'chef');
 
   try {
     const rec = await callGeminiRecipeAPI(prompt, sys);
@@ -1777,10 +1829,14 @@ async function handleAIGeneration(btnId, prompt, sys) {
     openRecipeModal(rec.id, 1, false);
   } catch (err) {
     hideAILoadingOverlay();
+    if (typeof isGeminiAbortError === 'function' && isGeminiAbortError(err)) {
+      return;
+    }
     const errMsg = (err && err.message) ? err.message : 'Unbekannter KI-Fehler.';
     setAIChefFeedback('error', '⚠️ ' + errMsg);
     showToast('KI-Fehler: ' + errMsg, 'error');
   } finally {
+    activeAIContext = null;
     hideAILoadingOverlay();
     if (btn) {
       btn.disabled = false;
@@ -1846,14 +1902,14 @@ function renderCustomRecipeFormView() {
           <label class="text-xs font-bold text-slate-500">Zeit (Min)</label>
           <input id="cr-time" type="number" min="1" max="180" value="20" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
         </div>
-        <div>
+        <div class="col-span-2 sm:col-span-1">
           <label class="text-xs font-bold text-slate-500">Küche</label>
           <select id="cr-cuisine" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
-            ${CUISINES.map(c => `<option value="${c}">${c}</option>`).join('')}
+            ${CUISINES.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('')}
           </select>
         </div>
       </div>
-      <div class="grid grid-cols-4 gap-2">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div><label class="text-[11px] font-bold text-slate-500">kcal</label><input id="cr-kcal" type="number" min="50" value="750" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" /></div>
         <div><label class="text-[11px] font-bold text-slate-500">Protein (g)</label><input id="cr-prot" type="number" min="0" value="38" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" /></div>
         <div><label class="text-[11px] font-bold text-slate-500">Carbs (g)</label><input id="cr-carbs" type="number" min="0" value="85" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" /></div>
@@ -2111,7 +2167,7 @@ function renderProfileSettingsView(profile) {
               const active = (profile.cuisines || []).includes(c);
               return `<button type="button" onclick="toggleProfileArrayItem('cuisines', '${escJsAttr(c)}', false)" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                 active ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-              }">${c}</button>`;
+              }">${escHtml(c)}</button>`;
             }).join('')}
           </div>
         </div>
@@ -2166,7 +2222,7 @@ function renderProfileSettingsView(profile) {
                   const active = (profile.allergies || []).includes(a);
                   return `<button type="button" onclick="toggleProfileArrayItem('allergies', '${escJsAttr(a)}', true)" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${
                     active ? 'bg-red-600 text-white border-red-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
-                  }">${a}</button>`;
+                  }">${escHtml(a)}</button>`;
                 }).join('')}
               </div>
             </div>
@@ -2184,7 +2240,7 @@ function renderProfileSettingsView(profile) {
                   const active = (profile.equipment || []).includes(eq);
                   return `<button type="button" onclick="toggleProfileArrayItem('equipment', '${escJsAttr(eq)}', false)" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${
                     active ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
-                  }">${eq}</button>`;
+                  }">${escHtml(eq)}</button>`;
                 }).join('')}
               </div>
             </div>
@@ -2488,6 +2544,7 @@ function handleTwoClickAction(actionType, btnEl, extraParam) {
     showToast('📅 Wochenplan & Einkaufs-Häkchen komplett geleert.', 'success');
   } else if (actionType === 'factory') {
     recipePickerContext = null;
+    savedRecipeFilterBeforePicker = null;
     aiChefFeedback = null;
     clearUndoBar();
     closeModal();
@@ -2842,24 +2899,28 @@ function compressImageToBase64(file) {
 }
 
 async function handleReceiptImageSelect(e) {
-  const file = e.target.files && e.target.files[0];
+  const inputEl = e && e.target ? e.target : null;
+  const file = inputEl && inputEl.files && inputEl.files[0];
   if (!file) return;
   const statusEl = document.getElementById('receipt-scan-status');
   const resultsEl = document.getElementById('receipt-scan-results');
   if (statusEl) statusEl.classList.remove('hidden');
   if (resultsEl) resultsEl.classList.add('hidden');
-  showAILoadingOverlay('⏳ Bon wird ausgelesen...');
+  showAILoadingOverlay('⏳ Bon wird ausgelesen...', 'receipt');
 
   try {
     const { base64, mimeType } = await compressImageToBase64(file);
     const items = await callGeminiReceiptScannerAPI(base64, mimeType);
     hideAILoadingOverlay();
-    scannedReceiptItems = items.map((it, idx) => ({
-      idx: idx,
-      name: String(it.name || '').trim(),
-      dept: DEPARTMENTS.includes(it.dept) ? it.dept : 'Trockenware & Konserven',
-      selected: true
-    })).filter(it => it.name);
+
+    scannedReceiptItems = (Array.isArray(items) ? items : [])
+      .filter(it => it && String(it.name || '').trim().length > 0)
+      .map((it, idx) => ({
+        idx: idx,
+        name: String(it.name).trim(),
+        dept: DEPARTMENTS.includes(it.dept) ? it.dept : 'Trockenware & Konserven',
+        selected: true
+      }));
 
     if (statusEl) statusEl.classList.add('hidden');
     if (!resultsEl) return;
@@ -2876,7 +2937,7 @@ async function handleReceiptImageSelect(e) {
         ${scannedReceiptItems.map(it => `
           <label class="flex items-center justify-between gap-2 py-2.5 cursor-pointer select-none">
             <div class="flex items-center gap-2.5 min-w-0">
-              <input type="checkbox" checked onchange="scannedReceiptItems[${it.idx}].selected=this.checked" class="w-4 h-4 rounded accent-brand-600 shrink-0" />
+              <input type="checkbox" checked onchange="if(scannedReceiptItems[${it.idx}]) scannedReceiptItems[${it.idx}].selected=this.checked" class="w-4 h-4 rounded accent-brand-600 shrink-0" />
               <span class="text-sm font-bold truncate">${escHtml(it.name)}</span>
             </div>
             <span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 shrink-0">${escHtml(it.dept)}</span>
@@ -2889,6 +2950,9 @@ async function handleReceiptImageSelect(e) {
     `;
   } catch (err) {
     hideAILoadingOverlay();
+    if (typeof isGeminiAbortError === 'function' && isGeminiAbortError(err)) {
+      return;
+    }
     const errMsg = (err && err.message) ? err.message : 'Unbekannter Scanner-Fehler.';
     if (statusEl) statusEl.classList.add('hidden');
     if (resultsEl) {
@@ -2897,7 +2961,9 @@ async function handleReceiptImageSelect(e) {
     }
     showToast('Scanner-Fehler: ' + errMsg, 'error');
   } finally {
+    activeAIContext = null;
     hideAILoadingOverlay();
+    if (inputEl) inputEl.value = '';
   }
 }
 
@@ -2928,7 +2994,7 @@ function applyScannedPantryItems() {
 }
 
 /*************************************************************************
- * 15. MODALS (KOCHANSICHT MIT ALLERGIE-HINWEIS, 🛒 & 📅 EINPLANEN)
+ * 15. MODALS (KOCHANSICHT MIT ALLERGIE-HINWEIS, 🛒 & PICKER-INTEGRATION)
  *************************************************************************/
 function openModal(html) {
   const bd = document.getElementById('modal-backdrop');
@@ -2973,16 +3039,21 @@ function renderRecipeModalContent() {
   const ings = getScaledIngredients(r, m);
   const allergenConflicts = profile ? getRecipeAllergenConflicts(r, profile) : [];
   const safeId = escJsAttr(r.id);
+  const picker = profile ? recipePickerContext : null;
 
   openModal(`
     <div class="p-5 space-y-4">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <div class="text-[11px] font-bold text-brand-600 dark:text-brand-400">⏱️ ${r.prepMinutes} Min • ${(r.cuisine || []).join(', ')}</div>
+          <div class="text-[11px] font-bold text-brand-600 dark:text-brand-400">⏱️ ${r.prepMinutes} Min • ${escHtml((r.cuisine || []).join(', '))}</div>
           <h2 class="text-lg font-extrabold leading-snug mt-0.5 break-words">${escHtml(r.name)}</h2>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="openPlanRecipeModal('${safeId}')" class="px-2.5 h-9 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold">📅 Einplanen</button>
+          ${picker ? `
+            <button type="button" onclick="closeModal(); applyPickedRecipeToSlot('${safeId}', false)" class="px-2.5 h-9 rounded-xl ${allergenConflicts.length ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-600 hover:bg-brand-700'} text-white text-xs font-extrabold">✅ Übernehmen</button>
+          ` : `
+            <button type="button" onclick="openPlanRecipeModal('${safeId}')" class="px-2.5 h-9 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold">📅 Einplanen</button>
+          `}
           <button type="button" onclick="toggleFavorite('${safeId}'); renderRecipeModalContent();" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">${isFav ? '❤️' : '🤍'}</button>
           <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
         </div>
@@ -3112,23 +3183,39 @@ function openProfileSwitcherModal() {
 /*************************************************************************
  * 16. UTILITIES (CLIPBOARD, TOASTS) & APP-START
  *************************************************************************/
-function copyTextToClipboard(text, successMsg) {
+function fallbackExecCommandCopy(text) {
   try {
     const ta = document.createElement('textarea');
     ta.value = text;
+    ta.setAttribute('readonly', '');
     ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
     ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
-    document.execCommand('copy');
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
     document.body.removeChild(ta);
-    showToast(successMsg, 'success');
+    return !!ok;
   } catch (e) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'success')).catch(() => showToast('Kopieren fehlgeschlagen.', 'error'));
-    } else {
-      showToast('Kopieren fehlgeschlagen.', 'error');
-    }
+    return false;
+  }
+}
+
+function copyTextToClipboard(text, successMsg) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(text)
+      .then(() => showToast(successMsg, 'success'))
+      .catch(() => {
+        if (fallbackExecCommandCopy(text)) showToast(successMsg, 'success');
+        else showToast('Kopieren fehlgeschlagen – bitte manuell markieren.', 'error');
+      });
+    return;
+  }
+  if (fallbackExecCommandCopy(text)) {
+    showToast(successMsg, 'success');
+  } else {
+    showToast('Kopieren fehlgeschlagen – bitte manuell markieren.', 'error');
   }
 }
 

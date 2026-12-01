@@ -9,7 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="PrepFlow" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link id="pwa-manifest-link" rel="manifest" href="./manifest.json" />
-  <link id="pwa-apple-icon" rel="apple-touch-icon" href="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20192%20192%22%3E%3Crect%20width%3D%22192%22%20height%3D%22192%22%20rx%3D%2244%22%20fill%3D%22%23059669%22%2F%3E%3Ctext%20x%3D%2296%22%20y%3D%22124%22%20font-size%3D%2296%22%20text-anchor%3D%22middle%22%3E%F0%9F%A5%97%3C%2Ftext%3E%3C%2Fsvg%3E" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <title>PrepFlow – Smarter Essens- &amp; Einkaufsplaner</title>
 
   <!-- Tailwind CSS -->
@@ -34,6 +35,7 @@
               700: '#047857',
               800: '#065f46',
               900: '#064e3b',
+              950: '#022c22',
             }
           }
         }
@@ -138,7 +140,7 @@
       <button onclick="switchTab('shopping')" data-tab="shopping" class="tab-btn-mobile relative flex flex-col items-center justify-center gap-0.5 rounded-xl transition min-w-0">
         <span class="text-xl leading-none">🛒</span>
         <span class="text-[11px] font-semibold truncate">Einkauf</span>
-        <span id="mobile-shop-badge" class="absolute top-1.5 right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        <span id="mobile-shop-badge" class="absolute top-1.5 right-[calc(50%-22px)] min-w-[18px] h-[18px] px-1 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
       </button>
       <button onclick="switchTab('recipes')" data-tab="recipes" class="tab-btn-mobile flex flex-col items-center justify-center gap-0.5 rounded-xl transition min-w-0">
         <span class="text-xl leading-none">✨</span>

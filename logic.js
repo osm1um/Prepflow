@@ -3,7 +3,7 @@
 /*************************************************************************
  * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v1.4';
+const APP_VERSION = 'PrepFlow v1.5';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
@@ -14,6 +14,14 @@ const GEMINI_MODEL_CACHE_KEY_PREFIX = 'prepflow_gemini_working_model_v2_';
 const GEMINI_MODELS_LIST_CACHE_KEY = 'prepflow_gemini_models_list_v1';
 const GEMINI_MODELS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const GEMINI_TIMEOUT_MS = 25000;
+
+const FALLBACK_TO_EXTERNAL_ID_MAP = {
+  fb01: 'r01',
+  fb02: 'r21',
+  fb03: 'r15',
+  fb04: 'r24',
+  fb05: 'r39'
+};
 
 const LOADING_QUOTES = [
   'Es gibt kein Fleisch von glücklichen Tieren – nur von toten.',
@@ -81,6 +89,15 @@ const GLUTEN_FREE_INGREDIENT_EXCEPTIONS = [
   'sojamehl',
   'lupinenmehl',
   'kartoffelmehl'
+];
+
+const NUT_FALSE_POSITIVE_TERMS = [
+  'kokosnuss',
+  'muskatnuss',
+  'butternuss',
+  'erdnüsse',
+  'erdnuesse',
+  'erdnuss'
 ];
 
 const DAYS = [
@@ -189,6 +206,7 @@ const PACK_HINTS = {
   'Räuchertofu': { size: 200, unit: 'g', label: 'Packung (200g)' },
   'Tempeh': { size: 200, unit: 'g', label: 'Packung (200g)' },
   'Sojamilch': { size: 1000, unit: 'ml', label: 'Packung (1 L)' },
+  'Mandeldrink': { size: 1000, unit: 'ml', label: 'Packung (1 L)' },
   'Hafer-Cuisine': { size: 200, unit: 'ml', label: 'Packung (200ml)' },
   'Kokosmilch': { size: 400, unit: 'ml', label: 'Dose (400ml)' },
   'Kichererbsen (Dose)': { size: 240, unit: 'g', label: 'Dose (Abtropfg.)' },
@@ -210,7 +228,8 @@ const PACK_HINTS = {
   'Gnocchi': { size: 500, unit: 'g', label: 'Packung (500g)' },
   'Veganer Feta': { size: 150, unit: 'g', label: 'Packung (150g)' },
   'Veganer Reibekäse': { size: 150, unit: 'g', label: 'Beutel (150g)' },
-  'Sojaschnetzel (trocken)': { size: 200, unit: 'g', label: 'Beutel (200g)' }
+  'Sojaschnetzel (trocken)': { size: 200, unit: 'g', label: 'Beutel (200g)' },
+  'Express-Basmatireis (Mikrowelle)': { size: 250, unit: 'g', label: 'Beutel (250g)' }
 };
 
 const FALLBACK_RECIPES = [
@@ -278,7 +297,8 @@ const FALLBACK_RECIPES = [
       { name: 'Gehackte Tomaten', amount: 400, unit: 'g', dept: 'Trockenware & Konserven' },
       { name: 'Basmatireis', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' },
       { name: 'Zwiebel', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
-      { name: 'Paprika', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }
+      { name: 'Paprika', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+      { name: 'Gemüsebrühe', amount: 200, unit: 'ml', dept: 'Gewürze & Sonstiges' }
     ],
     steps: [
       'Sojagranulat 5 Min. in heißer Gemüsebrühe einweichen.',
@@ -287,18 +307,18 @@ const FALLBACK_RECIPES = [
     ]
   },
   {
-    id: 'fb05', name: 'Mass-Gainer Erdnuss-Bananen-Hafer-Shake', category: 'snack', diet: 'vegan',
+    id: 'fb05', name: 'High-Calorie Erdnuss-Banane-Mass-Shake', category: 'snack', diet: 'vegan',
     timeBucket: 'quick', prepMinutes: 3, cuisine: ['Süß'], equipment: ['Mixer'], budget: 'sparsam',
-    allergens: ['Gluten', 'Erdnüsse', 'Soja'], kcal: 760, protein: 42, carbs: 80, fat: 29,
+    allergens: ['Gluten', 'Erdnüsse', 'Soja'], kcal: 620, protein: 36, carbs: 62, fat: 24,
     ingredients: [
-      { name: 'Sojamilch', amount: 350, unit: 'ml', dept: 'Kühlregal' },
-      { name: 'Haferflocken', amount: 75, unit: 'g', dept: 'Trockenware & Konserven' },
-      { name: 'Veganes Proteinpulver Schoko', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
-      { name: 'Erdnussmus', amount: 35, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+      { name: 'Sojamilch', amount: 300, unit: 'ml', dept: 'Kühlregal' },
+      { name: 'Haferflocken', amount: 40, unit: 'g', dept: 'Trockenware & Konserven' },
+      { name: 'Veganes Proteinpulver Schoko', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
+      { name: 'Erdnussmus', amount: 30, unit: 'g', dept: 'Nüsse, Samen & Snacks' },
       { name: 'Banane', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }
     ],
     steps: [
-      'Alle Zutaten im Mixer 45 Sekunden fein pürieren und direkt genießen.'
+      'Alle Zutaten im Mixer 40 Sekunden fein pürieren und direkt genießen.'
     ]
   }
 ];
@@ -368,7 +388,7 @@ function escHtml(str) {
 }
 
 function sanitizeApiKey(raw) {
-  return String(raw == null ? '' : raw).replace(/[^\x20-\x7E]/g, '').trim();
+  return String(raw == null ? '' : raw).replace(/[^\x21-\x7E]/g, '').trim();
 }
 
 function getTodayDateKey() {
@@ -625,7 +645,7 @@ function createDefaultProfiles() {
       budget: 'normal',
       supermarket: 'REWE',
       dayModes: { mon: 'normal', tue: 'quick', wed: 'normal', thu: 'normal', fri: 'quick', sat: 'long', sun: 'long' },
-      favorites: ['r15', 'r01', 'fb03', 'fb01'],
+      favorites: ['r15', 'r01'],
       blacklistedRecipes: [],
       weekPlan: {},
       checkedShopping: {},
@@ -988,8 +1008,11 @@ function getAllRecipes(customOverride, externalOverride) {
   };
   addList(customOverride !== undefined ? customOverride : appState.customRecipes);
   const ext = externalOverride !== undefined ? externalOverride : externalRecipesList;
-  if (ext && ext.length > 0) addList(ext);
-  addList(FALLBACK_RECIPES);
+  if (ext && ext.length > 0) {
+    addList(ext);
+  } else {
+    addList(FALLBACK_RECIPES);
+  }
   return merged;
 }
 
@@ -998,11 +1021,54 @@ function getRecipeById(id, poolOverride) {
   return list.find(r => r.id === id) || null;
 }
 
+function migrateFallbackIdsInProfile(profile, pool) {
+  if (!profile || !pool || !pool.length) return false;
+  const poolIds = new Set(pool.map(r => r.id));
+  let changed = false;
+
+  const mapId = (id) => {
+    const mapped = FALLBACK_TO_EXTERNAL_ID_MAP[id];
+    return (mapped && poolIds.has(mapped)) ? mapped : id;
+  };
+
+  if (Array.isArray(profile.favorites)) {
+    const nextFavs = Array.from(new Set(profile.favorites.map(mapId)));
+    if (nextFavs.length !== profile.favorites.length || nextFavs.some((id, i) => id !== profile.favorites[i])) {
+      profile.favorites = nextFavs;
+      changed = true;
+    }
+  }
+  if (Array.isArray(profile.blacklistedRecipes)) {
+    const nextBl = Array.from(new Set(profile.blacklistedRecipes.map(mapId)));
+    if (nextBl.length !== profile.blacklistedRecipes.length || nextBl.some((id, i) => id !== profile.blacklistedRecipes[i])) {
+      profile.blacklistedRecipes = nextBl;
+      changed = true;
+    }
+  }
+  const plan = profile.weekPlan || {};
+  DAYS.forEach(d => {
+    const items = plan[d.key] || [];
+    items.forEach(m => {
+      if (m && m.recipeId) {
+        const nextId = mapId(m.recipeId);
+        if (nextId !== m.recipeId) {
+          m.recipeId = nextId;
+          changed = true;
+        }
+      }
+    });
+  });
+
+  return changed;
+}
+
 function repairWeekPlanForProfile(profile, pool, rebuildFallbackOnly) {
   if (!profile) return false;
+  let changed = migrateFallbackIdsInProfile(profile, pool);
   const fallbackIds = new Set(FALLBACK_RECIPES.map(r => r.id));
+  const externalMappedIds = new Set(Object.values(FALLBACK_TO_EXTERNAL_ID_MAP));
   const plan = profile.weekPlan || {};
-  let usesOnlyFallback = true;
+  let usesOnlyStarterSet = true;
   let hasAnyMeal = false;
   let hasInvalidId = false;
 
@@ -1011,15 +1077,15 @@ function repairWeekPlanForProfile(profile, pool, rebuildFallbackOnly) {
     items.forEach(m => {
       hasAnyMeal = true;
       if (!getRecipeById(m.recipeId, pool)) hasInvalidId = true;
-      if (!fallbackIds.has(m.recipeId)) usesOnlyFallback = false;
+      if (!fallbackIds.has(m.recipeId) && !externalMappedIds.has(m.recipeId)) usesOnlyStarterSet = false;
     });
   });
 
-  if (hasInvalidId || (rebuildFallbackOnly && hasAnyMeal && usesOnlyFallback && pool.length > FALLBACK_RECIPES.length)) {
+  if (hasInvalidId || (rebuildFallbackOnly && hasAnyMeal && usesOnlyStarterSet && pool.length > FALLBACK_RECIPES.length)) {
     profile.weekPlan = buildWeekPlanForProfile(profile, pool, false, true);
-    return true;
+    changed = true;
   }
-  return false;
+  return changed;
 }
 
 function repairAllProfilePlans(rebuildFallbackOnly) {
@@ -1203,10 +1269,6 @@ function getScaledIngredients(recipe, multiplier) {
   });
 }
 
-/**
- * Prüft ein Rezept sowohl über das allergens-Array als auch über die Zutatenliste
- * gegen alle ausgeschlossenen Allergene des Profils (auch für eigene & KI-Rezepte).
- */
 function getRecipeAllergenConflicts(recipe, profile) {
   if (!recipe || !profile) return [];
   const userAllergies = Array.isArray(profile.allergies) ? profile.allergies : [];
@@ -1231,12 +1293,16 @@ function getRecipeAllergenConflicts(recipe, profile) {
 
     const keywords = ALLERGEN_INGREDIENT_KEYWORDS[alLower] || [alLower];
     for (let i = 0; i < ingNamesLower.length; i++) {
-      const ingName = ingNamesLower[i];
+      let ingName = ingNamesLower[i];
       if (!ingName) continue;
       if (alLower === 'gluten' && GLUTEN_FREE_INGREDIENT_EXCEPTIONS.some(ex => ingName.includes(ex))) {
         continue;
       }
-      if (alLower === 'nüsse' && ingName.includes('erdnuss')) continue;
+      if (alLower === 'nüsse') {
+        NUT_FALSE_POSITIVE_TERMS.forEach(term => {
+          ingName = ingName.split(term).join(' ');
+        });
+      }
       if (keywords.some(kw => ingName.includes(kw))) {
         conflicts.add(al);
         break;
@@ -1247,10 +1313,6 @@ function getRecipeAllergenConflicts(recipe, profile) {
   return Array.from(conflicts);
 }
 
-/**
- * 100 % pflanzlich im Hintergrund:
- * `profile.diet` hat technisch KEINERLEI Filter-Effekt.
- */
 function isRecipeAllowed(recipe, profile) {
   if (!recipe) return false;
   if (!profile) return true;
@@ -1359,21 +1421,96 @@ function pickBestRecipe(pool, profile, category, timeMode, usedIds, excludeIds, 
   return scored[0] ? scored[0].recipe : null;
 }
 
+function findMatchingMealSlotIndex(meals, slotId, fallbackIdx) {
+  if (!Array.isArray(meals) || !meals.length) return -1;
+  if (slotId) {
+    const byId = meals.findIndex(m => m && m.slotId === slotId);
+    if (byId >= 0) return byId;
+  }
+  if (typeof fallbackIdx === 'number' && fallbackIdx >= 0 && fallbackIdx < meals.length) {
+    return fallbackIdx;
+  }
+  return -1;
+}
+
+function syncMealPrepInPlan(plan, dayModes) {
+  if (!plan || typeof plan !== 'object') return;
+  const modes = dayModes || {};
+
+  DAYS.forEach((d, idx) => {
+    const curMeals = Array.isArray(plan[d.key]) ? plan[d.key] : [];
+    const curMode = modes[d.key] || 'normal';
+
+    if (curMode === 'out') {
+      curMeals.forEach(m => {
+        if (!m) return;
+        m.isDoublePrep = false;
+        m.fromPrevDayPrep = false;
+      });
+      return;
+    }
+
+    const nextKey = idx < DAYS.length - 1 ? DAYS[idx + 1].key : null;
+    const nextMode = nextKey ? (modes[nextKey] || 'normal') : 'out';
+    const nextMeals = (nextKey && nextMode !== 'out' && Array.isArray(plan[nextKey])) ? plan[nextKey] : [];
+
+    const prevKey = idx > 0 ? DAYS[idx - 1].key : null;
+    const prevMode = prevKey ? (modes[prevKey] || 'normal') : 'out';
+    const prevMeals = (prevKey && prevMode !== 'out' && Array.isArray(plan[prevKey])) ? plan[prevKey] : [];
+
+    curMeals.forEach((m, i) => {
+      if (!m) return;
+      if (m.isOut) {
+        m.isDoublePrep = false;
+        m.fromPrevDayPrep = false;
+        return;
+      }
+      if (m.isDoublePrep) {
+        const nextIdx = findMatchingMealSlotIndex(nextMeals, m.slotId, i);
+        const nextMeal = nextIdx >= 0 ? nextMeals[nextIdx] : null;
+        if (!nextMeal || nextMeal.isOut || nextMeal.recipeId !== m.recipeId || !nextMeal.fromPrevDayPrep) {
+          m.isDoublePrep = false;
+        }
+      }
+      if (m.fromPrevDayPrep) {
+        const prevIdx = findMatchingMealSlotIndex(prevMeals, m.slotId, i);
+        const prevMeal = prevIdx >= 0 ? prevMeals[prevIdx] : null;
+        if (!prevMeal || prevMeal.isOut || prevMeal.recipeId !== m.recipeId || !prevMeal.isDoublePrep) {
+          m.fromPrevDayPrep = false;
+        }
+      }
+    });
+  });
+}
+
+function syncMealPrepAfterDayChange(profile, changedDayKey) {
+  if (!profile || !profile.weekPlan) return;
+  syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
+}
+
 function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, preserveLocked, usedWeekIds) {
   const pool = (recipePool && recipePool.length) ? recipePool : getAllRecipes();
   const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
-  if (mode === 'out') return [];
+  const existingMeals = (profile.weekPlan && Array.isArray(profile.weekPlan[dayKey])) ? profile.weekPlan[dayKey] : [];
+
+  if (mode === 'out') {
+    if (!preserveLocked) return [];
+    return existingMeals
+      .filter(m => m && m.isLocked && getRecipeById(m.recipeId, pool))
+      .map(m => ({ ...m, isDoublePrep: false, fromPrevDayPrep: false }));
+  }
 
   const slots = getNormalizedSlotsForProfile(profile);
   const effectiveKcal = getMensaDeductionInfo(profile).effectiveKcal;
-  const existingMeals = (profile.weekPlan && Array.isArray(profile.weekPlan[dayKey])) ? profile.weekPlan[dayKey] : [];
   const weekSet = usedWeekIds || new Set();
   const dayUsed = new Set();
 
   const lockedBySlotId = {};
   if (preserveLocked) {
     existingMeals.forEach(m => {
-      if (m && m.isLocked && m.slotId && getRecipeById(m.recipeId, pool)) {
+      if (!m || !m.isLocked || !m.slotId) return;
+      const lockedRec = getRecipeById(m.recipeId, pool);
+      if (lockedRec && isRecipeAllowed(lockedRec, profile)) {
         lockedBySlotId[m.slotId] = m;
         dayUsed.add(m.recipeId);
         weekSet.add(m.recipeId);
@@ -1384,7 +1521,14 @@ function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, pres
   const built = [];
   slots.forEach(slot => {
     if (preserveLocked && lockedBySlotId[slot.slotId]) {
-      const kept = { ...lockedBySlotId[slot.slotId], slotLabel: slot.slotLabel, share: slot.share };
+      const keptBase = lockedBySlotId[slot.slotId];
+      const keptRec = getRecipeById(keptBase.recipeId, pool);
+      const kept = {
+        ...keptBase,
+        slotLabel: slot.slotLabel,
+        share: slot.share,
+        multiplier: keptRec ? calcPortionMultiplier(keptRec, effectiveKcal * slot.share) : keptBase.multiplier
+      };
       built.push(kept);
       return;
     }
@@ -1419,12 +1563,17 @@ function buildWeekPlanForProfile(profile, recipePool, deterministic, preserveLoc
     plan[d.key] = buildDayPlanForProfile(profile, d.key, pool, deterministic, !!preserveLocked, usedWeekIds);
   });
 
+  syncMealPrepInPlan(plan, profile.dayModes);
   return plan;
 }
 
 function getDayMacros(profile, dayKey, poolOverride) {
+  if (!profile) return { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+  if (mode === 'out') return { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+
   const pool = poolOverride || getAllRecipes();
-  const meals = (profile && profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
   return meals.reduce((acc, m) => {
     if (m.isOut) return acc;
     const r = getRecipeById(m.recipeId, pool);
@@ -1524,35 +1673,6 @@ function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride)
   };
 }
 
-function findMatchingMealSlotIndex(meals, slotId, fallbackIdx) {
-  if (!Array.isArray(meals) || !meals.length) return -1;
-  if (slotId) {
-    const byId = meals.findIndex(m => m && m.slotId === slotId);
-    if (byId >= 0) return byId;
-  }
-  if (typeof fallbackIdx === 'number' && fallbackIdx >= 0 && fallbackIdx < meals.length) {
-    return fallbackIdx;
-  }
-  return -1;
-}
-
-function syncMealPrepAfterDayChange(profile, changedDayKey) {
-  const idx = DAYS.findIndex(d => d.key === changedDayKey);
-  if (idx > 0) {
-    const prevKey = DAYS[idx - 1].key;
-    const prevMeals = (profile.weekPlan && profile.weekPlan[prevKey]) || [];
-    const curMeals = (profile.weekPlan && profile.weekPlan[changedDayKey]) || [];
-    prevMeals.forEach((pm, i) => {
-      if (!pm || !pm.isDoublePrep) return;
-      const curIdx = findMatchingMealSlotIndex(curMeals, pm.slotId, i);
-      const curMeal = curIdx >= 0 ? curMeals[curIdx] : null;
-      if (!curMeal || curMeal.isOut || curMeal.recipeId !== pm.recipeId || !curMeal.fromPrevDayPrep) {
-        pm.isDoublePrep = false;
-      }
-    });
-  }
-}
-
 function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
   const dayIdx = DAYS.findIndex(d => d.key === dayKey);
   if (dayIdx < 0 || dayIdx >= DAYS.length - 1) return { ok: false, reason: 'Sonntag hat keinen Folgetag in dieser Woche.' };
@@ -1581,6 +1701,7 @@ function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
     nextMeals[nextSlotIdx].fromPrevDayPrep = false;
     swapMealOnProfile(profile, nextDayKey, nextSlotIdx, poolOverride, false);
   }
+  syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
   return { ok: true, active: turningOn, nextDayLabel: DAYS[dayIdx + 1].label };
 }
 
@@ -1673,16 +1794,42 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
   const checkedMap = (profile && profile.checkedShopping) || {};
   const totalsMap = new Map();
 
-  DAYS.forEach(d => {
+  DAYS.forEach((d, dayIdx) => {
     if (!allowedDayKeys.includes(d.key)) return;
     const mode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
     if (mode === 'out') return;
     const meals = (profile.weekPlan && profile.weekPlan[d.key]) || [];
-    meals.forEach(m => {
-      if (m.isOut) return;
+
+    const prevKey = dayIdx > 0 ? DAYS[dayIdx - 1].key : null;
+    const prevMode = prevKey ? ((profile.dayModes && profile.dayModes[prevKey]) || 'normal') : 'out';
+    const prevMeals = (prevKey && prevMode !== 'out' && profile.weekPlan && Array.isArray(profile.weekPlan[prevKey])) ? profile.weekPlan[prevKey] : [];
+
+    const nextKey = dayIdx < DAYS.length - 1 ? DAYS[dayIdx + 1].key : null;
+    const nextMode = nextKey ? ((profile.dayModes && profile.dayModes[nextKey]) || 'normal') : 'out';
+    const nextMeals = (nextKey && nextMode !== 'out' && profile.weekPlan && Array.isArray(profile.weekPlan[nextKey])) ? profile.weekPlan[nextKey] : [];
+
+    meals.forEach((m, mealIdx) => {
+      if (!m || m.isOut) return;
       const rec = getRecipeById(m.recipeId, pool);
       if (!rec) return;
-      const mult = Number(m.multiplier) || 1;
+
+      if (m.fromPrevDayPrep && prevKey && !allowedDayKeys.includes(prevKey)) {
+        const prevSlotIdx = findMatchingMealSlotIndex(prevMeals, m.slotId, mealIdx);
+        const prevMeal = prevSlotIdx >= 0 ? prevMeals[prevSlotIdx] : null;
+        if (prevMeal && !prevMeal.isOut && prevMeal.isDoublePrep && prevMeal.recipeId === m.recipeId) {
+          return;
+        }
+      }
+
+      let mult = Number(m.multiplier) || 1;
+      if (m.isDoublePrep && nextKey && !allowedDayKeys.includes(nextKey)) {
+        const nextSlotIdx = findMatchingMealSlotIndex(nextMeals, m.slotId, mealIdx);
+        const nextMeal = nextSlotIdx >= 0 ? nextMeals[nextSlotIdx] : null;
+        if (nextMeal && !nextMeal.isOut && nextMeal.fromPrevDayPrep && nextMeal.recipeId === m.recipeId) {
+          mult += (Number(nextMeal.multiplier) || mult);
+        }
+      }
+
       (rec.ingredients || []).forEach(ing => {
         if (!ing || !ing.name || isBasicIgnoredSpice(ing.name)) return;
         const norm = normalizeUnitAndAmount((Number(ing.amount) || 0) * mult, ing.unit);
@@ -1705,6 +1852,8 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
   const items = [];
   const deducted = [];
   const addedLowerNames = new Set();
+  const addedPantryIds = new Set();
+  const addedItemNames = [];
 
   totalsMap.forEach(entry => {
     const match = findPantryMatch(entry.name, pantry);
@@ -1721,6 +1870,9 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
     }
 
     addedLowerNames.add(entry.name.toLowerCase());
+    addedItemNames.push(entry.name);
+    if (match && match.id) addedPantryIds.add(match.id);
+
     items.push({
       key: entry.key,
       name: entry.name,
@@ -1741,8 +1893,12 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
     const isCheckedInCart = !!checkedMap[pKey];
     if (isCheckedInCart || p.status === 'low' || p.status === 'empty') {
       const lowName = String(p.name || '').trim().toLowerCase();
-      if (!addedLowerNames.has(lowName)) {
+      const alreadyCovered = addedPantryIds.has(p.id)
+        || addedLowerNames.has(lowName)
+        || addedItemNames.some(an => findPantryMatch(an, [p]) !== null);
+      if (!alreadyCovered) {
         addedLowerNames.add(lowName);
+        addedPantryIds.add(p.id);
         items.push({
           key: pKey,
           name: p.name,
@@ -1797,16 +1953,16 @@ function toggleShopItem(profile, key, pantryOverride, poolOverride, rangeOverrid
     const item = shopData.items.find(it => it.key === key);
     profile.checkedShopping[key] = true;
 
-    // Eigene Einkaufs-Artikel (z. B. Spülmittel, Klopapier) NICHT automatisch in den Lebensmittel-Vorrat schreiben
     if (item && item.name && !item.isCustom) {
       const match = findPantryMatch(item.name, pantry);
       if (match) {
+        const siblingMeta = Object.values(profile.shopSyncMeta).find(m => m && m.pantryId === match.id);
         profile.shopSyncMeta[key] = {
           name: item.name,
           dept: item.dept,
           pantryId: match.id,
-          prevStatus: match.status,
-          addedByShop: false
+          prevStatus: siblingMeta ? siblingMeta.prevStatus : match.status,
+          addedByShop: siblingMeta ? !!siblingMeta.addedByShop : false
         };
         match.status = 'full';
       } else {
@@ -1831,17 +1987,20 @@ function toggleShopItem(profile, key, pantryOverride, poolOverride, rangeOverrid
   } else {
     delete profile.checkedShopping[key];
     const meta = profile.shopSyncMeta[key];
-    if (meta) {
-      if (meta.addedByShop && meta.pantryId) {
-        const idx = pantry.findIndex(p => p.id === meta.pantryId);
-        if (idx >= 0) pantry.splice(idx, 1);
-      } else if (meta.pantryId) {
-        const existing = pantry.find(p => p.id === meta.pantryId);
-        if (existing && meta.prevStatus) {
-          existing.status = meta.prevStatus;
+    delete profile.shopSyncMeta[key];
+    if (meta && meta.pantryId) {
+      const stillReferenced = Object.values(profile.shopSyncMeta).some(m => m && m.pantryId === meta.pantryId);
+      if (!stillReferenced) {
+        if (meta.addedByShop) {
+          const idx = pantry.findIndex(p => p.id === meta.pantryId);
+          if (idx >= 0) pantry.splice(idx, 1);
+        } else {
+          const existing = pantry.find(p => p.id === meta.pantryId);
+          if (existing && meta.prevStatus) {
+            existing.status = meta.prevStatus;
+          }
         }
       }
-      delete profile.shopSyncMeta[key];
     }
     return { ok: true, checked: false, key: key };
   }
@@ -1852,11 +2011,13 @@ function completeShopping(profile, pantryOverride, poolOverride, rangeOverride) 
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
   const checkedMap = profile.checkedShopping || {};
   const syncMeta = profile.shopSyncMeta || {};
-  const shopData = buildShoppingList(profile, pantry, poolOverride, rangeOverride);
+  const allShopData = buildShoppingList(profile, pantry, poolOverride, 'all');
+  const seenKeys = new Set();
   let syncedCount = 0;
 
-  shopData.items.forEach(it => {
+  allShopData.items.forEach(it => {
     if (!checkedMap[it.key]) return;
+    seenKeys.add(it.key);
     if (it.isCustom) {
       profile.customShoppingItems = (profile.customShoppingItems || []).filter(c => c.id !== it.customId);
     } else {
@@ -1873,12 +2034,20 @@ function completeShopping(profile, pantryOverride, poolOverride, rangeOverride) 
       }
       syncedCount++;
     }
-    delete checkedMap[it.key];
-    delete syncMeta[it.key];
   });
 
-  profile.checkedShopping = checkedMap;
-  profile.shopSyncMeta = syncMeta;
+  Object.keys(checkedMap).forEach(k => {
+    if (!checkedMap[k] || seenKeys.has(k)) return;
+    const meta = syncMeta[k];
+    if (meta && meta.pantryId) {
+      const existing = pantry.find(p => p.id === meta.pantryId);
+      if (existing) existing.status = 'full';
+      syncedCount++;
+    }
+  });
+
+  profile.checkedShopping = {};
+  profile.shopSyncMeta = {};
   return { syncedCount };
 }
 
@@ -1901,7 +2070,7 @@ function computeSupplementStreak(mapOverride) {
 }
 
 /*************************************************************************
- * 6. GEMINI API INTEGRATION (TIMEOUT, ABBRUCH, 2.5-THINKING-BUDGET)
+ * 6. GEMINI API INTEGRATION (GLOBALES TIMEOUT-BUDGET, ABBRUCH, 2.5-FIX)
  *************************************************************************/
 function abortActiveGeminiRequest() {
   geminiUserAborted = true;
@@ -1911,6 +2080,10 @@ function abortActiveGeminiRequest() {
     } catch (e) {}
     activeGeminiAbortController = null;
   }
+}
+
+function isGeminiAbortError(err) {
+  return !!(err && (err.isUserAbort || err.message === 'KI-Anfrage abgebrochen.'));
 }
 
 function getCachedGeminiModel(mode) {
@@ -2023,20 +2196,32 @@ function extractAndParseGeminiJSON(rawText) {
 }
 
 async function fetchWithTimeout(url, options, timeoutMs) {
+  const effectiveTimeout = Math.max(500, Number(timeoutMs) || GEMINI_TIMEOUT_MS);
   const controller = new AbortController();
   activeGeminiAbortController = controller;
+  let timedOut = false;
   const timer = setTimeout(() => {
+    timedOut = true;
     try { controller.abort(); } catch (e) {}
-  }, timeoutMs || GEMINI_TIMEOUT_MS);
+  }, effectiveTimeout);
 
   try {
     return await fetch(url, { ...options, signal: controller.signal });
   } catch (err) {
     if (err && err.name === 'AbortError') {
       if (geminiUserAborted) {
-        throw new Error('KI-Anfrage abgebrochen.');
+        const abortErr = new Error('KI-Anfrage abgebrochen.');
+        abortErr.isUserAbort = true;
+        throw abortErr;
       }
-      throw new Error('Zeitüberschreitung (25 Sek.) – bitte Verbindung prüfen und nochmal probieren.');
+      const timeoutErr = new Error('Zeitüberschreitung (25 Sek.) – bitte Verbindung prüfen und nochmal probieren.');
+      timeoutErr.isTimeout = true;
+      throw timeoutErr;
+    }
+    if (timedOut) {
+      const timeoutErr = new Error('Zeitüberschreitung (25 Sek.) – bitte Verbindung prüfen und nochmal probieren.');
+      timeoutErr.isTimeout = true;
+      throw timeoutErr;
     }
     throw err;
   } finally {
@@ -2047,19 +2232,25 @@ async function fetchWithTimeout(url, options, timeoutMs) {
   }
 }
 
-async function resolveGeminiModels(apiKey, mode) {
+async function resolveGeminiModels(apiKey, mode, deadline) {
   const key = sanitizeApiKey(apiKey);
   if (!key) throw new Error('Kein gültiger Gemini API-Key hinterlegt.');
   const targetMode = mode === 'fast' ? 'fast' : 'quality';
 
   let modelNames = loadCachedGeminiModelsList();
   if (!modelNames) {
+    const remainingMs = deadline ? (deadline - Date.now()) : GEMINI_TIMEOUT_MS;
+    if (remainingMs <= 500) {
+      const timeoutErr = new Error('Zeitüberschreitung (25 Sek.) – bitte Verbindung prüfen und nochmal probieren.');
+      timeoutErr.isTimeout = true;
+      throw timeoutErr;
+    }
     const res = await fetchWithTimeout(GEMINI_API_BASE + '/models', {
       method: 'GET',
       headers: {
         'x-goog-api-key': key
       }
-    }, GEMINI_TIMEOUT_MS);
+    }, remainingMs);
     if (!res.ok) {
       const errTxt = await res.text().catch(() => '');
       if (res.status === 400 || res.status === 401 || res.status === 403) {
@@ -2132,9 +2323,10 @@ function clonePayloadWithoutThinkingConfig(payload) {
 
 async function postGeminiWithAutoModel(apiKey, payload, mode) {
   geminiUserAborted = false;
+  const deadline = Date.now() + GEMINI_TIMEOUT_MS;
   const key = sanitizeApiKey(apiKey);
   const targetMode = mode === 'fast' ? 'fast' : 'quality';
-  const models = await resolveGeminiModels(key, targetMode);
+  const models = await resolveGeminiModels(key, targetMode, deadline);
 
   if (!models.length) {
     throw new Error('Kein passendes Gemini-Flash-Modell für diesen API-Key gefunden.');
@@ -2146,12 +2338,27 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
   let lastErrorSnippet = '';
 
   for (let i = 0; i < models.length; i++) {
-    if (geminiUserAborted) throw new Error('KI-Anfrage abgebrochen.');
+    if (geminiUserAborted) {
+      const abortErr = new Error('KI-Anfrage abgebrochen.');
+      abortErr.isUserAbort = true;
+      throw abortErr;
+    }
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 800) {
+      throw new Error('Zeitüberschreitung (25 Sek.) – bitte Verbindung prüfen und nochmal probieren.');
+    }
+
     const modelName = models[i];
     const endpoint = GEMINI_API_BASE + '/' + modelName + ':generateContent';
     const adaptedPayload = adaptPayloadForModel(payload, modelName);
 
     const sendRequest = async (bodyObj) => {
+      const left = deadline - Date.now();
+      if (left <= 500) {
+        const timeoutErr = new Error('Zeitüberschreitung (25 Sek.) – bitte Verbindung prüfen und nochmal probieren.');
+        timeoutErr.isTimeout = true;
+        throw timeoutErr;
+      }
       return await fetchWithTimeout(endpoint, {
         method: 'POST',
         headers: {
@@ -2159,18 +2366,25 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
           'x-goog-api-key': key
         },
         body: JSON.stringify(bodyObj)
-      }, GEMINI_TIMEOUT_MS);
+      }, left);
     };
 
     let res;
     try {
       res = await sendRequest(adaptedPayload);
     } catch (netErr) {
-      if (geminiUserAborted) throw new Error('KI-Anfrage abgebrochen.');
+      if (geminiUserAborted || (netErr && netErr.isUserAbort)) {
+        const abortErr = new Error('KI-Anfrage abgebrochen.');
+        abortErr.isUserAbort = true;
+        throw abortErr;
+      }
+      if (netErr && netErr.isTimeout) {
+        throw netErr;
+      }
       hadOverloadError = true;
       lastErrorSnippet = netErr && netErr.message ? netErr.message : 'Netzwerkfehler';
-      if (i < models.length - 1) {
-        await new Promise(r => setTimeout(r, 600));
+      if (i < models.length - 1 && (deadline - Date.now()) > 1500) {
+        await new Promise(r => setTimeout(r, 500));
         continue;
       }
       throw new Error(lastErrorSnippet);
@@ -2180,11 +2394,18 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
       try {
         res = await sendRequest(clonePayloadWithoutThinkingConfig(adaptedPayload));
       } catch (netErr) {
-        if (geminiUserAborted) throw new Error('KI-Anfrage abgebrochen.');
+        if (geminiUserAborted || (netErr && netErr.isUserAbort)) {
+          const abortErr = new Error('KI-Anfrage abgebrochen.');
+          abortErr.isUserAbort = true;
+          throw abortErr;
+        }
+        if (netErr && netErr.isTimeout) {
+          throw netErr;
+        }
         hadOverloadError = true;
         lastErrorSnippet = netErr && netErr.message ? netErr.message : 'Netzwerkfehler';
-        if (i < models.length - 1) {
-          await new Promise(r => setTimeout(r, 600));
+        if (i < models.length - 1 && (deadline - Date.now()) > 1500) {
+          await new Promise(r => setTimeout(r, 500));
           continue;
         }
         throw new Error(lastErrorSnippet);
@@ -2200,10 +2421,11 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
         setCachedGeminiModel(targetMode, null);
       }
       lastErrorSnippet = (await res.text().catch(() => '')).slice(0, 100);
-      if (i < models.length - 1) {
-        await new Promise(r => setTimeout(r, 600));
+      if (i < models.length - 1 && (deadline - Date.now()) > 1500) {
+        await new Promise(r => setTimeout(r, 500));
+        continue;
       }
-      continue;
+      break;
     }
 
     if (!res.ok) {
@@ -2262,7 +2484,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
                 name: { type: 'STRING' },
                 amount: { type: 'NUMBER' },
                 unit: { type: 'STRING' },
-                dept: { type: 'STRING' }
+                dept: { type: 'STRING', enum: DEPARTMENTS }
               },
               required: ['name', 'amount', 'unit', 'dept']
             }
@@ -2419,20 +2641,26 @@ function runFullIntegrationTests() {
   const livePool = JSON.parse(JSON.stringify(getAllRecipes()));
   const baseProfile = JSON.parse(JSON.stringify(getActiveProfile() || createDefaultProfiles()[0]));
 
-  /* --- SUITE 1: Daten-, Allergie- (inkl. Zutaten & GF-Ausnahmen) & Clean-State --- */
-  const s1 = createSuite('1. Daten-, Allergie-, Vegan- & Clean-State-Integrität');
+  /* --- SUITE 1: Daten-, Duplikat-, Allergie- & Clean-State-Integrität --- */
+  const s1 = createSuite('1. Daten-, Duplikat-, Allergie- & Clean-State-Integrität');
   const seenIds = new Set();
+  const seenNames = new Set();
   let dupIds = 0;
+  let dupNames = 0;
   let invalidFields = 0;
   let nonVegan = 0;
   livePool.forEach(r => {
     if (seenIds.has(r.id)) dupIds++;
     seenIds.add(r.id);
+    const lowName = String(r.name || '').trim().toLowerCase();
+    if (seenNames.has(lowName)) dupNames++;
+    seenNames.add(lowName);
     if (!validateRecipeObject(r) || r.kcal <= 0 || r.protein < 0 || r.carbs < 0 || r.fat < 0 || r.prepMinutes <= 0) invalidFields++;
     if (r.diet !== 'vegan') nonVegan++;
   });
   s1.assert(livePool.length >= 5, 'Zu wenige Rezepte geladen (' + livePool.length + ')');
   s1.assert(dupIds === 0, dupIds + ' doppelte Rezept-ID(s) gefunden');
+  s1.assert(dupNames === 0, dupNames + ' doppelte Rezeptnamen gefunden');
   s1.assert(invalidFields === 0, invalidFields + ' Rezept(e) mit ungültigen Feldern');
   s1.assert(nonVegan === 0, nonVegan + ' Rezept(e) nicht als vegan markiert');
 
@@ -2445,17 +2673,20 @@ function runFullIntegrationTests() {
 
   const untaggedSojaRec = { id: 'test_untagged', name: 'Test', allergens: [], ingredients: [{ name: 'Sojasauce', amount: 15, unit: 'ml' }] };
   const gfSoccaRec = { id: 'test_gf_socca', name: 'Socca', allergens: [], ingredients: [{ name: 'Kichererbsenmehl', amount: 100, unit: 'g' }, { name: 'Rote-Linsen-Pasta', amount: 120, unit: 'g' }] };
+  const cocoRec = { id: 'test_coco', name: 'Kokos-Curry', allergens: [], ingredients: [{ name: 'Kokosnussmilch', amount: 200, unit: 'ml' }, { name: 'Muskatnuss', amount: 2, unit: 'g' }] };
   const glutenProf = { ...JSON.parse(JSON.stringify(baseProfile)), allergies: ['Gluten'] };
+  const nutProf = { ...JSON.parse(JSON.stringify(baseProfile)), allergies: ['Nüsse'] };
   s1.assert(isRecipeAllowed(untaggedSojaRec, glutenProf) === false, 'Zutaten-Allergie-Schutz für Sojasauce/Gluten greift nicht');
   s1.assert(isRecipeAllowed(gfSoccaRec, glutenProf) === true, 'False Positive: Gluten-Filter blockt Kichererbsenmehl/Linsenpasta');
-  s1.assert(sanitizeApiKey('  AIzaTest\u200B123  ') === 'AIzaTest123', 'API-Key ASCII-Sanitizing fehlgeschlagen');
+  s1.assert(isRecipeAllowed(cocoRec, nutProf) === true, 'False Positive: Nuss-Filter blockt Kokosnussmilch/Muskatnuss');
+  s1.assert(sanitizeApiKey('  AIza\u200BTest 123äöü🔥  ') === 'AIzaTest123', 'API-Key ASCII-Sanitizing fehlgeschlagen');
 
   const cleanSanitized = sanitizeState(createCleanState('dark'));
   s1.assert(cleanSanitized.cleanStart === true && cleanSanitized.profiles.length === 0 && cleanSanitized.pantry.length === 0, 'Clean-State wurde durch sanitizeState überschrieben');
-  s1.finish(livePool.length + ' Rezepte geprüft • 100 % vegan • Zutaten-Allergie-Schutz & Clean-State aktiv.');
+  s1.finish(livePool.length + ' Rezepte ohne Duplikate • 100 % vegan • Allergie-Schutz & Clean-State aktiv.');
 
-  /* --- SUITE 2: Freie Slots, Mensa-Abzug, Fixieren (🔒) & Zwei-Wege-Einplanen --- */
-  const s2 = createSuite('2. Freie Slots, Mensa-Logik, Fixieren (🔒) & Einplanen');
+  /* --- SUITE 2: Freie Slots, Mensa-Abzug, Fixieren (🔒) & Skalierung --- */
+  const s2 = createSuite('2. Freie Slots, Mensa-Logik, Fixieren (🔒) & Skalierung');
   const mensaProf = {
     ...JSON.parse(JSON.stringify(baseProfile)),
     kcalTarget: 2600,
@@ -2467,16 +2698,19 @@ function runFullIntegrationTests() {
 
   mensaProf.weekPlan = buildWeekPlanForProfile(mensaProf, livePool, true, false);
   const lockedRecipeId = mensaProf.weekPlan.mon[0].recipeId;
+  const oldMult = mensaProf.weekPlan.mon[0].multiplier;
   mensaProf.weekPlan.mon[0].isLocked = true;
+  mensaProf.kcalTarget = 4200;
   const remixed = buildWeekPlanForProfile(mensaProf, livePool, false, true);
   s2.assert(remixed.mon[0].recipeId === lockedRecipeId && remixed.mon[0].isLocked === true, 'Fixierte Mahlzeit wurde beim Neu-Mixen überschrieben');
+  s2.assert(remixed.mon[0].multiplier > oldMult, 'Fixierte Mahlzeit hat Portion bei neuem Kalorienziel nicht nachskaliert');
 
   const assignRes = assignRecipeToWeekSlot(mensaProf, 'sat', 'dinner', livePool[0].id, livePool);
   s2.assert(assignRes.ok && mensaProf.weekPlan.sat.some(m => m.slotId === 'dinner' && m.recipeId === livePool[0].id), 'Gezieltes Einplanen in Slot fehlgeschlagen');
-  s2.finish('Mensa-Abzug (-650 kcal), 🔒-Schutz & gezieltes Einplanen bestanden.');
+  s2.finish('Mensa-Abzug (-650 kcal), 🔒-Schutz, Nachskalierung & Einplanen bestanden.');
 
-  /* --- SUITE 3: Einzel-Auswärts (🍽️), Zeitraum & Basis-Gewürze --- */
-  const s3 = createSuite('3. Einzel-Auswärts, Zeitraum & Basis-Gewürze');
+  /* --- SUITE 3: Einzel-Auswärts (🍽️), Zeitraum & Einkaufs-Duplikat-Schutz --- */
+  const s3 = createSuite('3. Einzel-Auswärts, Zeitraum & Einkaufs-Deduplizierung');
   const rangeProf = {
     ...JSON.parse(JSON.stringify(baseProfile)),
     dayModes: { mon: 'normal', tue: 'out', wed: 'out', thu: 'normal', fri: 'out', sat: 'out', sun: 'out' },
@@ -2489,10 +2723,24 @@ function runFullIntegrationTests() {
   const thuSunShop = buildShoppingList(rangeProf, [], livePool, 'thu-sun');
   s3.assert(monWedShop.items.length > 0 && thuSunShop.items.length > 0, 'Zeitraum-Filter hat leere Listen erzeugt');
 
+  const dupShopProf = {
+    ...JSON.parse(JSON.stringify(baseProfile)),
+    dayModes: { mon: 'normal', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' },
+    customShoppingItems: [],
+    checkedShopping: {},
+    shopSyncMeta: {},
+    weekPlan: { mon: [{ slotId: 'dinner', slotLabel: 'Abend', category: 'main', share: 1, recipeId: livePool.find(r => r.id === 'r20') ? 'r20' : livePool[0].id, multiplier: 1, isOut: false }] }
+  };
+  if (livePool.some(r => r.id === 'r20')) {
+    const kichPantry = [{ id: 'pk1', name: 'Kichererbsen', dept: 'Trockenware & Konserven', status: 'low' }];
+    const kichItems = buildShoppingList(dupShopProf, kichPantry, livePool, 'all').items.filter(i => i.name.toLowerCase().includes('kichererbsen'));
+    s3.assert(kichItems.length === 1, 'Doppelte Einkaufszeile bei Klammer-Zutat + knappem Vorrat');
+  }
+
   rangeProf.weekPlan.mon.forEach(m => { m.isOut = true; });
   const monOutShop = buildShoppingList(rangeProf, [], livePool, 'mon-wed');
   s3.assert(monOutShop.items.length === 0, 'Auf Auswärts gesetzte Mahlzeiten blieben auf der Einkaufsliste');
-  s3.finish('Mo–Mi / Do–So Filter, Basis-Gewürze & Einzel-Auswärts bestanden.');
+  s3.finish('Mo–Mi / Do–So Filter, Klammer-Deduplizierung & Einzel-Auswärts bestanden.');
 
   /* --- SUITE 4: Smartes Vorrats-Matching, Rezept-Status & Einkauf->Vorrat Sofort-Sync --- */
   const s4 = createSuite('4. Vorrats-Matching, Rezept-Status & Einkauf→Vorrat-Sync');
@@ -2539,8 +2787,8 @@ function runFullIntegrationTests() {
   s4.assert(!findPantryMatch('Spülmittel Test', syncPantry), 'Custom-Artikel landete bei Abschluss im Vorrat');
   s4.finish('Tofu ≠ Räuchertofu • Rezept-Status • Sofort-Sync & Custom-Trennung bestanden.');
 
-  /* --- SUITE 5: Meal-Prep-Sync (slotId), Booster & Loading-Quotes --- */
-  const s5 = createSuite('5. Meal-Prep-Sync (slotId), Booster & Lade-Sprüche');
+  /* --- SUITE 5: Bidirektionaler Meal-Prep-Sync, Booster & Loading-Quotes --- */
+  const s5 = createSuite('5. Bidirektionaler Meal-Prep-Sync, Booster & Lade-Sprüche');
   const mpProf = {
     ...JSON.parse(JSON.stringify(baseProfile)),
     dayModes: { mon: 'normal', tue: 'normal', wed: 'normal', thu: 'normal', fri: 'normal', sat: 'normal', sun: 'normal' }
@@ -2548,14 +2796,19 @@ function runFullIntegrationTests() {
   mpProf.weekPlan = buildWeekPlanForProfile(mpProf, livePool, true, false);
   const prepRes = toggleMealPrepOnProfile(mpProf, 'mon', 0, livePool);
   s5.assert(prepRes.ok && mpProf.weekPlan.mon[0].isDoublePrep && mpProf.weekPlan.tue[0].fromPrevDayPrep, 'Meal-Prep nicht aktiviert');
+  swapMealOnProfile(mpProf, 'mon', 0, livePool, false);
+  s5.assert(mpProf.weekPlan.tue[0].fromPrevDayPrep === false, 'Vorwärts-Sync: Vortag-Prep-Flag am Dienstag nach Montag-Tausch geblieben');
+
+  toggleMealPrepOnProfile(mpProf, 'mon', 0, livePool);
   mpProf.weekPlan.tue[0].isOut = true;
   syncMealPrepAfterDayChange(mpProf, 'tue');
-  s5.assert(mpProf.weekPlan.mon[0].isDoublePrep === false, 'Meal-Prep-Badge nach Auswärts-Wechsel nicht zurückgesetzt');
+  s5.assert(mpProf.weekPlan.mon[0].isDoublePrep === false, 'Rückwärts-Sync: 2×-Prep-Flag nach Auswärts-Wechsel nicht zurückgesetzt');
+
   const simSupp = {};
   simSupp[getTodayDateKey()] = { b12: true };
   s5.assert(computeSupplementStreak(simSupp) >= 1, 'Supplement-Streak fehlerhaft');
   s5.assert(Array.isArray(LOADING_QUOTES) && LOADING_QUOTES.length >= 12, 'LOADING_QUOTES unvollständig');
-  s5.finish('Meal-Prep-Sync (slotId), Booster & ' + LOADING_QUOTES.length + ' Lade-Sprüche bestanden.');
+  s5.finish('Bidirektionaler Meal-Prep-Sync, Booster & ' + LOADING_QUOTES.length + ' Lade-Sprüche bestanden.');
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));
   const allPassed = passedAssertions === totalAssertions;
