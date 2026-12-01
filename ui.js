@@ -789,6 +789,7 @@ function executeRemixWeek() {
   const profile = getActiveProfile();
   profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
   profile.checkedShopping = {};
+  profile.shopSyncMeta = {};
   saveState();
   renderApp(true);
   showToast('✨ Woche neu gemixt (fixierte 🔒 blieben erhalten)!', 'success');
@@ -1006,7 +1007,7 @@ function unblockRecipe(recipeId) {
 }
 
 /*************************************************************************
- * 10. TAB 2: EINKAUFSLISTE (ZEITRAUM-SWITCHER, HAPTIK, ALLES-EINGEKAUFT)
+ * 10. TAB 2: EINKAUFSLISTE (ZEITRAUM-SWITCHER, SOFORT-SYNC, IM-WAGEN-SCHUTZ)
  *************************************************************************/
 function setShopRange(rangeKey) {
   if (!SHOP_RANGES[rangeKey]) return;
@@ -1162,8 +1163,7 @@ function toggleShopItemByEl(el) {
   const key = el.getAttribute('data-shop-key');
   if (!key) return;
   const profile = getActiveProfile();
-  if (!profile.checkedShopping) profile.checkedShopping = {};
-  profile.checkedShopping[key] = !profile.checkedShopping[key];
+  toggleShopItem(profile, key);
   triggerHaptic(10);
   saveState();
   renderApp(true);
@@ -1177,34 +1177,29 @@ function toggleShopHideChecked() {
 
 function clearCheckedShopping() {
   const profile = getActiveProfile();
+  const checkedKeys = Object.keys(profile.checkedShopping || {}).filter(k => profile.checkedShopping[k]);
+  checkedKeys.forEach(k => {
+    toggleShopItem(profile, k);
+  });
   profile.checkedShopping = {};
+  profile.shopSyncMeta = {};
   saveState();
   renderApp(true);
-  showToast('Häkchen zurückgesetzt.', 'info');
+  showToast('Häkchen & Vorrats-Änderungen zurückgesetzt.', 'info');
 }
 
 function finishShoppingTrip() {
   const profile = getActiveProfile();
-  const checkedMap = profile.checkedShopping || {};
-  const shopData = buildShoppingList(profile);
-  let restocked = 0;
-
-  shopData.items.forEach(it => {
-    if (!checkedMap[it.key]) return;
-    const match = findPantryMatch(it.name, appState.pantry);
-    if (match && match.status !== 'have') {
-      match.status = 'have';
-      restocked++;
-    }
-    if (it.isCustom) {
-      profile.customShoppingItems = profile.customShoppingItems.filter(c => c.id !== it.customId);
-    }
-  });
-
-  profile.checkedShopping = {};
+  const res = completeShopping(profile);
   saveState();
   renderApp(true);
-  showToast(restocked > 0 ? ('🎉 Einkauf fertig! ' + restocked + ' Vorrats-Artikel wieder auf "Da".') : '🎉 Einkauf abgeschlossen & Liste aufgeräumt!', 'success');
+  const count = res && typeof res.syncedCount === 'number' ? res.syncedCount : 0;
+  showToast(
+    count > 0
+      ? ('✅ ' + count + (count === 1 ? ' Produkt' : ' Produkte') + ' in den Vorrat übernommen')
+      : '🎉 Einkauf abgeschlossen & Liste aufgeräumt!',
+    'success'
+  );
 }
 
 function addCustomShopItem(e) {
@@ -1223,6 +1218,10 @@ function deleteCustomShopItemByEl(el) {
   const customId = el.getAttribute('data-custom-id');
   if (!customId) return;
   const profile = getActiveProfile();
+  const key = 'custom_' + customId;
+  if (profile.checkedShopping && profile.checkedShopping[key]) {
+    toggleShopItem(profile, key);
+  }
   profile.customShoppingItems = profile.customShoppingItems.filter(c => c.id !== customId);
   saveState();
   renderApp(true);
@@ -2002,20 +2001,23 @@ function renderPantryView() {
         </div>
       ` : `
         <section class="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm divide-y divide-slate-100 dark:divide-slate-800">
-          ${appState.pantry.map(p => `
-            <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-sm font-bold">${escHtml(p.name)}</div>
-                <div class="text-[11px] text-slate-400">${escHtml(p.dept)}</div>
+          ${appState.pantry.map(p => {
+            const isAvailable = p.status === 'have' || p.status === 'full';
+            return `
+              <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-sm font-bold">${escHtml(p.name)}</div>
+                  <div class="text-[11px] text-slate-400">${escHtml(p.dept)}</div>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="setPantryStatus('${p.id}', 'full')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${isAvailable ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">✅ Da</button>
+                  <button type="button" onclick="setPantryStatus('${p.id}', 'low')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'low' ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">⚠️ Knapp</button>
+                  <button type="button" onclick="setPantryStatus('${p.id}', 'empty')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'empty' ? 'bg-red-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">❌ Leer</button>
+                  <button type="button" onclick="deletePantryItem('${p.id}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs" title="Entfernen">✕</button>
+                </div>
               </div>
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="setPantryStatus('${p.id}', 'have')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'have' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">✅ Da</button>
-                <button type="button" onclick="setPantryStatus('${p.id}', 'low')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'low' ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">⚠️ Knapp</button>
-                <button type="button" onclick="setPantryStatus('${p.id}', 'empty')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'empty' ? 'bg-red-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">❌ Leer</button>
-                <button type="button" onclick="deletePantryItem('${p.id}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs" title="Entfernen">✕</button>
-              </div>
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </section>
       `}
     </div>
@@ -2027,7 +2029,7 @@ function addPantryItem(e) {
   const el = document.getElementById('pantry-add-input');
   const name = (el && el.value || '').trim();
   if (!name) return;
-  appState.pantry.unshift({ id: 'p_' + Date.now(), name, dept: 'Trockenware & Konserven', status: 'have' });
+  appState.pantry.unshift({ id: 'p_' + Date.now(), name, dept: 'Trockenware & Konserven', status: 'full' });
   saveState();
   renderApp(true);
   showToast('🥫 "' + name + '" zum Vorrat hinzugefügt.', 'success');
@@ -2232,6 +2234,7 @@ function handleTwoClickAction(actionType, btnEl, extraParam) {
       profile.weekPlan[d.key] = [];
     });
     profile.checkedShopping = {};
+    profile.shopSyncMeta = {};
     saveState();
     renderApp(true);
     showToast('📅 Wochenplan & Einkaufs-Häkchen komplett geleert.', 'success');
@@ -2419,6 +2422,7 @@ function createNewProfile(e) {
     blacklistedRecipes: [],
     weekPlan: {},
     checkedShopping: {},
+    shopSyncMeta: {},
     customShoppingItems: []
   };
   newProf.weekPlan = buildWeekPlanForProfile(newProf, getAllRecipes(), false, false);
@@ -2659,14 +2663,14 @@ function applyScannedPantryItems() {
   chosen.forEach(it => {
     const existing = findPantryMatch(it.name, appState.pantry);
     if (existing) {
-      existing.status = 'have';
+      existing.status = 'full';
       updated++;
     } else {
       appState.pantry.unshift({
         id: 'p_scan_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         name: it.name,
         dept: it.dept,
-        status: 'have'
+        status: 'full'
       });
       added++;
     }

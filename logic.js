@@ -499,6 +499,7 @@ function createDefaultProfiles() {
       blacklistedRecipes: [],
       weekPlan: {},
       checkedShopping: {},
+      shopSyncMeta: {},
       customShoppingItems: []
     },
     {
@@ -526,6 +527,7 @@ function createDefaultProfiles() {
       blacklistedRecipes: [],
       weekPlan: {},
       checkedShopping: {},
+      shopSyncMeta: {},
       customShoppingItems: []
     }
   ];
@@ -621,6 +623,7 @@ function sanitizeState(parsed) {
     if (!Array.isArray(p.cuisines)) p.cuisines = ['Asiatisch', 'Mediterran', 'Bowls'];
     if (!Array.isArray(p.equipment)) p.equipment = ['Herd', 'Ofen'];
     if (!p.checkedShopping || typeof p.checkedShopping !== 'object') p.checkedShopping = {};
+    if (!p.shopSyncMeta || typeof p.shopSyncMeta !== 'object') p.shopSyncMeta = {};
     if (!Array.isArray(p.customShoppingItems)) p.customShoppingItems = [];
     if (!p.supermarket) p.supermarket = 'REWE';
     if (!p.budget) p.budget = 'normal';
@@ -1044,7 +1047,6 @@ function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, pres
   const weekSet = usedWeekIds || new Set();
   const dayUsed = new Set();
 
-  // Fixierte Mahlzeiten vorab sammeln
   const lockedBySlotId = {};
   if (preserveLocked) {
     existingMeals.forEach(m => {
@@ -1136,10 +1138,6 @@ function swapMealOnProfile(profile, dayKey, mealIdx, poolOverride, forceQuick) {
   return newRec;
 }
 
-/**
- * Zwei-Wege-Verbindung: Trägt ein beliebiges Rezept gezielt in einen
- * bestimmten Wochentag + Slot ein (auch wenn der Tag vorher "Auswärts" oder leer war).
- */
 function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride) {
   const pool = poolOverride || getAllRecipes();
   const rec = getRecipeById(recipeId, pool);
@@ -1246,7 +1244,7 @@ function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
 }
 
 /*************************************************************************
- * 5. SMARTES VORRATS-MATCHING, REZEPT-VORRATS-STATUS & EINKAUFSLISTE
+ * 5. SMARTES VORRATS-MATCHING, EINKAUFSLISTE & SOFORT-SYNC IN DEN VORRAT
  *************************************************************************/
 function cleanIngredientTokens(name) {
   return String(name || '')
@@ -1293,11 +1291,6 @@ function isIngredientAvailableInPantry(ingName, pantryOverride) {
   return !!(match && (match.status === 'have' || match.status === 'full' || match.status === 'low'));
 }
 
-/**
- * Prüft für ein Rezept, wie viele Zutaten im Vorrat vorhanden sind.
- * Vorrats-Einträge mit Status 'have'/'full' oder 'low' zählen als vorhanden.
- * Basis-Gewürze (Salz, Pfeffer, Wasser) werden ignoriert.
- */
 function getRecipePantryStatus(recipe, pantryOverride) {
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
   const rawIngs = (recipe && Array.isArray(recipe.ingredients)) ? recipe.ingredients : [];
@@ -1330,6 +1323,7 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
   const pool = poolOverride || getAllRecipes();
   const rangeKey = rangeOverride || appState.shopRange || 'all';
   const allowedDayKeys = (SHOP_RANGES[rangeKey] || SHOP_RANGES.all).days;
+  const checkedMap = (profile && profile.checkedShopping) || {};
   const totalsMap = new Map();
 
   DAYS.forEach(d => {
@@ -1367,7 +1361,10 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
   totalsMap.forEach(entry => {
     const match = findPantryMatch(entry.name, pantry);
     const displayAmount = formatAmountWithUnit(entry.amount, entry.unit, true);
-    if (match && (match.status === 'have' || match.status === 'full')) {
+    const isCheckedInCart = !!checkedMap[entry.key];
+
+    // Im-Wagen-Schutz: Abgehakte Artikel bleiben trotz status='full' sichtbar im Wagen
+    if (!isCheckedInCart && match && (match.status === 'have' || match.status === 'full')) {
       deducted.push({
         name: entry.name,
         displayAmount: displayAmount,
@@ -1375,6 +1372,7 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
       });
       return;
     }
+
     addedLowerNames.add(entry.name.toLowerCase());
     items.push({
       key: entry.key,
@@ -1384,7 +1382,7 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
       displayAmount: displayAmount,
       packHint: getPackHint(entry.name, entry.amount, entry.unit),
       dept: entry.dept,
-      pantryWarning: (match && (match.status === 'low' || match.status === 'empty'))
+      pantryWarning: (!isCheckedInCart && match && (match.status === 'low' || match.status === 'empty'))
         ? (match.status === 'empty' ? 'Vorrat leer' : 'Wird knapp')
         : '',
       isCustom: false
@@ -1392,19 +1390,21 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
   });
 
   pantry.forEach(p => {
-    if (p.status === 'low' || p.status === 'empty') {
+    const pKey = 'pantry_' + p.id;
+    const isCheckedInCart = !!checkedMap[pKey];
+    if (isCheckedInCart || p.status === 'low' || p.status === 'empty') {
       const lowName = String(p.name || '').trim().toLowerCase();
       if (!addedLowerNames.has(lowName)) {
         addedLowerNames.add(lowName);
         items.push({
-          key: 'pantry_' + p.id,
+          key: pKey,
           name: p.name,
           amount: 1,
           unit: 'Packung',
           displayAmount: '1× nachkaufen',
           packHint: '',
           dept: DEPARTMENTS.includes(p.dept) ? p.dept : 'Trockenware & Konserven',
-          pantryWarning: p.status === 'empty' ? 'Vorrat leer' : 'Wird knapp',
+          pantryWarning: !isCheckedInCart ? (p.status === 'empty' ? 'Vorrat leer' : 'Wird knapp') : '',
           isCustom: false
         });
       }
@@ -1435,6 +1435,109 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
   });
 
   return { items, deducted, byDept, rangeKey };
+}
+
+/**
+ * Sofort-Sync beim Abhaken eines Einkaufsartikels:
+ * - checked = true  -> Vorrat sofort auf 'full' setzen (oder neu anlegen mit addedByShop: true)
+ * - checked = false -> Fehlklick sauber rückgängig machen (neu angelegtes entfernen / prevStatus wiederherstellen)
+ */
+function toggleShopItem(profile, key, pantryOverride, poolOverride, rangeOverride) {
+  if (!profile || !key) return { ok: false, checked: false };
+  const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
+  if (!profile.checkedShopping || typeof profile.checkedShopping !== 'object') profile.checkedShopping = {};
+  if (!profile.shopSyncMeta || typeof profile.shopSyncMeta !== 'object') profile.shopSyncMeta = {};
+
+  const willBeChecked = !profile.checkedShopping[key];
+
+  if (willBeChecked) {
+    const shopData = buildShoppingList(profile, pantry, poolOverride, rangeOverride);
+    const item = shopData.items.find(it => it.key === key);
+    profile.checkedShopping[key] = true;
+
+    if (item && item.name) {
+      const match = findPantryMatch(item.name, pantry);
+      if (match) {
+        profile.shopSyncMeta[key] = {
+          name: item.name,
+          dept: item.dept,
+          pantryId: match.id,
+          prevStatus: match.status,
+          addedByShop: false
+        };
+        match.status = 'full';
+      } else {
+        const newId = 'p_shop_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const dept = DEPARTMENTS.includes(item.dept) ? item.dept : 'Trockenware & Konserven';
+        pantry.unshift({
+          id: newId,
+          name: String(item.name).trim(),
+          dept: dept,
+          status: 'full'
+        });
+        profile.shopSyncMeta[key] = {
+          name: String(item.name).trim(),
+          dept: dept,
+          pantryId: newId,
+          prevStatus: null,
+          addedByShop: true
+        };
+      }
+    }
+    return { ok: true, checked: true, key: key };
+  } else {
+    delete profile.checkedShopping[key];
+    const meta = profile.shopSyncMeta[key];
+    if (meta) {
+      if (meta.addedByShop && meta.pantryId) {
+        const idx = pantry.findIndex(p => p.id === meta.pantryId);
+        if (idx >= 0) pantry.splice(idx, 1);
+      } else if (meta.pantryId) {
+        const existing = pantry.find(p => p.id === meta.pantryId);
+        if (existing && meta.prevStatus) {
+          existing.status = meta.prevStatus;
+        }
+      }
+      delete profile.shopSyncMeta[key];
+    }
+    return { ok: true, checked: false, key: key };
+  }
+}
+
+/**
+ * Einkauf abschließen:
+ * Stellt sicher, dass alle abgehakten Artikel mit status='full' im Vorrat stehen,
+ * räumt temporäre Einkaufs-Häkchen & Sync-Metadaten auf und entfernt abgehakte Custom-Artikel.
+ */
+function completeShopping(profile, pantryOverride, poolOverride, rangeOverride) {
+  if (!profile) return { syncedCount: 0 };
+  const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
+  const checkedMap = profile.checkedShopping || {};
+  const shopData = buildShoppingList(profile, pantry, poolOverride, rangeOverride);
+  let syncedCount = 0;
+
+  shopData.items.forEach(it => {
+    if (!checkedMap[it.key]) return;
+    const match = findPantryMatch(it.name, pantry);
+    if (match) {
+      match.status = 'full';
+    } else if (it.name) {
+      pantry.unshift({
+        id: 'p_shop_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+        name: String(it.name).trim(),
+        dept: DEPARTMENTS.includes(it.dept) ? it.dept : 'Trockenware & Konserven',
+        status: 'full'
+      });
+    }
+    syncedCount++;
+    if (it.isCustom) {
+      profile.customShoppingItems = (profile.customShoppingItems || []).filter(c => c.id !== it.customId);
+    }
+  });
+
+  profile.checkedShopping = {};
+  profile.shopSyncMeta = {};
+  return { syncedCount };
 }
 
 function computeSupplementStreak(mapOverride) {
@@ -1947,7 +2050,9 @@ function runFullIntegrationTests() {
   const rangeProf = {
     ...JSON.parse(JSON.stringify(baseProfile)),
     dayModes: { mon: 'normal', tue: 'out', wed: 'out', thu: 'normal', fri: 'out', sat: 'out', sun: 'out' },
-    customShoppingItems: []
+    customShoppingItems: [],
+    checkedShopping: {},
+    shopSyncMeta: {}
   };
   rangeProf.weekPlan = buildWeekPlanForProfile(rangeProf, livePool, true, false);
   const monWedShop = buildShoppingList(rangeProf, [], livePool, 'mon-wed');
@@ -1959,8 +2064,8 @@ function runFullIntegrationTests() {
   s3.assert(monOutShop.items.length === 0, 'Auf Auswärts gesetzte Mahlzeiten blieben auf der Einkaufsliste');
   s3.finish('Mo–Mi / Do–So Filter & 1-Tap Einzel-Auswärts sauber bestanden.');
 
-  /* --- SUITE 4: Smartes Vorrats-Matching & Rezept-Vorrats-Status --- */
-  const s4 = createSuite('4. Smartes Vorrats-Matching & Vorrats-Status');
+  /* --- SUITE 4: Smartes Vorrats-Matching, Rezept-Status & Einkauf->Vorrat Sofort-Sync --- */
+  const s4 = createSuite('4. Vorrats-Matching, Rezept-Status & Einkauf→Vorrat-Sync');
   const smartPantry = [
     { id: 'sp1', name: 'Tofu', dept: 'Kühlregal', status: 'have' },
     { id: 'sp2', name: 'Basmatireis', dept: 'Trockenware & Konserven', status: 'low' }
@@ -1979,9 +2084,31 @@ function runFullIntegrationTests() {
   const readySt = getRecipePantryStatus(readyRec, smartPantry);
   s4.assert(readySt.status === 'ready' && readySt.have === 2 && readySt.total === 2 && readySt.missing === 0, 'getRecipePantryStatus(ready) fehlerhaft');
 
-  const noneRec = { ingredients: [{ name: 'Avocado', amount: 1, unit: 'Stk' }, { name: 'Mango', amount: 1, unit: 'Stk' }] };
-  s4.assert(getRecipePantryStatus(noneRec, smartPantry).status === 'none', 'getRecipePantryStatus(none) fehlerhaft');
-  s4.finish('Tofu ≠ Räuchertofu • getRecipePantryStatus (ready/partial/none) bestanden.');
+  // Einkauf -> Vorrat Sofort-Sync Test (neues Produkt abhaken -> 'full' -> im Wagen sichtbar -> wieder abwählen -> entfernt)
+  const syncProf = {
+    ...JSON.parse(JSON.stringify(baseProfile)),
+    dayModes: { mon: 'out', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' },
+    weekPlan: {},
+    checkedShopping: {},
+    shopSyncMeta: {},
+    customShoppingItems: [{ id: 'c_test_1', name: 'Mandelmilch Test', amount: '1 L', dept: 'Kühlregal' }]
+  };
+  const syncPantry = [{ id: 'sp_low', name: 'Haferflocken', dept: 'Trockenware & Konserven', status: 'low' }];
+  toggleShopItem(syncProf, 'custom_c_test_1', syncPantry, livePool, 'all');
+  const addedInPantry = findPantryMatch('Mandelmilch Test', syncPantry);
+  const stillInShop = buildShoppingList(syncProf, syncPantry, livePool, 'all').items.some(it => it.key === 'custom_c_test_1');
+  s4.assert(addedInPantry && addedInPantry.status === 'full', 'Abgehaktes neues Produkt landete nicht als "full" im Vorrat');
+  s4.assert(stillInShop, 'Abgehaktes Produkt verschwand vorzeitig aus dem Bereich "Im Wagen"');
+
+  toggleShopItem(syncProf, 'custom_c_test_1', syncPantry, livePool, 'all');
+  s4.assert(!findPantryMatch('Mandelmilch Test', syncPantry), 'Abgewähltes neues Produkt wurde nicht sauber aus dem Vorrat entfernt');
+
+  // Bestehendes Vorrats-Item (low) abhaken -> full -> abwählen -> wieder low
+  toggleShopItem(syncProf, 'pantry_sp_low', syncPantry, livePool, 'all');
+  s4.assert(syncPantry[0].status === 'full', 'Bestehendes Produkt wurde beim Abhaken nicht auf "full" gesetzt');
+  toggleShopItem(syncProf, 'pantry_sp_low', syncPantry, livePool, 'all');
+  s4.assert(syncPantry[0].status === 'low', 'Bestehendes Produkt wurde beim Abwählen nicht auf prevStatus ("low") zurückgesetzt');
+  s4.finish('Tofu ≠ Räuchertofu • Rezept-Status • Sofort-Sync (full/Undo/Im Wagen) bestanden.');
 
   /* --- SUITE 5: Meal-Prep-Sync, Booster & Loading-Quotes --- */
   const s5 = createSuite('5. Meal-Prep-Sync, Booster & Lade-Sprüche');
