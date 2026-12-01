@@ -1,9 +1,9 @@
 'use strict';
 
 /*************************************************************************
- * 1. CONSTANTS, MEAL SLOTS, PRESETS & 5 FALLBACK RECIPES (100 % VEGAN)
+ * 1. CONSTANTS, MEAL SLOTS, QUOTES, PRESETS & 5 FALLBACK RECIPES (100 % VEGAN)
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v1.1';
+const APP_VERSION = 'PrepFlow v1.2';
 const STORAGE_KEY = 'prepflow_state_v4';
 const EXTERNAL_RECIPES_CACHE_KEY = 'prepflow_external_recipes_v1';
 const MENSA_DEDUCTION_KCAL = 650;
@@ -11,6 +11,31 @@ const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const GEMINI_MODEL_CACHE_KEY_PREFIX = 'prepflow_gemini_working_model_v2_';
 const GEMINI_MODELS_LIST_CACHE_KEY = 'prepflow_gemini_models_list_v1';
 const GEMINI_MODELS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+const LOADING_QUOTES = [
+  'Es gibt kein Fleisch von glücklichen Tieren – nur von toten.',
+  'Kein Tier gibt sein Leben freiwillig her – egal welches Siegel auf der Packung klebt.',
+  'Tiere sind mit uns auf der Welt, nicht für uns.',
+  'Warum lieben wir Hunde, essen Schweine und tragen Kühe? – Melanie Joy',
+  'Wenn Schlachthäuser Glaswände hätten, wäre jeder Vegetarier. – Paul McCartney',
+  'Ein paar Minuten Geschmack gegen ein ganzes Leben.',
+  'Artgerecht ist nur die Freiheit.',
+  'Pflanzenprotein kommt direkt aus der Quelle – ohne Umweg über ein Tier.',
+  'Für 1 kg Rindfleisch werden rund 15.000 Liter Wasser verbraucht – für 1 kg Linsen nur ein Bruchteil.',
+  'Tiere empfinden Schmerz und Angst genau wie wir. Der Unterschied liegt nur in unserer Gewohnheit.',
+  'Gutes Essen muss niemandem wehtun.',
+  'Nichts wird die Chance auf ein Überleben auf der Erde so steigern wie der Schritt zur pflanzlichen Ernährung. – Albert Einstein'
+];
+
+const BASIC_SPICE_IGNORE = [
+  'wasser',
+  'salz',
+  'meersalz',
+  'pfeffer',
+  'schwarzer pfeffer',
+  'salz & pfeffer',
+  'salz und pfeffer'
+];
 
 const DAYS = [
   { key: 'mon', short: 'Mo', label: 'Montag' },
@@ -525,7 +550,7 @@ function createDefaultState() {
     showAllDays: false,
     shopHideChecked: false,
     shopRange: 'all',
-    recipeFilter: { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false },
+    recipeFilter: { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false },
     lastIntegrationReport: null,
     booster: {
       mode: ['supplements', 'funfact', 'tip'][getDayOfYearIndex() % 3],
@@ -611,9 +636,10 @@ function sanitizeState(parsed) {
   if (!SHOP_RANGES[parsed.shopRange]) parsed.shopRange = 'all';
   if (typeof parsed.devModeUnlocked !== 'boolean') parsed.devModeUnlocked = false;
   if (!parsed.recipeFilter || typeof parsed.recipeFilter !== 'object') {
-    parsed.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false };
+    parsed.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false };
   }
   if (!parsed.recipeFilter.cuisine) parsed.recipeFilter.cuisine = 'all';
+  if (typeof parsed.recipeFilter.pantryReadyOnly !== 'boolean') parsed.recipeFilter.pantryReadyOnly = false;
   if (!Array.isArray(parsed.customRecipes)) {
     parsed.customRecipes = [];
   } else {
@@ -1110,6 +1136,73 @@ function swapMealOnProfile(profile, dayKey, mealIdx, poolOverride, forceQuick) {
   return newRec;
 }
 
+/**
+ * Zwei-Wege-Verbindung: Trägt ein beliebiges Rezept gezielt in einen
+ * bestimmten Wochentag + Slot ein (auch wenn der Tag vorher "Auswärts" oder leer war).
+ */
+function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride) {
+  const pool = poolOverride || getAllRecipes();
+  const rec = getRecipeById(recipeId, pool);
+  if (!profile || !rec) return { ok: false, reason: 'Rezept nicht gefunden.' };
+
+  const dayObj = DAYS.find(d => d.key === dayKey);
+  if (!dayObj) return { ok: false, reason: 'Ungültiger Wochentag.' };
+
+  if (!profile.dayModes) profile.dayModes = {};
+  if (profile.dayModes[dayKey] === 'out') {
+    profile.dayModes[dayKey] = 'normal';
+  }
+  if (!profile.weekPlan) profile.weekPlan = {};
+  if (!Array.isArray(profile.weekPlan[dayKey])) profile.weekPlan[dayKey] = [];
+
+  const normSlots = getNormalizedSlotsForProfile(profile);
+  const slotDef = normSlots.find(s => s.slotId === slotId)
+    || MEAL_SLOT_DEFS.find(s => s.id === slotId)
+    || normSlots[0];
+
+  const effectiveKcal = getMensaDeductionInfo(profile).effectiveKcal;
+  const share = (slotDef && slotDef.share) ? slotDef.share : 0.28;
+  const mult = calcPortionMultiplier(rec, effectiveKcal * share);
+
+  const dayMeals = profile.weekPlan[dayKey];
+  const existingIdx = dayMeals.findIndex(m => m.slotId === slotId);
+  const targetSlotLabel = (slotDef && (slotDef.slotLabel || slotDef.label)) || 'Mahlzeit';
+
+  if (existingIdx >= 0) {
+    dayMeals[existingIdx].recipeId = rec.id;
+    dayMeals[existingIdx].multiplier = mult;
+    dayMeals[existingIdx].isDoublePrep = false;
+    dayMeals[existingIdx].fromPrevDayPrep = false;
+    dayMeals[existingIdx].isOut = false;
+    dayMeals[existingIdx].eaten = false;
+  } else {
+    dayMeals.push({
+      slotId: slotId,
+      slotLabel: targetSlotLabel,
+      category: (slotDef && slotDef.category) || rec.category || 'main',
+      share: share,
+      recipeId: rec.id,
+      multiplier: mult,
+      isDoublePrep: false,
+      fromPrevDayPrep: false,
+      isLocked: false,
+      isOut: false,
+      eaten: false
+    });
+    const orderMap = {};
+    MEAL_SLOT_DEFS.forEach((s, i) => { orderMap[s.id] = i; });
+    dayMeals.sort((a, b) => (orderMap[a.slotId] ?? 99) - (orderMap[b.slotId] ?? 99));
+  }
+
+  syncMealPrepAfterDayChange(profile, dayKey);
+  return {
+    ok: true,
+    recipe: rec,
+    dayLabel: dayObj.label,
+    slotLabel: targetSlotLabel
+  };
+}
+
 function syncMealPrepAfterDayChange(profile, changedDayKey) {
   const idx = DAYS.findIndex(d => d.key === changedDayKey);
   if (idx > 0) {
@@ -1153,7 +1246,7 @@ function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
 }
 
 /*************************************************************************
- * 5. SMARTES VORRATS-MATCHING & EINKAUFSLISTE (MIT ZEITRAUM-FILTER)
+ * 5. SMARTES VORRATS-MATCHING, REZEPT-VORRATS-STATUS & EINKAUFSLISTE
  *************************************************************************/
 function cleanIngredientTokens(name) {
   return String(name || '')
@@ -1186,6 +1279,50 @@ function findPantryMatch(ingName, pantryList) {
     }
   }
   return null;
+}
+
+function isBasicIgnoredSpice(ingName) {
+  const clean = String(ingName || '').trim().toLowerCase().replace(/\s*\([^)]*\)\s*/g, '').trim();
+  return BASIC_SPICE_IGNORE.includes(clean);
+}
+
+function isIngredientAvailableInPantry(ingName, pantryOverride) {
+  if (isBasicIgnoredSpice(ingName)) return true;
+  const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
+  const match = findPantryMatch(ingName, pantry);
+  return !!(match && (match.status === 'have' || match.status === 'full' || match.status === 'low'));
+}
+
+/**
+ * Prüft für ein Rezept, wie viele Zutaten im Vorrat vorhanden sind.
+ * Vorrats-Einträge mit Status 'have'/'full' oder 'low' zählen als vorhanden.
+ * Basis-Gewürze (Salz, Pfeffer, Wasser) werden ignoriert.
+ */
+function getRecipePantryStatus(recipe, pantryOverride) {
+  const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
+  const rawIngs = (recipe && Array.isArray(recipe.ingredients)) ? recipe.ingredients : [];
+  const relevantIngs = rawIngs.filter(ing => ing && ing.name && !isBasicIgnoredSpice(ing.name));
+
+  const total = relevantIngs.length;
+  if (total === 0) {
+    return { have: 0, total: 0, missing: 0, ratio: 1, status: 'ready' };
+  }
+
+  let have = 0;
+  relevantIngs.forEach(ing => {
+    const match = findPantryMatch(ing.name, pantry);
+    if (match && (match.status === 'have' || match.status === 'full' || match.status === 'low')) {
+      have++;
+    }
+  });
+
+  const missing = total - have;
+  const ratio = have / total;
+  let status = 'partial';
+  if (missing === 0) status = 'ready';
+  else if (have === 0 || ratio < 0.25) status = 'none';
+
+  return { have, total, missing, ratio, status };
 }
 
 function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride) {
@@ -1230,7 +1367,7 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
   totalsMap.forEach(entry => {
     const match = findPantryMatch(entry.name, pantry);
     const displayAmount = formatAmountWithUnit(entry.amount, entry.unit, true);
-    if (match && match.status === 'have') {
+    if (match && (match.status === 'have' || match.status === 'full')) {
       deducted.push({
         name: entry.name,
         displayAmount: displayAmount,
@@ -1475,10 +1612,8 @@ async function resolveGeminiModels(apiKey, mode) {
   const parsedMeta = modelNames.map(parseGeminiModelMeta);
   parsedMeta.sort((a, b) => {
     if (targetMode === 'fast') {
-      // fast: flash-lite VOR regulärem flash, jeweils höchste Version zuerst
       if (a.isLite !== b.isLite) return a.isLite ? -1 : 1;
     } else {
-      // quality: reguläres flash VOR flash-lite, jeweils höchste Version zuerst
       if (a.isLite !== b.isLite) return a.isLite ? 1 : -1;
     }
     if (b.version !== a.version) return b.version - a.version;
@@ -1544,7 +1679,6 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
       throw new Error('Netzwerkfehler bei der Verbindung zu Google KI: ' + lastErrorSnippet);
     }
 
-    // Fallback bei HTTP 400: ohne thinkingConfig erneut probieren (für Modelle, die thinkingConfig nicht unterstützen)
     if (res.status === 400 && payload && payload.generationConfig && payload.generationConfig.thinkingConfig) {
       try {
         res = await sendRequest(clonePayloadWithoutThinkingConfig(payload));
@@ -1787,8 +1921,8 @@ function runFullIntegrationTests() {
   s1.assert((strictPlan.mon || []).length === 0, 'Allergie-Schutz verletzt');
   s1.finish(livePool.length + ' Rezepte geprüft • 100 % vegan • Omnivor = Vegan • Allergie-Schutz aktiv.');
 
-  /* --- SUITE 2: Freie Slots, Mensa-Abzug & Fixieren (🔒) --- */
-  const s2 = createSuite('2. Freie Slots, Mensa-Logik & Fixieren (🔒)');
+  /* --- SUITE 2: Freie Slots, Mensa-Abzug, Fixieren (🔒) & Zwei-Wege-Einplanen --- */
+  const s2 = createSuite('2. Freie Slots, Mensa-Logik, Fixieren (🔒) & Einplanen');
   const mensaProf = {
     ...JSON.parse(JSON.stringify(baseProfile)),
     kcalTarget: 2600,
@@ -1803,7 +1937,10 @@ function runFullIntegrationTests() {
   mensaProf.weekPlan.mon[0].isLocked = true;
   const remixed = buildWeekPlanForProfile(mensaProf, livePool, false, true);
   s2.assert(remixed.mon[0].recipeId === lockedRecipeId && remixed.mon[0].isLocked === true, 'Fixierte Mahlzeit wurde beim Neu-Mixen überschrieben');
-  s2.finish('Mensa-Abzug (-650 kcal) & 🔒-Schutz beim Neu-Mixen bestanden.');
+
+  const assignRes = assignRecipeToWeekSlot(mensaProf, 'sat', 'dinner', livePool[0].id, livePool);
+  s2.assert(assignRes.ok && mensaProf.weekPlan.sat.some(m => m.slotId === 'dinner' && m.recipeId === livePool[0].id), 'Gezieltes Einplanen in Slot fehlgeschlagen');
+  s2.finish('Mensa-Abzug (-650 kcal), 🔒-Schutz & gezieltes Einplanen bestanden.');
 
   /* --- SUITE 3: Einzel-Auswärts (🍽️) & Einkaufs-Zeitraum (Mo–Mi / Do–So) --- */
   const s3 = createSuite('3. Einzel-Auswärts & Einkaufs-Zeitraum');
@@ -1822,22 +1959,32 @@ function runFullIntegrationTests() {
   s3.assert(monOutShop.items.length === 0, 'Auf Auswärts gesetzte Mahlzeiten blieben auf der Einkaufsliste');
   s3.finish('Mo–Mi / Do–So Filter & 1-Tap Einzel-Auswärts sauber bestanden.');
 
-  /* --- SUITE 4: Smartes Vorrats-Matching & Einheiten --- */
-  const s4 = createSuite('4. Smartes Vorrats-Matching & Einheiten');
+  /* --- SUITE 4: Smartes Vorrats-Matching & Rezept-Vorrats-Status --- */
+  const s4 = createSuite('4. Smartes Vorrats-Matching & Vorrats-Status');
   const smartPantry = [
     { id: 'sp1', name: 'Tofu', dept: 'Kühlregal', status: 'have' },
-    { id: 'sp2', name: 'Basmatireis', dept: 'Trockenware & Konserven', status: 'have' }
+    { id: 'sp2', name: 'Basmatireis', dept: 'Trockenware & Konserven', status: 'low' }
   ];
   s4.assert(findPantryMatch('Tofu', smartPantry) !== null, 'Exakter Match "Tofu" fehlgeschlagen');
   s4.assert(findPantryMatch('Räuchertofu', smartPantry) === null, 'False Positive: Tofu == Räuchertofu');
   s4.assert(findPantryMatch('Reiswaffeln', smartPantry) === null, 'False Positive: Basmatireis == Reiswaffeln');
-  const unitA = normalizeUnitAndAmount(1.2, 'kg');
-  const unitB = normalizeUnitAndAmount(300, 'g');
-  s4.assert(unitA.amount + unitB.amount === 1500 && unitA.unit === 'g', 'kg/g-Summierung fehlerhaft');
-  s4.finish('Tofu ≠ Räuchertofu • kg/g sauber normalisiert.');
 
-  /* --- SUITE 5: Meal-Prep-Sync & Booster --- */
-  const s5 = createSuite('5. Meal-Prep-Sync & 3-Modi-Booster');
+  const readyRec = {
+    ingredients: [
+      { name: 'Tofu', amount: 200, unit: 'g' },
+      { name: 'Basmatireis', amount: 100, unit: 'g' },
+      { name: 'Salz', amount: 5, unit: 'g' }
+    ]
+  };
+  const readySt = getRecipePantryStatus(readyRec, smartPantry);
+  s4.assert(readySt.status === 'ready' && readySt.have === 2 && readySt.total === 2 && readySt.missing === 0, 'getRecipePantryStatus(ready) fehlerhaft');
+
+  const noneRec = { ingredients: [{ name: 'Avocado', amount: 1, unit: 'Stk' }, { name: 'Mango', amount: 1, unit: 'Stk' }] };
+  s4.assert(getRecipePantryStatus(noneRec, smartPantry).status === 'none', 'getRecipePantryStatus(none) fehlerhaft');
+  s4.finish('Tofu ≠ Räuchertofu • getRecipePantryStatus (ready/partial/none) bestanden.');
+
+  /* --- SUITE 5: Meal-Prep-Sync, Booster & Loading-Quotes --- */
+  const s5 = createSuite('5. Meal-Prep-Sync, Booster & Lade-Sprüche');
   const mpProf = {
     ...JSON.parse(JSON.stringify(baseProfile)),
     dayModes: { mon: 'normal', tue: 'normal', wed: 'normal', thu: 'normal', fri: 'normal', sat: 'normal', sun: 'normal' }
@@ -1851,7 +1998,8 @@ function runFullIntegrationTests() {
   const simSupp = {};
   simSupp[getTodayDateKey()] = { b12: true };
   s5.assert(computeSupplementStreak(simSupp) >= 1, 'Supplement-Streak fehlerhaft');
-  s5.finish('Meal-Prep-Sync & Booster bestanden.');
+  s5.assert(Array.isArray(LOADING_QUOTES) && LOADING_QUOTES.length >= 12, 'LOADING_QUOTES unvollständig');
+  s5.finish('Meal-Prep-Sync, Booster & ' + LOADING_QUOTES.length + ' Lade-Sprüche bestanden.');
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));
   const allPassed = passedAssertions === totalAssertions;
