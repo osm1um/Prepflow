@@ -2378,6 +2378,24 @@ function toggleMensaDeduction() {
   renderApp(true);
 }
 
+function setProfileBudgetMode(mode) {
+  const profile = getActiveProfile();
+  if (!profile) return;
+  const nextMode = ['normal', 'student', 'schwaben'].includes(mode) ? mode : 'normal';
+  profile.budgetMode = nextMode;
+  profile.budget = nextMode === 'normal' ? 'normal' : 'sparsam';
+  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+  appState.welcomeBannerDismissed = true;
+  saveState();
+  renderApp(true);
+  const toastMap = {
+    normal: '⚖️ Normal-Modus aktiv & Wochenplan aktualisiert.',
+    student: '🎓 Studenten-Modus aktiv (preisbewusst + Abwechslung)!',
+    schwaben: '💰 Schwaben-Modus aktiv (sparsam + automatisches 2× Prep)!'
+  };
+  showToast(toastMap[nextMode], 'success');
+}
+
 function updateProfileField(field, value, rebuildPlan) {
   const profile = getActiveProfile();
   if (!profile) return;
@@ -2433,6 +2451,12 @@ function renderProfileSettingsView(profile) {
   const targets = getMacroTargets(profile);
   const mensa = getMensaDeductionInfo(profile);
   const activeSlotIds = new Set(getActiveSlotDefs(profile).map(s => s.id));
+  const budgetMode = getEffectiveBudgetMode(profile);
+  const budgetModeDescMap = {
+    normal: 'Alle Rezepte gleichberechtigt – volle Auswahl ohne Spar-Filter.',
+    student: 'Bevorzugt günstige Rezepte, streut aber gelegentlich normale Ideen für Abwechslung ein.',
+    schwaben: 'Konsequent günstige Rezepte, bevorzugt deinen Vorrat & aktiviert automatisch 2× Prep für 2–3 Tage.'
+  };
 
   return `
     <div class="space-y-4">
@@ -2487,6 +2511,30 @@ function renderProfileSettingsView(profile) {
               ${GOALS.map(g => `<option value="${g.id}" ${profile.goal === g.id ? 'selected' : ''}>${g.icon} ${g.label}</option>`).join('')}
             </select>
           </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-slate-500">Budget-Planungsmodus</label>
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button type="button" onclick="setProfileBudgetMode('normal')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold transition ${
+              budgetMode === 'normal'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300'
+            }">⚖️ Normal</button>
+            <button type="button" onclick="setProfileBudgetMode('student')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold transition ${
+              budgetMode === 'student'
+                ? 'bg-brand-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300'
+            }">🎓 Student</button>
+            <button type="button" onclick="setProfileBudgetMode('schwaben')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold transition ${
+              budgetMode === 'schwaben'
+                ? 'bg-amber-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300'
+            }">💰 Schwaben</button>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+            ${escHtml(budgetModeDescMap[budgetMode])}
+          </p>
         </div>
 
         <div>
@@ -3070,6 +3118,7 @@ function createNewProfile(e) {
     mealsCount: activeSlots.length,
     equipment: ['Herd', 'Ofen', 'Mixer'],
     budget: 'normal',
+    budgetMode: 'normal',
     supermarket: market,
     dayModes: { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'normal', sat: 'long', sun: 'normal' },
     favorites: [],

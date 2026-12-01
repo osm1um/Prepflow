@@ -3,7 +3,7 @@
 /*************************************************************************
  * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v1.8';
+const APP_VERSION = 'PrepFlow v1.9';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
@@ -174,6 +174,7 @@ const PROFILE_PRESETS = [
     mensaDeductionEnabled: true,
     goal: 'halten',
     diet: 'omnivor',
+    budgetMode: 'normal',
     cuisines: ['Mediterran', 'Bowls', 'Pasta', 'Hausmannskost', 'Herzhaft']
   },
   {
@@ -187,19 +188,21 @@ const PROFILE_PRESETS = [
     mensaDeductionEnabled: true,
     goal: 'muskelaufbau',
     diet: 'vegan',
+    budgetMode: 'normal',
     cuisines: ['Asiatisch', 'Currys', 'Bowls', 'Pasta', 'Mexikanisch', 'Süß']
   },
   {
     id: 'preset_student',
     label: 'Uni & Mensa',
     icon: '🎓',
-    desc: '2400 kcal • Frühstück + Abend + Snack (Mittags Mensa)',
+    desc: '2400 kcal • Frühstück + Abend + Snack • Studenten-Budget',
     kcalTarget: 2400,
     proteinGrams: 120,
     activeSlots: ['breakfast', 'snack2', 'dinner'],
     mensaDeductionEnabled: true,
     goal: 'halten',
     diet: 'omnivor',
+    budgetMode: 'student',
     cuisines: ['Pasta', 'Bowls', 'Asiatisch', 'Süß', 'Herzhaft']
   }
 ];
@@ -646,6 +649,7 @@ function createDefaultProfiles() {
       mealsCount: 4,
       equipment: ['Herd', 'Ofen', 'Airfryer', 'Mixer', 'Mikrowelle'],
       budget: 'normal',
+      budgetMode: 'normal',
       supermarket: 'REWE',
       dayModes: { mon: 'normal', tue: 'quick', wed: 'normal', thu: 'normal', fri: 'quick', sat: 'long', sun: 'long' },
       favorites: ['r15', 'r01'],
@@ -674,6 +678,7 @@ function createDefaultProfiles() {
       mealsCount: 3,
       equipment: ['Herd', 'Ofen', 'Mixer'],
       budget: 'sparsam',
+      budgetMode: 'student',
       supermarket: 'REWE',
       dayModes: { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'out', sat: 'long', sun: 'normal' },
       favorites: [],
@@ -840,6 +845,9 @@ function sanitizeState(parsed) {
     if (!Array.isArray(p.customShoppingItems)) p.customShoppingItems = [];
     if (!p.supermarket) p.supermarket = 'REWE';
     if (!p.budget) p.budget = 'normal';
+    if (!['normal', 'student', 'schwaben'].includes(p.budgetMode)) {
+      p.budgetMode = p.budget === 'sparsam' ? 'student' : 'normal';
+    }
     if (!p.goal) p.goal = 'muskelaufbau';
     if (!p.diet) p.diet = 'vegan';
   });
@@ -976,7 +984,8 @@ function createProfileFromPreset(presetId, supermarketOverride) {
     mensaDeductionEnabled: pr.mensaDeductionEnabled !== false,
     mealsCount: activeSlots.length,
     equipment: ['Herd', 'Ofen', 'Mixer'],
-    budget: 'normal',
+    budget: (pr.budgetMode === 'student' || pr.budgetMode === 'schwaben') ? 'sparsam' : 'normal',
+    budgetMode: ['normal', 'student', 'schwaben'].includes(pr.budgetMode) ? pr.budgetMode : 'normal',
     supermarket: market,
     dayModes: { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'normal', sat: 'long', sun: 'normal' },
     favorites: [],
@@ -1340,6 +1349,12 @@ function isRecipeAllowed(recipe, profile) {
   return true;
 }
 
+function getEffectiveBudgetMode(profile) {
+  if (!profile) return 'normal';
+  if (['normal', 'student', 'schwaben'].includes(profile.budgetMode)) return profile.budgetMode;
+  return profile.budget === 'sparsam' ? 'student' : 'normal';
+}
+
 function buildGeminiDietaryConstraints(profile) {
   const p = profile || getActiveProfile();
   if (!p) return '';
@@ -1349,6 +1364,12 @@ function buildGeminiDietaryConstraints(profile) {
   }
   if (Array.isArray(p.blacklistIngredients) && p.blacklistIngredients.length) {
     parts.push('NICHT VERWENDEN (Blacklist-Zutaten): ' + p.blacklistIngredients.join(', ') + '.');
+  }
+  const bMode = getEffectiveBudgetMode(p);
+  if (bMode === 'schwaben') {
+    parts.push('BUDGET-MODUS (SCHWABEN): Verwende konsequent sehr günstige, preiswerte Grundzutaten (z. B. Haferflocken, Linsen, Bohnen, Reis, Kartoffeln, Tofu, TK-Gemüse) – keine teuren Spezial- oder Ersatzprodukte.');
+  } else if (bMode === 'student') {
+    parts.push('BUDGET-MODUS (STUDENT): Bevorzuge günstige, alltagstaugliche und preisbewusste Supermarkt-Zutaten.');
   }
   return parts.length ? ('\nWICHTIGE EINSCHRÄNKUNGEN: ' + parts.join(' ')) : '';
 }
@@ -1427,7 +1448,25 @@ function scoreRecipeForSlot(recipe, profile, timeMode, usedIds, deterministic) {
     else if (recipe.timeBucket === 'normal') score += 15;
   }
 
-  if (profile.budget === 'sparsam' && recipe.budget === 'sparsam') score += 15;
+  const budgetMode = getEffectiveBudgetMode(profile);
+  if (budgetMode === 'schwaben') {
+    if (recipe.budget === 'sparsam') {
+      score += 45;
+    } else {
+      score -= 35;
+    }
+    const pantryStatus = getRecipePantryStatus(recipe);
+    if (pantryStatus.total > 0 && pantryStatus.have > 0) {
+      score += pantryStatus.status === 'ready' ? 22 : Math.round(pantryStatus.ratio * 16);
+    }
+  } else if (budgetMode === 'student') {
+    if (recipe.budget === 'sparsam') {
+      score += 28;
+    } else if (!deterministic && Math.random() < 0.2) {
+      // ~20 % Chance: gelegentlich ein normales Gericht ohne Malus für Abwechslung zulassen
+      score += 24;
+    }
+  }
 
   const targets = getMacroTargets(profile);
   const desiredProteinDensity = targets.fullProtein / Math.max(1200, targets.fullKcal);
@@ -1711,6 +1750,51 @@ function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, pres
   return built;
 }
 
+function applyAutoSchwabenPrep(plan, profile, pool) {
+  if (!plan || !profile || getEffectiveBudgetMode(profile) !== 'schwaben') return;
+  const modes = profile.dayModes || {};
+  const tempProfile = { ...profile, weekPlan: plan };
+  const preferredStartDays = ['mon', 'wed', 'fri', 'tue', 'thu'];
+  const maxPrepPairs = 3;
+  let appliedPairs = 0;
+
+  for (let i = 0; i < preferredStartDays.length && appliedPairs < maxPrepPairs; i++) {
+    const dayKey = preferredStartDays[i];
+    const dayIdx = DAYS.findIndex(d => d.key === dayKey);
+    if (dayIdx < 0 || dayIdx >= DAYS.length - 1) continue;
+    const nextDayKey = DAYS[dayIdx + 1].key;
+    if ((modes[dayKey] || 'normal') === 'out' || (modes[nextDayKey] || 'normal') === 'out') continue;
+
+    const todayMeals = Array.isArray(plan[dayKey]) ? plan[dayKey] : [];
+    const nextMeals = Array.isArray(plan[nextDayKey]) ? plan[nextDayKey] : [];
+    if (!todayMeals.length || !nextMeals.length) continue;
+
+    // Bevorzugt Abendessen oder Mittagessen (category === 'main')
+    const candidateIndices = [];
+    todayMeals.forEach((m, idx) => {
+      if (!m || m.category !== 'main' || m.isOut || m.isLocked || m.isDoublePrep || m.fromPrevDayPrep) return;
+      const nextSlotIdx = findMatchingMealSlotIndex(nextMeals, m.slotId, idx);
+      if (nextSlotIdx < 0) return;
+      const nextMeal = nextMeals[nextSlotIdx];
+      // Fixierte (🔒) oder bereits belegte Prep-/Auswärts-Slots am Folgetag niemals überschreiben
+      if (!nextMeal || nextMeal.isOut || nextMeal.isLocked || nextMeal.isDoublePrep || nextMeal.fromPrevDayPrep) return;
+      candidateIndices.push(idx);
+    });
+
+    if (!candidateIndices.length) continue;
+    candidateIndices.sort((a, b) => {
+      const aDinner = todayMeals[a].slotId === 'dinner' ? 1 : 0;
+      const bDinner = todayMeals[b].slotId === 'dinner' ? 1 : 0;
+      return bDinner - aDinner;
+    });
+
+    const res = toggleMealPrepOnProfile(tempProfile, dayKey, candidateIndices[0], pool);
+    if (res && res.ok && res.active) {
+      appliedPairs++;
+    }
+  }
+}
+
 function buildWeekPlanForProfile(profile, recipePool, deterministic, preserveLocked) {
   const pool = (recipePool && recipePool.length) ? recipePool : getAllRecipes();
   const plan = {};
@@ -1719,6 +1803,10 @@ function buildWeekPlanForProfile(profile, recipePool, deterministic, preserveLoc
   DAYS.forEach(d => {
     plan[d.key] = buildDayPlanForProfile(profile, d.key, pool, deterministic, !!preserveLocked, usedWeekIds);
   });
+
+  if (getEffectiveBudgetMode(profile) === 'schwaben') {
+    applyAutoSchwabenPrep(plan, profile, pool);
+  }
 
   syncMealPrepInPlan(plan, profile.dayModes);
   return plan;
@@ -3070,7 +3158,29 @@ function runFullIntegrationTests() {
   s2.assert(assignRes.ok && mensaProf.weekPlan.sat.some(m => m.slotId === 'dinner' && m.recipeId === livePool[0].id && m.multiplier === 1 && m.isLocked === true), 'Gezieltes Einplanen mit 1×-Portion & Lock fehlgeschlagen');
   const multiRes = assignRecipeToMultipleDays(mensaProf, ['mon', 'tue', 'wed'], 'breakfast', livePool[0].id, livePool, { multiplier: 1, isLocked: true });
   s2.assert(multiRes.ok && multiRes.count === 3 && mensaProf.weekPlan.wed.some(m => m.slotId === 'breakfast' && m.recipeId === livePool[0].id && m.multiplier === 1), 'Multi-Day-Einplanen fehlgeschlagen');
-  s2.finish('Mensa-Abzug (-650 kcal), 🔒-Portion (1×), Restkalorien & Multi-Day-Einplanen bestanden.');
+  const schwabenProf = {
+    ...JSON.parse(JSON.stringify(baseProfile)),
+    budgetMode: 'schwaben',
+    dayModes: { mon: 'normal', tue: 'normal', wed: 'normal', thu: 'normal', fri: 'normal', sat: 'normal', sun: 'normal' },
+    activeSlots: ['breakfast', 'lunch', 'dinner'],
+    weekPlan: {}
+  };
+  schwabenProf.weekPlan = buildWeekPlanForProfile(schwabenProf, livePool, true, false);
+  const autoPrepCount = DAYS.reduce((acc, d) => acc + (schwabenProf.weekPlan[d.key] || []).filter(m => m.isDoublePrep).length, 0);
+  s2.assert(autoPrepCount >= 2, 'Schwaben-Modus hat kein automatisches 2×-Prep aktiviert (' + autoPrepCount + ')');
+  // Fixierten Slot am Dienstag vor Auto-Prep schützen
+  const tueDinnerIdx = (schwabenProf.weekPlan.tue || []).findIndex(m => m.slotId === 'dinner');
+  if (tueDinnerIdx >= 0) {
+    const protectedRecId = livePool[0].id;
+    schwabenProf.weekPlan.tue[tueDinnerIdx].recipeId = protectedRecId;
+    schwabenProf.weekPlan.tue[tueDinnerIdx].isLocked = true;
+    schwabenProf.weekPlan.tue[tueDinnerIdx].fromPrevDayPrep = false;
+    const rebuiltSchwaben = buildWeekPlanForProfile(schwabenProf, livePool, true, true);
+    const keptTue = rebuiltSchwaben.tue.find(m => m.slotId === 'dinner');
+    s2.assert(keptTue && keptTue.recipeId === protectedRecId && keptTue.isLocked === true, 'Schwaben-Auto-Prep hat fixierten Folgetag-Slot überschrieben');
+  }
+  s2.assert(buildGeminiDietaryConstraints(schwabenProf).includes('SCHWABEN'), 'Gemini-Hinweis für Schwaben-Modus fehlt');
+  s2.finish('Mensa-Abzug, 🔒-Portion, Multi-Day & Budget-Modi (Schwaben-Auto-Prep) bestanden.');
 
   /* --- SUITE 3: Einzel-Auswärts (🍽️), Zeitraum & Einkaufs-Duplikat-Schutz --- */
   const s3 = createSuite('3. Einzel-Auswärts, Zeitraum & Einkaufs-Deduplizierung');
