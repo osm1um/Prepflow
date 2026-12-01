@@ -3,7 +3,7 @@
 /*************************************************************************
  * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v1.6';
+const APP_VERSION = 'PrepFlow v1.7';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
@@ -15,6 +15,7 @@ const GEMINI_MODELS_LIST_CACHE_KEY = 'prepflow_gemini_models_list_v1';
 const GEMINI_MODELS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const GEMINI_TIMEOUT_MS = 45000;
 const GEMINI_PER_MODEL_TIMEOUT_MS = 15000;
+const GEMINI_FAST_PER_MODEL_TIMEOUT_MS = 10000;
 const GEMINI_MODELS_TIMEOUT_MS = 10000;
 
 const FALLBACK_TO_EXTERNAL_ID_MAP = {
@@ -700,6 +701,7 @@ function createCleanState(themeOverride) {
     advancedProfileOpen: false,
     devModeUnlocked: false,
     welcomeBannerDismissed: true,
+    aiSpeedMode: 'fast',
     selectedDay: getTodayDayKey(),
     showAllDays: false,
     shopHideChecked: false,
@@ -737,6 +739,7 @@ function createDefaultState() {
     advancedProfileOpen: false,
     devModeUnlocked: false,
     welcomeBannerDismissed: false,
+    aiSpeedMode: 'fast',
     selectedDay: getTodayDayKey(),
     showAllDays: false,
     shopHideChecked: false,
@@ -848,6 +851,7 @@ function sanitizeState(parsed) {
   if (typeof parsed.shopHideChecked !== 'boolean') parsed.shopHideChecked = false;
   if (!SHOP_RANGES[parsed.shopRange]) parsed.shopRange = 'all';
   if (typeof parsed.devModeUnlocked !== 'boolean') parsed.devModeUnlocked = false;
+  if (!['fast', 'quality'].includes(parsed.aiSpeedMode)) parsed.aiSpeedMode = 'fast';
   if (typeof parsed.welcomeBannerDismissed !== 'boolean') parsed.welcomeBannerDismissed = isCleanStart;
   if (!parsed.recipeFilter || typeof parsed.recipeFilter !== 'object') {
     parsed.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false };
@@ -1784,6 +1788,43 @@ function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride,
   };
 }
 
+function assignRecipeToMultipleDays(profile, dayKeys, slotId, recipeId, poolOverride, options) {
+  const pool = poolOverride || getAllRecipes();
+  const rec = getRecipeById(recipeId, pool);
+  if (!profile || !rec) return { ok: false, reason: 'Rezept nicht gefunden.' };
+
+  const validDayKeys = Array.from(new Set(
+    (Array.isArray(dayKeys) ? dayKeys : []).filter(dk => DAYS.some(d => d.key === dk))
+  ));
+  if (!validDayKeys.length) return { ok: false, reason: 'Bitte mindestens einen Wochentag auswählen.' };
+
+  const appliedDays = [];
+  let lastRes = null;
+
+  validDayKeys.forEach(dk => {
+    const res = assignRecipeToWeekSlot(profile, dk, slotId, recipeId, pool, options);
+    if (res && res.ok) {
+      appliedDays.push(res.dayLabel);
+      lastRes = res;
+    }
+  });
+
+  if (!appliedDays.length || !lastRes) {
+    return { ok: false, reason: 'Rezept konnte für keinen Tag eingeplant werden.' };
+  }
+
+  syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
+  return {
+    ok: true,
+    recipe: rec,
+    count: appliedDays.length,
+    dayLabels: appliedDays,
+    slotLabel: lastRes.slotLabel,
+    multiplier: lastRes.multiplier,
+    isLocked: lastRes.isLocked
+  };
+}
+
 function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
   const dayIdx = DAYS.findIndex(d => d.key === dayKey);
   if (dayIdx < 0 || dayIdx >= DAYS.length - 1) return { ok: false, reason: 'Sonntag hat keinen Folgetag in dieser Woche.' };
@@ -2485,17 +2526,22 @@ async function resolveGeminiModels(apiKey, mode) {
 
   const parsedMeta = modelNames.map(parseGeminiModelMeta);
   parsedMeta.sort((a, b) => {
-    // Stabile Flash-Modelle vor Preview/Experimental bevorzugen (schneller & zuverlässiger ohne Qualitätsverlust)
+    // 1. Stabile Modelle immer vor Preview/Experimental
     if (a.isUnstable !== b.isUnstable) return a.isUnstable ? 1 : -1;
-    // Konkrete Versions-Modelle (z. B. gemini-2.5-flash) vor generischen *-latest-Aliasen bevorzugen
+    // 2. Konkrete Versions-Modelle vor generischen *-latest-Aliasen
     const aHasVer = a.version > 0 ? 1 : 0;
     const bHasVer = b.version > 0 ? 1 : 0;
     if (aHasVer !== bHasVer) return bHasVer - aHasVer;
+    // 3. Im Turbo-Modus ('fast') Flash-Lite-Modelle ganz nach vorne (meist 1–4 Sek. Antwortzeit)
     if (targetMode === 'fast') {
       if (a.isLite !== b.isLite) return a.isLite ? -1 : 1;
     } else {
       if (a.isLite !== b.isLite) return a.isLite ? 1 : -1;
     }
+    // 4. Bewährte 2.x-Flash-Generation (2.5 / 2.0) vor oft überlasteten 3.x-Endpunkten bevorzugen
+    const aSweet = (a.version >= 2.0 && a.version < 3.0) ? 1 : 0;
+    const bSweet = (b.version >= 2.0 && b.version < 3.0) ? 1 : 0;
+    if (aSweet !== bSweet) return bSweet - aSweet;
     if (b.version !== a.version) return b.version - a.version;
     return a.name.localeCompare(b.name);
   });
@@ -2570,8 +2616,9 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
 
     // Pro-Modell-Timeout (max. 15 Sek.), damit ein einzelner hängender Endpoint nicht alle 45 Sek. blockiert
     const hasMoreModels = i < models.length - 1;
+    const basePerModelMs = targetMode === 'fast' ? GEMINI_FAST_PER_MODEL_TIMEOUT_MS : GEMINI_PER_MODEL_TIMEOUT_MS;
     const perModelLimit = hasMoreModels
-      ? Math.min(GEMINI_PER_MODEL_TIMEOUT_MS, remainingMs)
+      ? Math.min(basePerModelMs, remainingMs)
       : remainingMs;
 
     const sendRequest = async (bodyObj) => {
@@ -2704,8 +2751,10 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
   }
 
   const constraints = buildGeminiDietaryConstraints(getActiveProfile());
+  const speedHint = '\nHalte Zutaten (max. 9 normale Supermarkt-Zutaten) und Schritte (3–5 kurze, klare Sätze) praxisnah und kompakt.';
   const fullPrompt = String(userPrompt || '') + constraints;
-  const fullSys = String(systemInstruction || '') + constraints;
+  const fullSys = String(systemInstruction || '') + constraints + speedHint;
+  const targetMode = (appState && appState.aiSpeedMode === 'quality') ? 'quality' : 'fast';
 
   const payload = {
     systemInstruction: { parts: [{ text: fullSys }] },
@@ -2713,7 +2762,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
     generationConfig: {
       responseMimeType: 'application/json',
       temperature: 0.7,
-      maxOutputTokens: 1600,
+      maxOutputTokens: 1200,
       thinkingConfig: { thinkingBudget: 0 },
       responseSchema: {
         type: 'OBJECT',
@@ -2750,7 +2799,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
     }
   };
 
-  const data = await postGeminiWithAutoModel(apiKey, payload, 'quality');
+  const data = await postGeminiWithAutoModel(apiKey, payload, targetMode);
   const text = extractGeminiResponseText(data);
   let parsed = extractAndParseGeminiJSON(text);
   if (Array.isArray(parsed)) parsed = parsed[0];
@@ -2964,7 +3013,9 @@ function runFullIntegrationTests() {
 
   const assignRes = assignRecipeToWeekSlot(mensaProf, 'sat', 'dinner', livePool[0].id, livePool, { multiplier: 1, isLocked: true });
   s2.assert(assignRes.ok && mensaProf.weekPlan.sat.some(m => m.slotId === 'dinner' && m.recipeId === livePool[0].id && m.multiplier === 1 && m.isLocked === true), 'Gezieltes Einplanen mit 1×-Portion & Lock fehlgeschlagen');
-  s2.finish('Mensa-Abzug (-650 kcal), 🔒-Portion (1×), Restkalorien & Einplanen bestanden.');
+  const multiRes = assignRecipeToMultipleDays(mensaProf, ['mon', 'tue', 'wed'], 'breakfast', livePool[0].id, livePool, { multiplier: 1, isLocked: true });
+  s2.assert(multiRes.ok && multiRes.count === 3 && mensaProf.weekPlan.wed.some(m => m.slotId === 'breakfast' && m.recipeId === livePool[0].id && m.multiplier === 1), 'Multi-Day-Einplanen fehlgeschlagen');
+  s2.finish('Mensa-Abzug (-650 kcal), 🔒-Portion (1×), Restkalorien & Multi-Day-Einplanen bestanden.');
 
   /* --- SUITE 3: Einzel-Auswärts (🍽️), Zeitraum & Einkaufs-Duplikat-Schutz --- */
   const s3 = createSuite('3. Einzel-Auswärts, Zeitraum & Einkaufs-Deduplizierung');

@@ -20,7 +20,7 @@ let loadingOverlaySecondsTimer = null;
 let lastLoadingQuoteIdx = -1;
 let recipePickerContext = null; // { dayKey, slotId, slotLabel, dayLabel }
 let savedRecipeFilterBeforePicker = null;
-let planModalState = { recipeId: null, dayKey: 'mon', customMultiplier: null, lockPortion: false };
+let planModalState = { recipeId: null, dayKeys: ['mon'], slotId: 'dinner', customMultiplier: 1, lockPortion: false };
 let activeModalRecipe = {
   id: null,
   multiplier: 1,
@@ -666,7 +666,7 @@ function renderMealCard(profile, dayKey, meal, idx) {
             <span>•</span>
             <span>⏱️ ${r.prepMinutes} Min</span>
             <span>•</span>
-            <span>${String(meal.multiplier).replace('.', ',')}×</span>
+            <span>${String(meal.multiplier).replace('.', ',')}× Portion${locked ? ' (fest)' : ''}</span>
             ${locked ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">🔒 Fixiert</span>' : ''}
             ${meal.isDoublePrep ? '<span class="px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">🍱 2× Prep</span>' : ''}
             ${meal.fromPrevDayPrep ? '<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">♻️ Vortag-Prep</span>' : ''}
@@ -689,11 +689,11 @@ function renderMealCard(profile, dayKey, meal, idx) {
         <button type="button" onclick="openSwapModal('${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold min-h-[34px]">🔄 Tauschen</button>
         <button type="button" onclick="startRecipePickerForSlot('${dayKey}', '${safeSlotId}', '${safeSlotLabel}')" class="px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 text-[11px] font-bold min-h-[34px]">📖 Wählen</button>
         <button type="button" onclick="toggleMealOut('${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold min-h-[34px]">🍽️ Auswärts</button>
-        <button type="button" onclick="setMealFullPortion('${dayKey}', ${idx})" title="Auf 1× volle Portion setzen &amp; Restkalorien auf den Tag verteilen" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
+        <button type="button" onclick="setMealFullPortion('${dayKey}', ${idx})" title="${(locked && meal.multiplier === 1) ? 'Wieder automatisch an Tageskalorien anpassen' : 'Auf genau 1× Original-Rezept feststellen (Restkalorien gehen auf die anderen Mahlzeiten)'}" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
           (locked && meal.multiplier === 1)
             ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
             : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
-        }">🍽️ 1×</button>
+        }">${(locked && meal.multiplier === 1) ? '📐 1× fest · Auto' : '📐 Original (1×)'}</button>
         <button type="button" onclick="toggleMealLock('${dayKey}', ${idx})" title="Fixieren (Portion &amp; Gericht bleiben beim Neu-Mixen erhalten)" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
           locked ? 'bg-amber-500 text-white border-amber-500' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
         }">${locked ? '🔒' : '🔓'}</button>
@@ -917,6 +917,23 @@ function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy, customMultiplier)
   showUndoBar('Am ' + res.dayLabel + ' (' + res.slotLabel + ') eingeplant', prevPlan, profile.id, null, prevModes);
 }
 
+function getDefaultSlotIdForRecipe(recipe, profile) {
+  const activeSlots = getActiveSlotDefs(profile);
+  if (!activeSlots.length) return 'dinner';
+  const cat = (recipe && recipe.category) || 'main';
+  if (cat === 'breakfast') {
+    const b = activeSlots.find(s => s.id === 'breakfast');
+    if (b) return b.id;
+  } else if (cat === 'snack') {
+    const sn = activeSlots.find(s => s.id === 'snack2') || activeSlots.find(s => s.id === 'snack1');
+    if (sn) return sn.id;
+  } else {
+    const mn = activeSlots.find(s => s.id === 'dinner') || activeSlots.find(s => s.id === 'lunch');
+    if (mn) return mn.id;
+  }
+  return activeSlots[0].id;
+}
+
 function openPlanRecipeModal(recipeId, customMultiplier, lockPortion) {
   const profile = getActiveProfile();
   if (!profile) {
@@ -931,36 +948,101 @@ function openPlanRecipeModal(recipeId, customMultiplier, lockPortion) {
   const r = getRecipeById(recipeId);
   if (!r) return;
   const hasCustom = isFinite(Number(customMultiplier)) && Number(customMultiplier) > 0;
+  const startDay = appState.selectedDay || getTodayDayKey();
   planModalState = {
     recipeId: recipeId,
-    dayKey: appState.selectedDay || getTodayDayKey(),
+    dayKeys: [startDay],
+    slotId: getDefaultSlotIdForRecipe(r, profile),
     customMultiplier: hasCustom ? normalizeCustomMultiplier(customMultiplier) : 1,
     lockPortion: lockPortion !== undefined ? !!lockPortion : hasCustom
   };
   renderPlanRecipeModalContent();
 }
 
-function selectPlanModalDay(dayKey) {
-  planModalState.dayKey = dayKey;
+function togglePlanModalDay(dayKey) {
+  if (!Array.isArray(planModalState.dayKeys)) planModalState.dayKeys = [];
+  const idx = planModalState.dayKeys.indexOf(dayKey);
+  if (idx >= 0) {
+    if (planModalState.dayKeys.length <= 1) {
+      showToast('Mindestens 1 Wochentag muss gewählt bleiben.', 'info');
+      return;
+    }
+    planModalState.dayKeys.splice(idx, 1);
+  } else {
+    planModalState.dayKeys.push(dayKey);
+  }
+  const order = DAYS.map(d => d.key);
+  planModalState.dayKeys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
   renderPlanRecipeModalContent();
 }
 
-function togglePlanModalLockPortion() {
-  planModalState.lockPortion = !planModalState.lockPortion;
+function applyPlanModalDayPreset(preset) {
+  if (preset === 'all') {
+    planModalState.dayKeys = DAYS.map(d => d.key);
+  } else if (preset === 'weekdays') {
+    planModalState.dayKeys = ['mon', 'tue', 'wed', 'thu', 'fri'];
+  } else if (preset === 'weekend') {
+    planModalState.dayKeys = ['sat', 'sun'];
+  } else {
+    planModalState.dayKeys = [appState.selectedDay || getTodayDayKey()];
+  }
   renderPlanRecipeModalContent();
+}
+
+function selectPlanModalSlot(slotId) {
+  planModalState.slotId = slotId;
+  renderPlanRecipeModalContent();
+}
+
+function setPlanModalPortionMode(locked) {
+  planModalState.lockPortion = !!locked;
+  if (planModalState.lockPortion && (!planModalState.customMultiplier || planModalState.customMultiplier <= 0)) {
+    planModalState.customMultiplier = 1;
+  }
+  renderPlanRecipeModalContent();
+}
+
+function adjustPlanModalMultiplier(delta) {
+  const cur = Number(planModalState.customMultiplier) || 1;
+  const next = Math.round((cur + delta) * 4) / 4;
+  planModalState.customMultiplier = Math.max(0.5, Math.min(4, next));
+  planModalState.lockPortion = true;
+  renderPlanRecipeModalContent();
+}
+
+function formatSelectedDaysSummary(dayKeys) {
+  const keys = Array.isArray(dayKeys) ? dayKeys : [];
+  if (keys.length === 7) return 'Ganze Woche (7 Tage)';
+  if (keys.length === 5 && ['mon', 'tue', 'wed', 'thu', 'fri'].every(k => keys.includes(k))) return 'Mo–Fr (5 Tage)';
+  if (keys.length === 2 && keys.includes('sat') && keys.includes('sun')) return 'Sa–So (2 Tage)';
+  if (keys.length === 1) {
+    const d = DAYS.find(x => x.key === keys[0]);
+    return d ? d.label : '1 Tag';
+  }
+  const shorts = DAYS.filter(d => keys.includes(d.key)).map(d => d.short);
+  return keys.length + ' Tage (' + shorts.join(', ') + ')';
 }
 
 function renderPlanRecipeModalContent() {
   const r = getRecipeById(planModalState.recipeId);
   const profile = getActiveProfile();
   if (!r || !profile) return;
-  const dayKey = planModalState.dayKey || getTodayDayKey();
-  const dayObj = DAYS.find(d => d.key === dayKey) || DAYS[0];
+
   const activeSlots = getActiveSlotDefs(profile);
-  const dayMeals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  if (!activeSlots.some(s => s.id === planModalState.slotId) && activeSlots.length) {
+    planModalState.slotId = activeSlots[0].id;
+  }
+  const selectedDays = Array.isArray(planModalState.dayKeys) && planModalState.dayKeys.length
+    ? planModalState.dayKeys
+    : [appState.selectedDay || getTodayDayKey()];
+  const selectedSlot = activeSlots.find(s => s.id === planModalState.slotId) || activeSlots[0];
   const allergenConflicts = getRecipeAllergenConflicts(r, profile);
   const chosenMult = normalizeCustomMultiplier(planModalState.customMultiplier || 1);
   const multLabel = String(chosenMult).replace('.', ',') + '×';
+  const daysSummary = formatSelectedDaysSummary(selectedDays);
+  const isAllDays = selectedDays.length === 7;
+  const isWeekdays = selectedDays.length === 5 && ['mon', 'tue', 'wed', 'thu', 'fri'].every(k => selectedDays.includes(k));
+  const isWeekend = selectedDays.length === 2 && selectedDays.includes('sat') && selectedDays.includes('sun');
 
   openModal(`
     <div class="p-5 space-y-4">
@@ -978,71 +1060,108 @@ function renderPlanRecipeModalContent() {
         </div>
       ` : ''}
 
-      <label class="flex items-center justify-between gap-3 p-3 rounded-xl border cursor-pointer select-none transition ${
-        planModalState.lockPortion
-          ? 'bg-brand-50 dark:bg-brand-950/40 border-brand-300 dark:border-brand-700'
-          : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'
-      }">
-        <div class="min-w-0">
-          <div class="text-xs font-extrabold ${planModalState.lockPortion ? 'text-brand-800 dark:text-brand-200' : ''}">
-            🔒 Portion ${escHtml(multLabel)} fixieren
-          </div>
-          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            ${planModalState.lockPortion
-              ? 'Bleibt exakt auf ' + escHtml(multLabel) + ' – offene Tageskalorien werden auf die anderen Mahlzeiten verteilt.'
-              : 'Wird automatisch an dein Tages-Kalorienziel angepasst.'}
-          </div>
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-slate-500">1. Tage wählen (mehrere möglich):</div>
+          <span class="text-[11px] font-extrabold text-brand-600 dark:text-brand-400">${selectedDays.length} gewählt</span>
         </div>
-        <input type="checkbox" ${planModalState.lockPortion ? 'checked' : ''} onchange="togglePlanModalLockPortion()" class="w-5 h-5 rounded accent-brand-600 shrink-0" />
-      </label>
-
-      <div class="space-y-1.5">
-        <div class="text-xs font-bold text-slate-500">1. Wochentag wählen:</div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="applyPlanModalDayPreset('single')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+            selectedDays.length === 1 ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }">1 Tag</button>
+          <button type="button" onclick="applyPlanModalDayPreset('weekdays')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+            isWeekdays ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }">Mo–Fr</button>
+          <button type="button" onclick="applyPlanModalDayPreset('weekend')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+            isWeekend ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }">Sa–So</button>
+          <button type="button" onclick="applyPlanModalDayPreset('all')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+            isAllDays ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }">🗓️ Ganze Woche</button>
+        </div>
         <div class="grid grid-cols-7 gap-1">
-          ${DAYS.map(d => `
-            <button type="button" onclick="selectPlanModalDay('${d.key}')" class="py-2 rounded-xl text-xs font-extrabold border transition ${
-              d.key === dayKey
-                ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
-                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-            }">${d.short}</button>
-          `).join('')}
+          ${DAYS.map(d => {
+            const on = selectedDays.includes(d.key);
+            return `
+              <button type="button" onclick="togglePlanModalDay('${d.key}')" class="py-2 rounded-xl text-xs font-extrabold border transition ${
+                on
+                  ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }">${d.short}</button>
+            `;
+          }).join('')}
         </div>
       </div>
 
       <div class="space-y-1.5">
-        <div class="text-xs font-bold text-slate-500">2. Mahlzeiten-Slot am ${dayObj.label} wählen:</div>
-        <div class="space-y-2">
+        <div class="text-xs font-bold text-slate-500">2. Mahlzeiten-Slot wählen:</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           ${activeSlots.map(slot => {
-            const currentMeal = dayMeals.find(m => m.slotId === slot.id);
-            const currentRec = (currentMeal && !currentMeal.isOut) ? getRecipeById(currentMeal.recipeId) : null;
-            const currentLabel = currentMeal && currentMeal.isOut
-              ? '🍽️ Aktuell: Auswärts'
-              : (currentRec ? ('Aktuell: ' + currentRec.name) : 'Aktuell: Leer');
+            const on = selectedSlot && slot.id === selectedSlot.id;
             return `
-              <button type="button" onclick="confirmPlanRecipeToSlot('${dayKey}', '${escJsAttr(slot.id)}')" class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-brand-500 text-left flex items-center justify-between gap-2 transition">
-                <div class="min-w-0">
-                  <div class="text-xs sm:text-sm font-extrabold">${slot.icon} ${escHtml(slot.label)}</div>
-                  <div class="text-[11px] text-slate-500 truncate mt-0.5">${escHtml(currentLabel)}</div>
-                </div>
-                <span class="px-2.5 py-1 rounded-lg ${allergenConflicts.length ? 'bg-red-600' : 'bg-brand-600'} text-white text-[11px] font-bold shrink-0">${allergenConflicts.length ? 'Trotzdem planen' : 'Einplanen'}</span>
+              <button type="button" onclick="selectPlanModalSlot('${escJsAttr(slot.id)}')" class="p-2.5 rounded-xl border text-left transition flex items-center gap-2 ${
+                on
+                  ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+              }">
+                <span class="text-base leading-none">${slot.icon}</span>
+                <span class="text-xs font-extrabold truncate">${escHtml(slot.label)}</span>
               </button>
             `;
           }).join('')}
         </div>
       </div>
+
+      <div class="space-y-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+        <div class="text-xs font-bold text-slate-500">3. Portionsgröße:</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" onclick="setPlanModalPortionMode(false)" class="py-2 px-2.5 rounded-xl text-xs font-extrabold border transition ${
+            !planModalState.lockPortion
+              ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent shadow-sm'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }">⚖️ Automatisch</button>
+          <button type="button" onclick="setPlanModalPortionMode(true)" class="py-2 px-2.5 rounded-xl text-xs font-extrabold border transition ${
+            planModalState.lockPortion
+              ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+          }">🔒 Fest (${escHtml(multLabel)})</button>
+        </div>
+        ${planModalState.lockPortion ? `
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Feste Menge pro Tag (Restkalorien passen sich an):</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="adjustPlanModalMultiplier(-0.25)" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-extrabold text-sm">−</button>
+              <span class="text-xs font-extrabold min-w-[38px] text-center">${escHtml(multLabel)}</span>
+              <button type="button" onclick="adjustPlanModalMultiplier(0.25)" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-extrabold text-sm">+</button>
+            </div>
+          </div>
+        ` : `
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">Portion wird automatisch an dein Tages-Kalorienziel angepasst.</div>
+        `}
+      </div>
+
+      <button type="button" onclick="confirmPlanRecipeToDays()" class="w-full py-3 px-4 rounded-xl ${allergenConflicts.length ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-600 hover:bg-brand-700'} text-white text-sm font-extrabold shadow-sm transition">
+        ${allergenConflicts.length ? '⚠️ Trotzdem einplanen: ' : '✅ Einplanen: '}${escHtml(daysSummary)} · ${escHtml(selectedSlot ? selectedSlot.label : 'Slot')}${planModalState.lockPortion ? (' (' + escHtml(multLabel) + ' 🔒)') : ''}
+      </button>
     </div>
   `);
 }
 
-function confirmPlanRecipeToSlot(dayKey, slotId) {
+function confirmPlanRecipeToDays() {
   const profile = getActiveProfile();
   if (!profile) return;
+  const dayKeys = Array.isArray(planModalState.dayKeys) && planModalState.dayKeys.length
+    ? planModalState.dayKeys
+    : [appState.selectedDay || getTodayDayKey()];
+  const slotId = planModalState.slotId || getDefaultSlotIdForRecipe(getRecipeById(planModalState.recipeId), profile);
+
   const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
   const prevModes = JSON.parse(JSON.stringify(profile.dayModes || {}));
   const opts = planModalState.lockPortion
     ? { multiplier: planModalState.customMultiplier || 1, isLocked: true }
     : { isLocked: false };
-  const res = assignRecipeToWeekSlot(profile, dayKey, slotId, planModalState.recipeId, undefined, opts);
+
+  const res = assignRecipeToMultipleDays(profile, dayKeys, slotId, planModalState.recipeId, undefined, opts);
   if (!res.ok) {
     showToast(res.reason || 'Fehler beim Einplanen.', 'error');
     return;
@@ -1051,7 +1170,10 @@ function confirmPlanRecipeToSlot(dayKey, slotId) {
   closeModal();
   renderApp(true);
   const multSuffix = res.isLocked ? (' (' + String(res.multiplier).replace('.', ',') + '× 🔒)') : '';
-  showUndoBar('Am ' + res.dayLabel + ' (' + res.slotLabel + ')' + multSuffix + ' eingeplant', prevPlan, profile.id, null, prevModes);
+  const scopeText = res.count === 7
+    ? 'Ganze Woche'
+    : (res.count === 1 ? ('Am ' + res.dayLabels[0]) : (res.count + ' Tage'));
+  showUndoBar(scopeText + ' (' + res.slotLabel + ')' + multSuffix + ' eingeplant', prevPlan, profile.id, null, prevModes);
 }
 
 /*************************************************************************
@@ -1836,6 +1958,13 @@ function setAIChefFeedback(type, msg, recipeId) {
   }
 }
 
+function setAISpeedMode(mode) {
+  appState.aiSpeedMode = mode === 'quality' ? 'quality' : 'fast';
+  saveState();
+  renderApp(true);
+  showToast(appState.aiSpeedMode === 'fast' ? '⚡ KI auf Turbo-Modus (Flash-Lite) gestellt.' : '🧠 KI auf Standard-Modus gestellt.', 'info');
+}
+
 function renderAISmartChefView(profile) {
   const hasKey = !!sanitizeApiKey(appState.apiKey || loadDedicatedApiKey());
   const fb = aiChefFeedback;
@@ -1854,6 +1983,22 @@ function renderAISmartChefView(profile) {
           <button type="button" onclick="appState.activeTab='profile'; appState.profileSubTab='settings'; appState.advancedProfileOpen=true; saveState(); renderApp();" class="px-3.5 py-2 rounded-xl bg-amber-600 text-white font-bold">API-Key jetzt eintragen →</button>
         </div>
       ` : ''}
+
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs font-bold text-slate-600 dark:text-slate-300">⚡ KI-Modus:</div>
+        <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+          <button type="button" onclick="setAISpeedMode('fast')" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition ${
+            (appState.aiSpeedMode || 'fast') === 'fast'
+              ? 'bg-brand-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300'
+          }">⚡ Turbo (schnell)</button>
+          <button type="button" onclick="setAISpeedMode('quality')" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition ${
+            appState.aiSpeedMode === 'quality'
+              ? 'bg-purple-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300'
+          }">🧠 Standard</button>
+        </div>
+      </section>
 
       <div id="ai-chef-feedback" class="${fb ? (fbStyles[fb.type] || fbStyles.loading) : 'hidden'}">
         ${fb ? (
@@ -1911,12 +2056,14 @@ async function handleAIGeneration(btnId, prompt, sys) {
   setAIChefFeedback('loading', '👨‍🍳 Rezept wird erstellt...');
   showAILoadingOverlay('👨‍🍳 Rezept wird erstellt...', 'chef');
 
+  const startedAt = Date.now();
   try {
     const rec = await callGeminiRecipeAPI(prompt, sys);
+    const secStr = ((Date.now() - startedAt) / 1000).toFixed(1).replace('.', ',');
     appState.customRecipes.unshift(rec);
     saveState();
     hideAILoadingOverlay();
-    setAIChefFeedback('success', '✅ "' + rec.name + '" wurde erstellt & gespeichert!', rec.id);
+    setAIChefFeedback('success', '✅ "' + rec.name + '" in ' + secStr + ' Sek. erstellt & gespeichert!', rec.id);
     showToast('✨ "' + rec.name + '" gespeichert!', 'success');
     appState.recipeSubTab = 'db';
     renderApp(true);
