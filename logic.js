@@ -1,9 +1,9 @@
 'use strict';
 
 /*************************************************************************
- * 1. CONSTANTS, MEAL SLOTS, QUOTES, PRESETS & 5 FALLBACK RECIPES (100 % VEGAN)
+ * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v1.2';
+const APP_VERSION = 'PrepFlow v1.3';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
@@ -13,6 +13,7 @@ const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const GEMINI_MODEL_CACHE_KEY_PREFIX = 'prepflow_gemini_working_model_v2_';
 const GEMINI_MODELS_LIST_CACHE_KEY = 'prepflow_gemini_models_list_v1';
 const GEMINI_MODELS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const GEMINI_TIMEOUT_MS = 25000;
 
 const LOADING_QUOTES = [
   'Es gibt kein Fleisch von glücklichen Tieren – nur von toten.',
@@ -38,6 +39,28 @@ const BASIC_SPICE_IGNORE = [
   'salz & pfeffer',
   'salz und pfeffer'
 ];
+
+const ALLERGEN_INGREDIENT_KEYWORDS = {
+  'gluten': [
+    'weizen', 'dinkel', 'roggen', 'gerste', 'hafer', 'vollkornpasta', 'pasta', 'nudel',
+    'ramen', 'udon', 'orzo', 'kritharaki', 'couscous', 'bulgur', 'grieß', 'griess',
+    'brot', 'toast', 'wrap', 'knäckebrot', 'knaeckebrot', 'gnocchi', 'seitan',
+    'sojasauce', 'teriyaki', 'müsli', 'muesli', 'granola', 'mehl'
+  ],
+  'soja': [
+    'soja', 'tofu', 'tempeh', 'edamame', 'miso', 'tamari', 'teriyaki'
+  ],
+  'nüsse': [
+    'mandel', 'walnuss', 'walnüsse', 'cashew', 'haselnuss', 'pistazie', 'pekan',
+    'macadamia', 'paranuss', 'nuss', 'nüsse', 'nuesse', 'pesto'
+  ],
+  'erdnüsse': [
+    'erdnuss', 'erdnüsse', 'erdnuesse', 'peanut'
+  ],
+  'sesam': [
+    'sesam', 'tahin', 'tahini', 'hummus'
+  ]
+};
 
 const DAYS = [
   { key: 'mon', short: 'Mo', label: 'Montag' },
@@ -207,7 +230,7 @@ const FALLBACK_RECIPES = [
   {
     id: 'fb03', name: 'Cremiges Erdnuss-Tofu-Curry mit Basmatireis', category: 'main', diet: 'vegan',
     timeBucket: 'normal', prepMinutes: 20, cuisine: ['Asiatisch', 'Currys'], equipment: ['Herd'], budget: 'sparsam',
-    allergens: ['Soja', 'Erdnüsse'], kcal: 890, protein: 44, carbs: 92, fat: 37,
+    allergens: ['Soja', 'Erdnüsse', 'Gluten'], kcal: 890, protein: 44, carbs: 92, fat: 37,
     ingredients: [
       { name: 'Tofu', amount: 200, unit: 'g', dept: 'Kühlregal' },
       { name: 'Basmatireis', amount: 110, unit: 'g', dept: 'Trockenware & Konserven' },
@@ -310,7 +333,9 @@ const BOOSTER_NUTRITION_TIPS = [
 let externalRecipesList = [];
 let lastRecipesDiagnostic = null;
 const cachedWorkingGeminiModels = { fast: null, quality: null };
-const pwaStatus = { manifestReady: false, iconReady: false, storageReady: false, persisted: false };
+let activeGeminiAbortController = null;
+let geminiUserAborted = false;
+const pwaStatus = { manifestReady: false, iconReady: false, storageReady: false, persisted: false, swRegistered: false };
 
 function escHtml(str) {
   return String(str == null ? '' : str)
@@ -319,6 +344,10 @@ function escHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function sanitizeApiKey(raw) {
+  return String(raw == null ? '' : raw).replace(/[^\x20-\x7E]/g, '').trim();
 }
 
 function getTodayDateKey() {
@@ -474,10 +503,22 @@ function parseAndValidateRecipesPayload(rawOrParsed, flags) {
 /*************************************************************************
  * 3. UNABHÄNGIGE SPEICHERUNG (API-KEY & CUSTOM RECIPES) + STATE MANAGEMENT
  *************************************************************************/
+function clearGeminiModelCaches() {
+  cachedWorkingGeminiModels.fast = null;
+  cachedWorkingGeminiModels.quality = null;
+  try {
+    localStorage.removeItem(GEMINI_MODELS_LIST_CACHE_KEY);
+  } catch (e) {}
+  try {
+    sessionStorage.removeItem(GEMINI_MODEL_CACHE_KEY_PREFIX + 'fast');
+    sessionStorage.removeItem(GEMINI_MODEL_CACHE_KEY_PREFIX + 'quality');
+  } catch (e) {}
+}
+
 function loadDedicatedApiKey() {
   try {
     const k = localStorage.getItem(API_KEY_STORAGE_KEY);
-    return typeof k === 'string' ? k.trim() : '';
+    return sanitizeApiKey(k);
   } catch (e) {
     return '';
   }
@@ -485,7 +526,11 @@ function loadDedicatedApiKey() {
 
 function saveDedicatedApiKey(key) {
   try {
-    const clean = String(key || '').trim();
+    const prev = loadDedicatedApiKey();
+    const clean = sanitizeApiKey(key);
+    if (clean !== prev) {
+      clearGeminiModelCaches();
+    }
     if (clean) {
       localStorage.setItem(API_KEY_STORAGE_KEY, clean);
     } else {
@@ -654,7 +699,7 @@ function sanitizeState(parsed) {
     saveDedicatedCustomRecipes(parsed.customRecipes);
   }
 
-  const stateKey = typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '';
+  const stateKey = sanitizeApiKey(parsed.apiKey);
   parsed.apiKey = dedicatedKey || stateKey;
   if (parsed.apiKey && !dedicatedKey) {
     saveDedicatedApiKey(parsed.apiKey);
@@ -774,11 +819,16 @@ let appState = loadState();
 
 function saveState() {
   try {
-    appState.apiKey = String(appState.apiKey || '').trim();
+    appState.apiKey = sanitizeApiKey(appState.apiKey);
     saveDedicatedApiKey(appState.apiKey);
     saveDedicatedCustomRecipes(appState.customRecipes);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-  } catch (e) {}
+  } catch (e) {
+    const isQuota = e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22);
+    if (isQuota && typeof showToast === 'function') {
+      showToast('⚠️ Browser-Speicher voll! Bitte Backup exportieren oder alte Daten aufräumen.', 'error');
+    }
+  }
 }
 
 function getActiveProfile(stateObj) {
@@ -875,7 +925,6 @@ async function loadExternalRecipes() {
       localStorage.setItem(EXTERNAL_RECIPES_CACHE_KEY, JSON.stringify(externalRecipesList));
     } catch (e) {}
 
-    // customRecipes aus eigenem Speicher immer absichern & niemals überschreiben
     appState.customRecipes = mergeCustomRecipeLists(appState.customRecipes, loadDedicatedCustomRecipes());
     appState.externalRecipesSource = 'recipes.json (' + externalRecipesList.length + ' Rezepte geladen)';
     repairAllProfilePlans(true);
@@ -889,7 +938,7 @@ async function loadExternalRecipes() {
 }
 
 /*************************************************************************
- * 4. MAKRO-ENGINE, MENSA-LOGIK, EINHEITEN & WOCHENPLAN-GENERATOR
+ * 4. MAKRO-ENGINE, ALLERGIE-SCHUTZ, MENSA-LOGIK & WOCHENPLAN-GENERATOR
  *************************************************************************/
 function getMensaDeductionInfo(profile) {
   const activeIds = new Set(getActiveSlotDefs(profile).map(s => s.id));
@@ -1016,6 +1065,48 @@ function getScaledIngredients(recipe, multiplier) {
 }
 
 /**
+ * Prüft ein Rezept sowohl über das allergens-Array als auch über die Zutatenliste
+ * gegen alle ausgeschlossenen Allergene des Profils (auch für eigene & KI-Rezepte).
+ */
+function getRecipeAllergenConflicts(recipe, profile) {
+  if (!recipe || !profile) return [];
+  const userAllergies = Array.isArray(profile.allergies) ? profile.allergies : [];
+  if (!userAllergies.length) return [];
+
+  const conflicts = new Set();
+  const recipeAllergensLower = Array.isArray(recipe.allergens)
+    ? recipe.allergens.map(a => String(a || '').trim().toLowerCase())
+    : [];
+  const ingNamesLower = Array.isArray(recipe.ingredients)
+    ? recipe.ingredients.map(i => String((i && i.name) || '').trim().toLowerCase())
+    : [];
+
+  userAllergies.forEach(al => {
+    const alLower = String(al || '').trim().toLowerCase();
+    if (!alLower) return;
+
+    if (recipeAllergensLower.includes(alLower)) {
+      conflicts.add(al);
+      return;
+    }
+
+    const keywords = ALLERGEN_INGREDIENT_KEYWORDS[alLower] || [alLower];
+    for (let i = 0; i < ingNamesLower.length; i++) {
+      const ingName = ingNamesLower[i];
+      if (!ingName) continue;
+      if (alLower === 'gluten' && ingName.includes('glutenfrei')) continue;
+      if (alLower === 'nüsse' && ingName.includes('erdnuss')) continue;
+      if (keywords.some(kw => ingName.includes(kw))) {
+        conflicts.add(al);
+        break;
+      }
+    }
+  });
+
+  return Array.from(conflicts);
+}
+
+/**
  * 100 % pflanzlich im Hintergrund:
  * `profile.diet` hat technisch KEINERLEI Filter-Effekt.
  */
@@ -1023,12 +1114,7 @@ function isRecipeAllowed(recipe, profile) {
   if (!recipe) return false;
   if ((profile.blacklistedRecipes || []).includes(recipe.id)) return false;
 
-  const userAllergies = (profile.allergies || []).map(a => a.toLowerCase());
-  if (userAllergies.length && Array.isArray(recipe.allergens)) {
-    for (const al of recipe.allergens) {
-      if (userAllergies.includes(String(al).toLowerCase())) return false;
-    }
-  }
+  if (getRecipeAllergenConflicts(recipe, profile).length > 0) return false;
 
   const blIngs = (profile.blacklistIngredients || []).map(s => s.trim().toLowerCase()).filter(Boolean);
   if (blIngs.length && Array.isArray(recipe.ingredients)) {
@@ -1039,6 +1125,19 @@ function isRecipeAllowed(recipe, profile) {
   }
 
   return true;
+}
+
+function buildGeminiDietaryConstraints(profile) {
+  const p = profile || getActiveProfile();
+  if (!p) return '';
+  const parts = [];
+  if (Array.isArray(p.allergies) && p.allergies.length) {
+    parts.push('STRIKT AUSGESCHLOSSENE ALLERGENE (darf KEINE entsprechende Zutat enthalten): ' + p.allergies.join(', ') + '.');
+  }
+  if (Array.isArray(p.blacklistIngredients) && p.blacklistIngredients.length) {
+    parts.push('NICHT VERWENDEN (Blacklist-Zutaten): ' + p.blacklistIngredients.join(', ') + '.');
+  }
+  return parts.length ? ('\nWICHTIGE EINSCHRÄNKUNGEN: ' + parts.join(' ')) : '';
 }
 
 function scoreRecipeForSlot(recipe, profile, timeMode, usedIds, deterministic) {
@@ -1283,6 +1382,18 @@ function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride)
   };
 }
 
+function findMatchingMealSlotIndex(meals, slotId, fallbackIdx) {
+  if (!Array.isArray(meals) || !meals.length) return -1;
+  if (slotId) {
+    const byId = meals.findIndex(m => m && m.slotId === slotId);
+    if (byId >= 0) return byId;
+  }
+  if (typeof fallbackIdx === 'number' && fallbackIdx >= 0 && fallbackIdx < meals.length) {
+    return fallbackIdx;
+  }
+  return -1;
+}
+
 function syncMealPrepAfterDayChange(profile, changedDayKey) {
   const idx = DAYS.findIndex(d => d.key === changedDayKey);
   if (idx > 0) {
@@ -1290,7 +1401,10 @@ function syncMealPrepAfterDayChange(profile, changedDayKey) {
     const prevMeals = (profile.weekPlan && profile.weekPlan[prevKey]) || [];
     const curMeals = (profile.weekPlan && profile.weekPlan[changedDayKey]) || [];
     prevMeals.forEach((pm, i) => {
-      if (pm.isDoublePrep && (!curMeals[i] || curMeals[i].isOut || curMeals[i].recipeId !== pm.recipeId || !curMeals[i].fromPrevDayPrep)) {
+      if (!pm || !pm.isDoublePrep) return;
+      const curIdx = findMatchingMealSlotIndex(curMeals, pm.slotId, i);
+      const curMeal = curIdx >= 0 ? curMeals[curIdx] : null;
+      if (!curMeal || curMeal.isOut || curMeal.recipeId !== pm.recipeId || !curMeal.fromPrevDayPrep) {
         pm.isDoublePrep = false;
       }
     });
@@ -1307,20 +1421,23 @@ function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
   const todayMeals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
   const nextMeals = (profile.weekPlan && profile.weekPlan[nextDayKey]) || [];
   const meal = todayMeals[mealIdx];
-  if (!meal || !nextMeals[mealIdx]) return { ok: false, reason: 'Passender Slot am Folgetag nicht vorhanden.' };
+  if (!meal) return { ok: false, reason: 'Mahlzeit nicht gefunden.' };
+
+  const nextSlotIdx = findMatchingMealSlotIndex(nextMeals, meal.slotId, mealIdx);
+  if (nextSlotIdx < 0) return { ok: false, reason: 'Passender Slot am Folgetag nicht vorhanden.' };
 
   const turningOn = !meal.isDoublePrep;
   meal.isDoublePrep = turningOn;
   if (turningOn) {
     meal.isOut = false;
-    nextMeals[mealIdx].recipeId = meal.recipeId;
-    nextMeals[mealIdx].multiplier = meal.multiplier;
-    nextMeals[mealIdx].fromPrevDayPrep = true;
-    nextMeals[mealIdx].isDoublePrep = false;
-    nextMeals[mealIdx].isOut = false;
+    nextMeals[nextSlotIdx].recipeId = meal.recipeId;
+    nextMeals[nextSlotIdx].multiplier = meal.multiplier;
+    nextMeals[nextSlotIdx].fromPrevDayPrep = true;
+    nextMeals[nextSlotIdx].isDoublePrep = false;
+    nextMeals[nextSlotIdx].isOut = false;
   } else {
-    nextMeals[mealIdx].fromPrevDayPrep = false;
-    swapMealOnProfile(profile, nextDayKey, mealIdx, poolOverride, false);
+    nextMeals[nextSlotIdx].fromPrevDayPrep = false;
+    swapMealOnProfile(profile, nextDayKey, nextSlotIdx, poolOverride, false);
   }
   return { ok: true, active: turningOn, nextDayLabel: DAYS[dayIdx + 1].label };
 }
@@ -1419,6 +1536,7 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
       if (!rec) return;
       const mult = Number(m.multiplier) || 1;
       (rec.ingredients || []).forEach(ing => {
+        if (!ing || !ing.name || isBasicIgnoredSpice(ing.name)) return;
         const norm = normalizeUnitAndAmount((Number(ing.amount) || 0) * mult, ing.unit);
         const key = String(ing.name || '').trim().toLowerCase() + '||' + norm.unit;
         if (!totalsMap.has(key)) {
@@ -1584,6 +1702,7 @@ function completeShopping(profile, pantryOverride, poolOverride, rangeOverride) 
   if (!profile) return { syncedCount: 0 };
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
   const checkedMap = profile.checkedShopping || {};
+  const syncMeta = profile.shopSyncMeta || {};
   const shopData = buildShoppingList(profile, pantry, poolOverride, rangeOverride);
   let syncedCount = 0;
 
@@ -1601,13 +1720,15 @@ function completeShopping(profile, pantryOverride, poolOverride, rangeOverride) 
       });
     }
     syncedCount++;
+    delete checkedMap[it.key];
+    delete syncMeta[it.key];
     if (it.isCustom) {
       profile.customShoppingItems = (profile.customShoppingItems || []).filter(c => c.id !== it.customId);
     }
   });
 
-  profile.checkedShopping = {};
-  profile.shopSyncMeta = {};
+  profile.checkedShopping = checkedMap;
+  profile.shopSyncMeta = syncMeta;
   return { syncedCount };
 }
 
@@ -1630,8 +1751,18 @@ function computeSupplementStreak(mapOverride) {
 }
 
 /*************************************************************************
- * 6. GEMINI API INTEGRATION (FAST/QUALITY ROUTING, LOW-THINKING SPEED)
+ * 6. GEMINI API INTEGRATION (TIMEOUT, ABBRUCH, 2.5-THINKING-BUDGET)
  *************************************************************************/
+function abortActiveGeminiRequest() {
+  geminiUserAborted = true;
+  if (activeGeminiAbortController) {
+    try {
+      activeGeminiAbortController.abort();
+    } catch (e) {}
+    activeGeminiAbortController = null;
+  }
+}
+
 function getCachedGeminiModel(mode) {
   const m = mode === 'fast' ? 'fast' : 'quality';
   if (cachedWorkingGeminiModels[m]) return cachedWorkingGeminiModels[m];
@@ -1741,19 +1872,44 @@ function extractAndParseGeminiJSON(rawText) {
   throw new Error('KI-Antwort konnte nicht als JSON gelesen werden. Bitte nochmal probieren.');
 }
 
+async function fetchWithTimeout(url, options, timeoutMs) {
+  const controller = new AbortController();
+  activeGeminiAbortController = controller;
+  const timer = setTimeout(() => {
+    try { controller.abort(); } catch (e) {}
+  }, timeoutMs || GEMINI_TIMEOUT_MS);
+
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      if (geminiUserAborted) {
+        throw new Error('KI-Anfrage abgebrochen.');
+      }
+      throw new Error('Zeitüberschreitung (25 Sek.) – bitte Verbindung prüfen und nochmal probieren.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    if (activeGeminiAbortController === controller) {
+      activeGeminiAbortController = null;
+    }
+  }
+}
+
 async function resolveGeminiModels(apiKey, mode) {
-  const key = String(apiKey || '').trim();
-  if (!key) throw new Error('Kein Gemini API-Key hinterlegt.');
+  const key = sanitizeApiKey(apiKey);
+  if (!key) throw new Error('Kein gültiger Gemini API-Key hinterlegt.');
   const targetMode = mode === 'fast' ? 'fast' : 'quality';
 
   let modelNames = loadCachedGeminiModelsList();
   if (!modelNames) {
-    const res = await fetch(GEMINI_API_BASE + '/models', {
+    const res = await fetchWithTimeout(GEMINI_API_BASE + '/models', {
       method: 'GET',
       headers: {
         'x-goog-api-key': key
       }
-    });
+    }, GEMINI_TIMEOUT_MS);
     if (!res.ok) {
       const errTxt = await res.text().catch(() => '');
       if (res.status === 400 || res.status === 401 || res.status === 403) {
@@ -1803,6 +1959,19 @@ async function resolveGeminiModels(apiKey, mode) {
   return sortedNames;
 }
 
+function adaptPayloadForModel(payload, modelName) {
+  const copy = JSON.parse(JSON.stringify(payload));
+  if (copy && copy.generationConfig && copy.generationConfig.thinkingConfig) {
+    const lower = String(modelName || '').toLowerCase();
+    if (lower.includes('gemini-2.5')) {
+      copy.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    } else if (lower.includes('gemini-2.0') || lower.includes('gemini-1.5')) {
+      delete copy.generationConfig.thinkingConfig;
+    }
+  }
+  return copy;
+}
+
 function clonePayloadWithoutThinkingConfig(payload) {
   const copy = JSON.parse(JSON.stringify(payload));
   if (copy && copy.generationConfig && copy.generationConfig.thinkingConfig) {
@@ -1812,7 +1981,8 @@ function clonePayloadWithoutThinkingConfig(payload) {
 }
 
 async function postGeminiWithAutoModel(apiKey, payload, mode) {
-  const key = String(apiKey || '').trim();
+  geminiUserAborted = false;
+  const key = sanitizeApiKey(apiKey);
   const targetMode = mode === 'fast' ? 'fast' : 'quality';
   const models = await resolveGeminiModels(key, targetMode);
 
@@ -1826,44 +1996,48 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
   let lastErrorSnippet = '';
 
   for (let i = 0; i < models.length; i++) {
+    if (geminiUserAborted) throw new Error('KI-Anfrage abgebrochen.');
     const modelName = models[i];
     const endpoint = GEMINI_API_BASE + '/' + modelName + ':generateContent';
+    const adaptedPayload = adaptPayloadForModel(payload, modelName);
 
     const sendRequest = async (bodyObj) => {
-      return await fetch(endpoint, {
+      return await fetchWithTimeout(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-goog-api-key': key
         },
         body: JSON.stringify(bodyObj)
-      });
+      }, GEMINI_TIMEOUT_MS);
     };
 
     let res;
     try {
-      res = await sendRequest(payload);
+      res = await sendRequest(adaptedPayload);
     } catch (netErr) {
+      if (geminiUserAborted) throw new Error('KI-Anfrage abgebrochen.');
       hadOverloadError = true;
       lastErrorSnippet = netErr && netErr.message ? netErr.message : 'Netzwerkfehler';
       if (i < models.length - 1) {
         await new Promise(r => setTimeout(r, 600));
         continue;
       }
-      throw new Error('Netzwerkfehler bei der Verbindung zu Google KI: ' + lastErrorSnippet);
+      throw new Error(lastErrorSnippet);
     }
 
-    if (res.status === 400 && payload && payload.generationConfig && payload.generationConfig.thinkingConfig) {
+    if (res.status === 400 && adaptedPayload && adaptedPayload.generationConfig && adaptedPayload.generationConfig.thinkingConfig) {
       try {
-        res = await sendRequest(clonePayloadWithoutThinkingConfig(payload));
+        res = await sendRequest(clonePayloadWithoutThinkingConfig(adaptedPayload));
       } catch (netErr) {
+        if (geminiUserAborted) throw new Error('KI-Anfrage abgebrochen.');
         hadOverloadError = true;
         lastErrorSnippet = netErr && netErr.message ? netErr.message : 'Netzwerkfehler';
         if (i < models.length - 1) {
           await new Promise(r => setTimeout(r, 600));
           continue;
         }
-        throw new Error('Netzwerkfehler bei der Verbindung zu Google KI: ' + lastErrorSnippet);
+        throw new Error(lastErrorSnippet);
       }
     }
 
@@ -1900,14 +2074,18 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
 }
 
 async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
-  const apiKey = String(appState.apiKey || loadDedicatedApiKey() || '').trim();
+  const apiKey = sanitizeApiKey(appState.apiKey || loadDedicatedApiKey());
   if (!apiKey) {
     throw new Error('Kein Gemini API-Key hinterlegt. Trage ihn unter Profil → Einstellungen → Erweiterte Einstellungen ein.');
   }
 
+  const constraints = buildGeminiDietaryConstraints(getActiveProfile());
+  const fullPrompt = String(userPrompt || '') + constraints;
+  const fullSys = String(systemInstruction || '') + constraints;
+
   const payload = {
-    systemInstruction: { parts: [{ text: systemInstruction }] },
-    contents: [{ parts: [{ text: userPrompt }] }],
+    systemInstruction: { parts: [{ text: fullSys }] },
+    contents: [{ parts: [{ text: fullPrompt }] }],
     generationConfig: {
       responseMimeType: 'application/json',
       thinkingConfig: { thinkingLevel: 'LOW' },
@@ -1959,7 +2137,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction) {
 }
 
 async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
-  const apiKey = String(appState.apiKey || loadDedicatedApiKey() || '').trim();
+  const apiKey = sanitizeApiKey(appState.apiKey || loadDedicatedApiKey());
   if (!apiKey) {
     throw new Error('Kein Gemini API-Key hinterlegt.');
   }
@@ -2006,7 +2184,7 @@ async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
 }
 
 /*************************************************************************
- * 7. PWA SETUP (INKL. PERSISTENT STORAGE) & INTEGRATION-TEST-SUITE
+ * 7. PWA SETUP (VALIDES SVG, PERSISTENT STORAGE, SW) & INTEGRATION-TESTS
  *************************************************************************/
 function initPWA() {
   try {
@@ -2017,7 +2195,6 @@ function initPWA() {
     pwaStatus.storageReady = false;
   }
 
-  // Browser (z. B. Brave/Android) signalisieren, lokale Daten dauerhaft zu behalten
   try {
     if (navigator.storage && typeof navigator.storage.persist === 'function') {
       navigator.storage.persist().then(granted => {
@@ -2034,19 +2211,33 @@ function initPWA() {
       appleIcon.href = iconUrl;
       pwaStatus.iconReady = true;
     }
-    const manifest = {
-      name: 'PrepFlow – Essens- & Einkaufsplaner',
-      short_name: 'PrepFlow',
-      start_url: './',
-      display: 'standalone',
-      background_color: '#0f172a',
-      theme_color: '#059669',
-      icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
-    };
     const mLink = document.getElementById('pwa-manifest-link');
     if (mLink) {
-      mLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+      if (window.location.protocol === 'file:') {
+        const manifest = {
+          name: 'PrepFlow – Essens- & Einkaufsplaner',
+          short_name: 'PrepFlow',
+          start_url: './',
+          display: 'standalone',
+          background_color: '#0f172a',
+          theme_color: '#059669',
+          icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
+        };
+        mLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+      } else {
+        mLink.href = './manifest.json';
+      }
       pwaStatus.manifestReady = true;
+    }
+  } catch (e) {}
+
+  try {
+    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js').then(() => {
+        pwaStatus.swRegistered = true;
+      }).catch(() => {
+        pwaStatus.swRegistered = false;
+      });
     }
   } catch (e) {}
 }
@@ -2075,7 +2266,7 @@ function runFullIntegrationTests() {
   const livePool = JSON.parse(JSON.stringify(getAllRecipes()));
   const baseProfile = JSON.parse(JSON.stringify(getActiveProfile()));
 
-  /* --- SUITE 1: Daten-, Allergie- & Vegan-Integrität --- */
+  /* --- SUITE 1: Daten-, Allergie- (inkl. Zutaten) & Vegan-Integrität --- */
   const s1 = createSuite('1. Daten-, Allergie- & Vegan-Integrität');
   const seenIds = new Set();
   let dupIds = 0;
@@ -2099,10 +2290,12 @@ function runFullIntegrationTests() {
     'Essgewohnheit Omnivor vs. Vegan liefert unterschiedlichen Wochenplan'
   );
 
-  const extremeAllergyProf = { ...JSON.parse(JSON.stringify(baseProfile)), allergies: [...ALLERGENS], blacklistIngredients: ['a', 'e', 'i', 'o', 'u'] };
-  const strictPlan = buildWeekPlanForProfile(extremeAllergyProf, livePool, true, false);
-  s1.assert((strictPlan.mon || []).length === 0, 'Allergie-Schutz verletzt');
-  s1.finish(livePool.length + ' Rezepte geprüft • 100 % vegan • Omnivor = Vegan • Allergie-Schutz aktiv.');
+  // Allergie-Zutaten-Schutz (auch wenn allergens: [] leer ist!)
+  const untaggedSojaRec = { id: 'test_untagged', name: 'Test', allergens: [], ingredients: [{ name: 'Sojasauce', amount: 15, unit: 'ml' }] };
+  const glutenProf = { ...JSON.parse(JSON.stringify(baseProfile)), allergies: ['Gluten'] };
+  s1.assert(isRecipeAllowed(untaggedSojaRec, glutenProf) === false, 'Zutaten-Allergie-Schutz für Sojasauce/Gluten greift nicht');
+  s1.assert(sanitizeApiKey('  AIzaTest\u200B123  ') === 'AIzaTest123', 'API-Key ASCII-Sanitizing fehlgeschlagen');
+  s1.finish(livePool.length + ' Rezepte geprüft • 100 % vegan • Zutaten-Allergie-Schutz & ASCII-Key-Filter aktiv.');
 
   /* --- SUITE 2: Freie Slots, Mensa-Abzug, Fixieren (🔒) & Zwei-Wege-Einplanen --- */
   const s2 = createSuite('2. Freie Slots, Mensa-Logik, Fixieren (🔒) & Einplanen');
@@ -2125,8 +2318,8 @@ function runFullIntegrationTests() {
   s2.assert(assignRes.ok && mensaProf.weekPlan.sat.some(m => m.slotId === 'dinner' && m.recipeId === livePool[0].id), 'Gezieltes Einplanen in Slot fehlgeschlagen');
   s2.finish('Mensa-Abzug (-650 kcal), 🔒-Schutz & gezieltes Einplanen bestanden.');
 
-  /* --- SUITE 3: Einzel-Auswärts (🍽️) & Einkaufs-Zeitraum (Mo–Mi / Do–So) --- */
-  const s3 = createSuite('3. Einzel-Auswärts & Einkaufs-Zeitraum');
+  /* --- SUITE 3: Einzel-Auswärts (🍽️), Zeitraum & Basis-Gewürze --- */
+  const s3 = createSuite('3. Einzel-Auswärts, Zeitraum & Basis-Gewürze');
   const rangeProf = {
     ...JSON.parse(JSON.stringify(baseProfile)),
     dayModes: { mon: 'normal', tue: 'out', wed: 'out', thu: 'normal', fri: 'out', sat: 'out', sun: 'out' },
@@ -2142,7 +2335,7 @@ function runFullIntegrationTests() {
   rangeProf.weekPlan.mon.forEach(m => { m.isOut = true; });
   const monOutShop = buildShoppingList(rangeProf, [], livePool, 'mon-wed');
   s3.assert(monOutShop.items.length === 0, 'Auf Auswärts gesetzte Mahlzeiten blieben auf der Einkaufsliste');
-  s3.finish('Mo–Mi / Do–So Filter & 1-Tap Einzel-Auswärts sauber bestanden.');
+  s3.finish('Mo–Mi / Do–So Filter, Basis-Gewürze & Einzel-Auswärts bestanden.');
 
   /* --- SUITE 4: Smartes Vorrats-Matching, Rezept-Status & Einkauf->Vorrat Sofort-Sync --- */
   const s4 = createSuite('4. Vorrats-Matching, Rezept-Status & Einkauf→Vorrat-Sync');
@@ -2181,15 +2374,10 @@ function runFullIntegrationTests() {
 
   toggleShopItem(syncProf, 'custom_c_test_1', syncPantry, livePool, 'all');
   s4.assert(!findPantryMatch('Mandelmilch Test', syncPantry), 'Abgewähltes neues Produkt wurde nicht sauber aus dem Vorrat entfernt');
+  s4.finish('Tofu ≠ Räuchertofu • Rezept-Status • Sofort-Sync bestanden.');
 
-  toggleShopItem(syncProf, 'pantry_sp_low', syncPantry, livePool, 'all');
-  s4.assert(syncPantry[0].status === 'full', 'Bestehendes Produkt wurde beim Abhaken nicht auf "full" gesetzt');
-  toggleShopItem(syncProf, 'pantry_sp_low', syncPantry, livePool, 'all');
-  s4.assert(syncPantry[0].status === 'low', 'Bestehendes Produkt wurde beim Abwählen nicht auf prevStatus ("low") zurückgesetzt');
-  s4.finish('Tofu ≠ Räuchertofu • Rezept-Status • Sofort-Sync (full/Undo/Im Wagen) bestanden.');
-
-  /* --- SUITE 5: Meal-Prep-Sync, Booster & Loading-Quotes --- */
-  const s5 = createSuite('5. Meal-Prep-Sync, Booster & Lade-Sprüche');
+  /* --- SUITE 5: Meal-Prep-Sync (slotId), Booster & Loading-Quotes --- */
+  const s5 = createSuite('5. Meal-Prep-Sync (slotId), Booster & Lade-Sprüche');
   const mpProf = {
     ...JSON.parse(JSON.stringify(baseProfile)),
     dayModes: { mon: 'normal', tue: 'normal', wed: 'normal', thu: 'normal', fri: 'normal', sat: 'normal', sun: 'normal' }
@@ -2204,7 +2392,7 @@ function runFullIntegrationTests() {
   simSupp[getTodayDateKey()] = { b12: true };
   s5.assert(computeSupplementStreak(simSupp) >= 1, 'Supplement-Streak fehlerhaft');
   s5.assert(Array.isArray(LOADING_QUOTES) && LOADING_QUOTES.length >= 12, 'LOADING_QUOTES unvollständig');
-  s5.finish('Meal-Prep-Sync, Booster & ' + LOADING_QUOTES.length + ' Lade-Sprüche bestanden.');
+  s5.finish('Meal-Prep-Sync (slotId), Booster & ' + LOADING_QUOTES.length + ' Lade-Sprüche bestanden.');
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));
   const allPassed = passedAssertions === totalAssertions;

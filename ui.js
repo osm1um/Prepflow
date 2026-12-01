@@ -26,8 +26,18 @@ let activeModalRecipe = {
   checkedSteps: {}
 };
 
+function escJsAttr(str) {
+  return escHtml(
+    String(str == null ? '' : str)
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/\r/g, '')
+      .replace(/\n/g, ' ')
+  );
+}
+
 /*************************************************************************
- * 2. KI-LADE-OVERLAY MIT ETHISCHEN SPRÜCHEN (ROTATION ALLE 3,5 SEK.)
+ * 2. KI-LADE-OVERLAY MIT ETHISCHEN SPRÜCHEN & ABBRECHEN-BUTTON
  *************************************************************************/
 function pickNextLoadingQuote() {
   const list = (typeof LOADING_QUOTES !== 'undefined' && Array.isArray(LOADING_QUOTES) && LOADING_QUOTES.length)
@@ -59,8 +69,13 @@ function showAILoadingOverlay(statusText) {
           „${escHtml(pickNextLoadingQuote())}“
         </p>
       </div>
-      <div class="text-[10px] font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">
-        100 % pflanzlich • PrepFlow KI
+      <div class="pt-1 flex flex-col items-center gap-2.5">
+        <button type="button" onclick="cancelActiveAIRequest()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition min-h-[38px]">
+          ✕ Abbrechen
+        </button>
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">
+          100 % pflanzlich • PrepFlow KI
+        </div>
       </div>
     </div>
   `;
@@ -88,11 +103,26 @@ function hideAILoadingOverlay() {
   if (existing) existing.remove();
 }
 
+function cancelActiveAIRequest() {
+  if (typeof abortActiveGeminiRequest === 'function') {
+    abortActiveGeminiRequest();
+  }
+  hideAILoadingOverlay();
+  setAIChefFeedback('error', '⏹️ KI-Anfrage wurde abgebrochen.');
+  showToast('KI-Anfrage abgebrochen.', 'info');
+}
+
 /*************************************************************************
- * 3. WAKE LOCK (KOCH-DISPLAY BLEIBT WACH) & HAPTIK
+ * 3. WAKE LOCK (KOCH-DISPLAY BLEIBT WACH + VISIBILITYCHANGE) & HAPTIK
  *************************************************************************/
+function isRecipeModalCurrentlyOpen() {
+  const bd = document.getElementById('modal-backdrop');
+  return !!(bd && !bd.classList.contains('hidden') && activeModalRecipe && activeModalRecipe.id);
+}
+
 async function requestScreenWakeLock() {
   try {
+    if (document.visibilityState !== 'visible') return;
     if ('wakeLock' in navigator && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
       wakeLockSentinel = await navigator.wakeLock.request('screen');
       wakeLockSentinel.addEventListener('release', () => {
@@ -111,6 +141,12 @@ function releaseScreenWakeLock() {
   } catch (e) {}
 }
 
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && isRecipeModalCurrentlyOpen() && !wakeLockSentinel) {
+    requestScreenWakeLock();
+  }
+});
+
 function triggerHaptic(ms) {
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -120,13 +156,14 @@ function triggerHaptic(ms) {
 }
 
 /*************************************************************************
- * 4. UNDO-BALKEN (4 SEKUNDEN RÜCKGÄNGIG)
+ * 4. UNDO-BALKEN (4 SEKUNDEN RÜCKGÄNGIG, INKL. BLACKLIST-RESTORE)
  *************************************************************************/
-function showUndoBar(label, prevWeekPlan, profileId) {
+function showUndoBar(label, prevWeekPlan, profileId, prevBlacklistedRecipes) {
   clearUndoBar();
   undoSnapshot = {
     profileId: profileId,
-    weekPlan: prevWeekPlan
+    weekPlan: prevWeekPlan,
+    blacklistedRecipes: Array.isArray(prevBlacklistedRecipes) ? prevBlacklistedRecipes : null
   };
 
   let bar = document.getElementById('prepflow-undo-bar');
@@ -166,6 +203,9 @@ function performUndo() {
   const targetProf = appState.profiles.find(p => p.id === undoSnapshot.profileId);
   if (targetProf && undoSnapshot.weekPlan) {
     targetProf.weekPlan = undoSnapshot.weekPlan;
+    if (Array.isArray(undoSnapshot.blacklistedRecipes)) {
+      targetProf.blacklistedRecipes = undoSnapshot.blacklistedRecipes;
+    }
     saveState();
     clearUndoBar();
     renderApp(true);
@@ -449,17 +489,23 @@ function renderMealCard(profile, dayKey, meal, idx) {
   const eaten = !!meal.eaten;
   const locked = !!meal.isLocked;
   const cookMult = meal.isDoublePrep ? (meal.multiplier * 2) : meal.multiplier;
+  const allergenConflicts = getRecipeAllergenConflicts(r, profile);
+  const safeId = escJsAttr(r.id);
+  const safeSlotId = escJsAttr(meal.slotId);
+  const safeSlotLabel = escJsAttr(meal.slotLabel);
 
   return `
     <article class="p-3.5 rounded-2xl border transition space-y-2.5 ${
       eaten
         ? 'border-emerald-300/80 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 opacity-80'
-        : (locked
-            ? 'border-amber-300 dark:border-amber-700/80 bg-amber-50/30 dark:bg-amber-950/15'
-            : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40')
+        : (allergenConflicts.length
+            ? 'border-red-300 dark:border-red-800 bg-red-50/30 dark:bg-red-950/20'
+            : (locked
+                ? 'border-amber-300 dark:border-amber-700/80 bg-amber-50/30 dark:bg-amber-950/15'
+                : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40'))
     }">
       <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0 flex-1 cursor-pointer" onclick="openRecipeModal('${r.id}', ${cookMult}, ${!!meal.isDoublePrep})">
+        <div class="min-w-0 flex-1 cursor-pointer" onclick="openRecipeModal('${safeId}', ${cookMult}, ${!!meal.isDoublePrep})">
           <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
             <span class="text-brand-600 dark:text-brand-400">${escHtml(meal.slotLabel)}</span>
             <span>•</span>
@@ -469,13 +515,14 @@ function renderMealCard(profile, dayKey, meal, idx) {
             ${locked ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">🔒 Fixiert</span>' : ''}
             ${meal.isDoublePrep ? '<span class="px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">🍱 2× Prep</span>' : ''}
             ${meal.fromPrevDayPrep ? '<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">♻️ Vortag-Prep</span>' : ''}
+            ${allergenConflicts.length ? `<span class="px-1.5 py-0.5 rounded-md bg-red-600 text-white">⚠️ ${escHtml(allergenConflicts.join(', '))}</span>` : ''}
           </div>
           <h3 class="text-sm sm:text-base font-extrabold leading-snug mt-0.5 break-words ${eaten ? 'line-through text-slate-400' : 'text-slate-900 dark:text-white'}">${escHtml(r.name)}</h3>
           <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
             <strong>${sc.kcal} kcal</strong> • ${sc.protein}g P • ${sc.carbs}g C • ${sc.fat}g F
           </div>
         </div>
-        <button type="button" onclick="openRecipeModal('${r.id}', ${cookMult}, ${!!meal.isDoublePrep})" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold shrink-0 min-h-[40px]">
+        <button type="button" onclick="openRecipeModal('${safeId}', ${cookMult}, ${!!meal.isDoublePrep})" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold shrink-0 min-h-[40px]">
           📖 Kochen
         </button>
       </div>
@@ -485,7 +532,7 @@ function renderMealCard(profile, dayKey, meal, idx) {
           eaten ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
         }">${eaten ? '✅ Gegessen' : '○ Gegessen'}</button>
         <button type="button" onclick="openSwapModal('${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold min-h-[34px]">🔄 Tauschen</button>
-        <button type="button" onclick="startRecipePickerForSlot('${dayKey}', '${escHtml(meal.slotId)}', '${escHtml(meal.slotLabel)}')" class="px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 text-[11px] font-bold min-h-[34px]">📖 Wählen</button>
+        <button type="button" onclick="startRecipePickerForSlot('${dayKey}', '${safeSlotId}', '${safeSlotLabel}')" class="px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 text-[11px] font-bold min-h-[34px]">📖 Wählen</button>
         <button type="button" onclick="toggleMealOut('${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold min-h-[34px]">🍽️ Auswärts</button>
         <button type="button" onclick="toggleMealLock('${dayKey}', ${idx})" title="Fixieren (bleibt beim Neu-Mixen erhalten)" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
           locked ? 'bg-amber-500 text-white border-amber-500' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
@@ -495,10 +542,10 @@ function renderMealCard(profile, dayKey, meal, idx) {
             meal.isDoublePrep ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
           }">🍱 ${meal.isDoublePrep ? '2×' : 'Prep'}</button>
         ` : ''}
-        <button type="button" onclick="toggleFavorite('${r.id}')" title="Als Favorit merken" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
+        <button type="button" onclick="toggleFavorite('${safeId}')" title="Als Favorit merken" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold min-h-[34px] ${
           isFav ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border-rose-300 dark:border-rose-800' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
         }">${isFav ? '❤️' : '🤍'}</button>
-        <button type="button" onclick="blockRecipe('${r.id}', '${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-500 hover:text-red-600 min-h-[34px]" title="Nie wieder vorschlagen">🚫</button>
+        <button type="button" onclick="blockRecipe('${safeId}', '${dayKey}', ${idx})" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-500 hover:text-red-600 min-h-[34px]" title="Nie wieder vorschlagen">🚫</button>
       </div>
     </article>
   `;
@@ -537,7 +584,7 @@ function renderAllDaysView(profile) {
                         if (!r) return '';
                         const cookMult = m.isDoublePrep ? (m.multiplier * 2) : m.multiplier;
                         return `
-                          <div onclick="openRecipeModal('${r.id}', ${cookMult}, ${!!m.isDoublePrep})" class="py-1.5 flex items-center justify-between gap-2 cursor-pointer text-xs">
+                          <div onclick="openRecipeModal('${escJsAttr(r.id)}', ${cookMult}, ${!!m.isDoublePrep})" class="py-1.5 flex items-center justify-between gap-2 cursor-pointer text-xs">
                             <span class="truncate ${m.eaten ? 'line-through text-slate-400' : ''}"><strong class="text-brand-600 dark:text-brand-400">${escHtml(m.slotLabel)}:</strong> ${m.isLocked ? '🔒 ' : ''}${escHtml(r.name)}</span>
                             <span class="text-slate-400 shrink-0">${r.prepMinutes}m</span>
                           </div>
@@ -582,7 +629,7 @@ function renderBoosterCard(profile) {
           ${SUPPLEMENTS_CONFIG.map(s => {
             const done = !!todaySupp[s.id];
             return `
-              <button type="button" onclick="toggleSupplementCheck('${s.id}')" class="flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition min-h-[44px] ${
+              <button type="button" onclick="toggleSupplementCheck('${escJsAttr(s.id)}')" class="flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition min-h-[44px] ${
                 done
                   ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
                   : 'bg-white/85 dark:bg-slate-900/80 border-brand-200/60 dark:border-slate-700 text-slate-700 dark:text-slate-200'
@@ -619,7 +666,7 @@ function renderBoosterCard(profile) {
 }
 
 /*************************************************************************
- * 8. ZWEI-WEGE-VERBINDUNG: REZEPTE ↔ WOCHENPLAN (WEG A & WEG B)
+ * 8. ZWEI-WEGE-VERBINDUNG: REZEPTE ↔ WOCHENPLAN (MIT ALLERGIE-WARNUNG)
  *************************************************************************/
 function startRecipePickerForSlot(dayKey, slotId, slotLabel) {
   const dayObj = DAYS.find(d => d.key === dayKey) || DAYS[0];
@@ -645,10 +692,33 @@ function cancelRecipePickerMode() {
   renderApp(true);
 }
 
-function applyPickedRecipeToSlot(recipeId) {
+function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy) {
   if (!recipePickerContext) return;
-  const ctx = { ...recipePickerContext };
   const profile = getActiveProfile();
+  const rec = getRecipeById(recipeId);
+  if (!rec) return;
+
+  const conflicts = getRecipeAllergenConflicts(rec, profile);
+  if (conflicts.length && !forceIgnoreAllergy) {
+    openModal(`
+      <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-extrabold text-red-600 dark:text-red-400">⚠️ Allergie-Warnung</h2>
+          <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs leading-relaxed text-red-800 dark:text-red-200">
+          <strong>${escHtml(rec.name)}</strong> enthält ausgeschlossene Allergene: <strong>${escHtml(conflicts.join(', '))}</strong>. Möchtest du es trotzdem für ${escHtml(recipePickerContext.dayLabel)} (${escHtml(recipePickerContext.slotLabel)}) übernehmen?
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Abbrechen</button>
+          <button type="button" onclick="closeModal(); applyPickedRecipeToSlot('${escJsAttr(recipeId)}', true)" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold">Trotzdem übernehmen</button>
+        </div>
+      </div>
+    `);
+    return;
+  }
+
+  const ctx = { ...recipePickerContext };
   const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
   const res = assignRecipeToWeekSlot(profile, ctx.dayKey, ctx.slotId, recipeId);
   if (!res.ok) {
@@ -688,6 +758,7 @@ function renderPlanRecipeModalContent() {
   const dayObj = DAYS.find(d => d.key === dayKey) || DAYS[0];
   const activeSlots = getActiveSlotDefs(profile);
   const dayMeals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const allergenConflicts = getRecipeAllergenConflicts(r, profile);
 
   openModal(`
     <div class="p-5 space-y-4">
@@ -698,6 +769,12 @@ function renderPlanRecipeModalContent() {
         </div>
         <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
       </div>
+
+      ${allergenConflicts.length ? `
+        <div class="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-200 text-xs font-bold leading-relaxed">
+          ⚠️ Allergie-Hinweis: Dieses Rezept enthält ausgeschlossene Allergene (<strong>${escHtml(allergenConflicts.join(', '))}</strong>).
+        </div>
+      ` : ''}
 
       <div class="space-y-1.5">
         <div class="text-xs font-bold text-slate-500">1. Wochentag wählen:</div>
@@ -722,12 +799,12 @@ function renderPlanRecipeModalContent() {
               ? '🍽️ Aktuell: Auswärts'
               : (currentRec ? ('Aktuell: ' + currentRec.name) : 'Aktuell: Leer');
             return `
-              <button type="button" onclick="confirmPlanRecipeToSlot('${dayKey}', '${slot.id}')" class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-brand-500 text-left flex items-center justify-between gap-2 transition">
+              <button type="button" onclick="confirmPlanRecipeToSlot('${dayKey}', '${escJsAttr(slot.id)}')" class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-brand-500 text-left flex items-center justify-between gap-2 transition">
                 <div class="min-w-0">
                   <div class="text-xs sm:text-sm font-extrabold">${slot.icon} ${escHtml(slot.label)}</div>
                   <div class="text-[11px] text-slate-500 truncate mt-0.5">${escHtml(currentLabel)}</div>
                 </div>
-                <span class="px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold shrink-0">Einplanen</span>
+                <span class="px-2.5 py-1 rounded-lg ${allergenConflicts.length ? 'bg-red-600' : 'bg-brand-600'} text-white text-[11px] font-bold shrink-0">${allergenConflicts.length ? 'Trotzdem planen' : 'Einplanen'}</span>
               </button>
             `;
           }).join('')}
@@ -822,7 +899,7 @@ function openSwapModal(dayKey, mealIdx) {
   const otherCandidates = candidates.filter(r => !favSet.has(r.id)).slice(0, 14);
 
   const renderRow = (r, isFav) => `
-    <button type="button" onclick="pickSpecificSwapRecipe('${dayKey}', ${mealIdx}, '${r.id}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition hover:border-brand-500 ${
+    <button type="button" onclick="pickSpecificSwapRecipe('${dayKey}', ${mealIdx}, '${escJsAttr(r.id)}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition hover:border-brand-500 ${
       isFav ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20' : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40'
     }">
       <div class="min-w-0">
@@ -980,6 +1057,7 @@ function toggleFavorite(recipeId) {
 function blockRecipe(recipeId, dayKey, mealIdx) {
   const profile = getActiveProfile();
   const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
+  const prevBlacklist = [...(profile.blacklistedRecipes || [])];
   if (!profile.blacklistedRecipes.includes(recipeId)) {
     profile.blacklistedRecipes.push(recipeId);
   }
@@ -991,7 +1069,7 @@ function blockRecipe(recipeId, dayKey, mealIdx) {
   }
   saveState();
   renderApp(true);
-  showUndoBar('🚫 Rezept ausgeblendet', prevPlan, profile.id);
+  showUndoBar('🚫 Rezept ausgeblendet', prevPlan, profile.id, prevBlacklist);
 }
 
 function unblockRecipe(recipeId) {
@@ -1249,7 +1327,7 @@ function copyShoppingListWhatsApp() {
 }
 
 /*************************************************************************
- * 11. TAB 3: REZEPTE & KI (VORRATS-ABGLEICH, PICKER-BALKEN, 📅 EINPLANEN)
+ * 11. TAB 3: REZEPTE & KI (VORRATS-ABGLEICH, ALLERGIE-BADGE, PICKER)
  *************************************************************************/
 function renderRecipesTab(profile, skipAnim) {
   const sub = appState.recipeSubTab || 'db';
@@ -1338,6 +1416,8 @@ function buildRecipeGridHtml(profile) {
     const isFav = (profile.favorites || []).includes(r.id);
     const isBlocked = (profile.blacklistedRecipes || []).includes(r.id);
     const ps = getRecipePantryStatus(r);
+    const allergenConflicts = getRecipeAllergenConflicts(r, profile);
+    const safeId = escJsAttr(r.id);
 
     let badgeHtml = '';
     let cardBorderClass = 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900';
@@ -1351,36 +1431,43 @@ function buildRecipeGridHtml(profile) {
       cardBorderClass = 'border-red-200/80 dark:border-red-900/60 bg-slate-50/70 dark:bg-slate-900/60 opacity-85';
     }
 
+    if (allergenConflicts.length) {
+      cardBorderClass = 'border-red-400 dark:border-red-800 bg-red-50/30 dark:bg-red-950/20';
+    }
+
     return `
       <article class="rounded-2xl p-3.5 border shadow-sm flex flex-col justify-between gap-2.5 transition ${cardBorderClass}">
-        <div class="cursor-pointer space-y-1.5" onclick="openRecipeModal('${r.id}', 1, false)">
+        <div class="cursor-pointer space-y-1.5" onclick="openRecipeModal('${safeId}', 1, false)">
           <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400 font-bold">
             <span>⏱️ ${r.prepMinutes} Min • ${(r.cuisine || []).slice(0, 2).join(', ')}</span>
             ${r.isAI ? '<span class="text-purple-600">✨ KI</span>' : (r.isCustom ? '<span class="text-brand-600">👤 Eigen</span>' : '')}
           </div>
           <h3 class="text-sm font-extrabold leading-snug break-words">${escHtml(r.name)}</h3>
-          <div>${badgeHtml}</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${badgeHtml}
+            ${allergenConflicts.length ? `<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-red-600 text-white text-[11px] font-extrabold">⚠️ Allergen: ${escHtml(allergenConflicts.join(', '))}</span>` : ''}
+          </div>
           <div class="text-[11px] text-slate-500">
             <strong>${r.kcal} kcal</strong> • ${r.protein}g P • ${r.carbs}g C • ${r.fat}g F
           </div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
           ${picker ? `
-            <button type="button" onclick="applyPickedRecipeToSlot('${r.id}')" class="flex-1 py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shadow-sm">
-              ✅ Für ${escHtml(picker.dayLabel)} übernehmen
+            <button type="button" onclick="applyPickedRecipeToSlot('${safeId}', false)" class="flex-1 py-2 px-3 rounded-xl ${allergenConflicts.length ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-600 hover:bg-brand-700'} text-white text-xs font-extrabold shadow-sm">
+              ${allergenConflicts.length ? '⚠️ ' : '✅ '}Für ${escHtml(picker.dayLabel)} übernehmen
             </button>
           ` : `
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="openRecipeModal('${r.id}', 1, false)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">📖 Details</button>
-              <button type="button" onclick="openPlanRecipeModal('${r.id}')" class="px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 text-xs font-bold">📅 Einplanen</button>
+              <button type="button" onclick="openRecipeModal('${safeId}', 1, false)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">📖 Details</button>
+              <button type="button" onclick="openPlanRecipeModal('${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 text-xs font-bold">📅 Einplanen</button>
             </div>
           `}
           <div class="flex items-center gap-1">
-            <button type="button" onclick="toggleFavorite('${r.id}')" class="px-2.5 py-1.5 rounded-xl border text-xs font-bold ${
+            <button type="button" onclick="toggleFavorite('${safeId}')" class="px-2.5 py-1.5 rounded-xl border text-xs font-bold ${
               isFav ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-600' : 'bg-slate-100 dark:bg-slate-800 border-transparent'
             }">${isFav ? '❤️' : '🤍'}</button>
-            ${isBlocked ? `<button type="button" onclick="unblockRecipe('${r.id}')" class="px-2.5 py-1.5 rounded-xl bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 text-[11px] font-bold">Freigeben</button>` : ''}
-            ${r.isCustom ? `<button type="button" onclick="deleteCustomRecipe('${r.id}')" class="px-2.5 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 text-xs font-bold" title="Eigenes Rezept löschen">🗑️</button>` : ''}
+            ${isBlocked ? `<button type="button" onclick="unblockRecipe('${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 text-[11px] font-bold">Freigeben</button>` : ''}
+            ${r.isCustom ? `<button type="button" onclick="deleteCustomRecipe('${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 text-xs font-bold" title="Eigenes Rezept löschen">🗑️</button>` : ''}
           </div>
         </div>
       </article>
@@ -1456,7 +1543,7 @@ function setAIChefFeedback(type, msg, recipeId) {
   if (type === 'success' && recipeId) {
     box.innerHTML = `
       <span>${escHtml(msg)}</span>
-      <button type="button" onclick="openPlanRecipeModal('${escHtml(recipeId)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shrink-0">📅 Einplanen</button>
+      <button type="button" onclick="openPlanRecipeModal('${escJsAttr(recipeId)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shrink-0">📅 Einplanen</button>
     `;
   } else {
     box.textContent = msg;
@@ -1464,7 +1551,7 @@ function setAIChefFeedback(type, msg, recipeId) {
 }
 
 function renderAISmartChefView(profile) {
-  const hasKey = !!(appState.apiKey && appState.apiKey.trim());
+  const hasKey = !!sanitizeApiKey(appState.apiKey || loadDedicatedApiKey());
   const fb = aiChefFeedback;
   const fbStyles = {
     loading: 'p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-200 text-xs font-bold',
@@ -1485,7 +1572,7 @@ function renderAISmartChefView(profile) {
       <div id="ai-chef-feedback" class="${fb ? (fbStyles[fb.type] || fbStyles.loading) : 'hidden'}">
         ${fb ? (
           fb.type === 'success' && fb.recipeId
-            ? `<span>${escHtml(fb.msg)}</span><button type="button" onclick="openPlanRecipeModal('${escHtml(fb.recipeId)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shrink-0">📅 Einplanen</button>`
+            ? `<span>${escHtml(fb.msg)}</span><button type="button" onclick="openPlanRecipeModal('${escJsAttr(fb.recipeId)}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shrink-0">📅 Einplanen</button>`
             : escHtml(fb.msg)
         ) : ''}
       </div>
@@ -1521,7 +1608,7 @@ function renderAISmartChefView(profile) {
 }
 
 async function handleAIGeneration(btnId, prompt, sys) {
-  const apiKey = String(appState.apiKey || '').trim();
+  const apiKey = sanitizeApiKey(appState.apiKey || loadDedicatedApiKey());
   if (!apiKey) {
     const msg = '🔑 Kein Gemini API-Key hinterlegt. Bitte unter Profil → Einstellungen → Erweiterte Einstellungen eintragen.';
     setAIChefFeedback('error', msg);
@@ -1786,9 +1873,9 @@ function updateBlacklistIngredients(raw) {
 }
 
 function updateApiKey(val) {
-  appState.apiKey = String(val || '').trim();
+  appState.apiKey = sanitizeApiKey(val);
   saveState();
-  showToast('API-Key gespeichert.', 'success');
+  showToast(appState.apiKey ? 'API-Key bereinigt & gespeichert.' : 'API-Key entfernt.', 'success');
 }
 
 function setPantryStatus(id, status) {
@@ -1823,7 +1910,7 @@ function renderProfileSettingsView(profile) {
             ${MEAL_SLOT_DEFS.map(slot => {
               const on = activeSlotIds.has(slot.id);
               return `
-                <button type="button" onclick="toggleProfileSlot('${slot.id}')" class="px-3 py-2 rounded-xl text-xs font-bold border transition min-h-[38px] ${
+                <button type="button" onclick="toggleProfileSlot('${escJsAttr(slot.id)}')" class="px-3 py-2 rounded-xl text-xs font-bold border transition min-h-[38px] ${
                   on
                     ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
                     : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500'
@@ -1875,7 +1962,7 @@ function renderProfileSettingsView(profile) {
           <div class="flex flex-wrap gap-1.5 mt-1.5">
             ${CUISINES.map(c => {
               const active = (profile.cuisines || []).includes(c);
-              return `<button type="button" onclick="toggleProfileArrayItem('cuisines', '${c}', false)" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+              return `<button type="button" onclick="toggleProfileArrayItem('cuisines', '${escJsAttr(c)}', false)" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                 active ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
               }">${c}</button>`;
             }).join('')}
@@ -1930,7 +2017,7 @@ function renderProfileSettingsView(profile) {
               <div class="flex flex-wrap gap-1.5 mt-1">
                 ${ALLERGENS.map(a => {
                   const active = (profile.allergies || []).includes(a);
-                  return `<button type="button" onclick="toggleProfileArrayItem('allergies', '${a}', true)" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                  return `<button type="button" onclick="toggleProfileArrayItem('allergies', '${escJsAttr(a)}', true)" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${
                     active ? 'bg-red-600 text-white border-red-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
                   }">${a}</button>`;
                 }).join('')}
@@ -1948,7 +2035,7 @@ function renderProfileSettingsView(profile) {
               <div class="flex flex-wrap gap-1.5 mt-1">
                 ${EQUIPMENT_LIST.map(eq => {
                   const active = (profile.equipment || []).includes(eq);
-                  return `<button type="button" onclick="toggleProfileArrayItem('equipment', '${eq}', false)" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                  return `<button type="button" onclick="toggleProfileArrayItem('equipment', '${escJsAttr(eq)}', false)" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${
                     active ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
                   }">${eq}</button>`;
                 }).join('')}
@@ -2003,6 +2090,7 @@ function renderPantryView() {
         <section class="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm divide-y divide-slate-100 dark:divide-slate-800">
           ${appState.pantry.map(p => {
             const isAvailable = p.status === 'have' || p.status === 'full';
+            const safePid = escJsAttr(p.id);
             return `
               <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div class="min-w-0">
@@ -2010,10 +2098,10 @@ function renderPantryView() {
                   <div class="text-[11px] text-slate-400">${escHtml(p.dept)}</div>
                 </div>
                 <div class="flex items-center gap-1">
-                  <button type="button" onclick="setPantryStatus('${p.id}', 'full')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${isAvailable ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">✅ Da</button>
-                  <button type="button" onclick="setPantryStatus('${p.id}', 'low')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'low' ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">⚠️ Knapp</button>
-                  <button type="button" onclick="setPantryStatus('${p.id}', 'empty')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'empty' ? 'bg-red-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">❌ Leer</button>
-                  <button type="button" onclick="deletePantryItem('${p.id}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs" title="Entfernen">✕</button>
+                  <button type="button" onclick="setPantryStatus('${safePid}', 'full')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${isAvailable ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">✅ Da</button>
+                  <button type="button" onclick="setPantryStatus('${safePid}', 'low')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'low' ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">⚠️ Knapp</button>
+                  <button type="button" onclick="setPantryStatus('${safePid}', 'empty')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${p.status === 'empty' ? 'bg-red-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">❌ Leer</button>
+                  <button type="button" onclick="deletePantryItem('${safePid}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs" title="Entfernen">✕</button>
                 </div>
               </div>
             `;
@@ -2056,6 +2144,7 @@ function renderProfilesAndSystemView(profile) {
           ${appState.profiles.map(p => {
             const active = p.id === profile.id;
             const slotCount = getActiveSlotDefs(p).length;
+            const safeProfId = escJsAttr(p.id);
             return `
               <div class="p-3 rounded-xl border flex items-center justify-between gap-2 ${active ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30' : 'border-slate-200 dark:border-slate-800'}">
                 <div class="min-w-0">
@@ -2065,9 +2154,9 @@ function renderProfilesAndSystemView(profile) {
                 <div class="flex items-center gap-1.5 shrink-0">
                   ${active
                     ? `<span class="px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold">Aktiv</span>`
-                    : `<button type="button" onclick="switchProfile('${p.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">Wechseln</button>`
+                    : `<button type="button" onclick="switchProfile('${safeProfId}')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">Wechseln</button>`
                   }
-                  ${appState.profiles.length > 1 ? `<button type="button" onclick="deleteProfile('${p.id}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs" title="Löschen">🗑️</button>` : ''}
+                  ${appState.profiles.length > 1 ? `<button type="button" onclick="deleteProfile('${safeProfId}')" class="p-1.5 text-slate-400 hover:text-red-500 text-xs" title="Löschen">🗑️</button>` : ''}
                 </div>
               </div>
             `;
@@ -2123,7 +2212,7 @@ function renderProfilesAndSystemView(profile) {
             </div>
           ` : `
             <div class="p-2.5 rounded-xl bg-emerald-950/50 border border-emerald-800 text-emerald-300 text-[11px]">
-              ✅ Keine Diagnose-Fehler • PWA Storage: ${pwaStatus.storageReady ? 'OK' : 'Nein'} • Manifest: ${pwaStatus.manifestReady ? 'OK' : 'Nein'}
+              ✅ Keine Diagnose-Fehler • Storage: ${pwaStatus.storageReady ? 'OK' : 'Nein'} • Persist: ${pwaStatus.persisted ? 'OK' : 'Standard'} • SW: ${pwaStatus.swRegistered ? 'Aktiv' : 'Aus'}
             </div>
           `}
 
@@ -2332,7 +2421,7 @@ function openNewProfileModal() {
         <div class="text-[11px] font-bold text-slate-500">Schnell-Vorlage wählen (optional):</div>
         <div class="grid grid-cols-3 gap-1.5">
           ${PROFILE_PRESETS.map(pr => `
-            <button type="button" onclick="applyPresetToNewProfileForm('${pr.id}')" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-500 text-left transition">
+            <button type="button" onclick="applyPresetToNewProfileForm('${escJsAttr(pr.id)}')" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-500 text-left transition">
               <div class="text-base leading-none">${pr.icon}</div>
               <div class="text-[11px] font-extrabold mt-1 leading-tight">${escHtml(pr.label)}</div>
               <div class="text-[10px] text-slate-400">${pr.kcalTarget} kcal</div>
@@ -2518,7 +2607,7 @@ function importRecipesJSON(e) {
 }
 
 function openReceiptScannerModal() {
-  const hasKey = !!(appState.apiKey && appState.apiKey.trim());
+  const hasKey = !!sanitizeApiKey(appState.apiKey || loadDedicatedApiKey());
   if (!hasKey) {
     openModal(`
       <div class="p-5 space-y-4">
@@ -2682,7 +2771,7 @@ function applyScannedPantryItems() {
 }
 
 /*************************************************************************
- * 15. MODALS (KOCHANSICHT MIT 🛒-MARKIERUNG & 📅 EINPLANEN, SWITCHER)
+ * 15. MODALS (KOCHANSICHT MIT ALLERGIE-HINWEIS, 🛒 & 📅 EINPLANEN)
  *************************************************************************/
 function openModal(html) {
   const bd = document.getElementById('modal-backdrop');
@@ -2697,6 +2786,7 @@ function closeModal() {
   const bd = document.getElementById('modal-backdrop');
   if (bd) bd.classList.add('hidden');
   document.body.style.overflow = '';
+  activeModalRecipe.id = null;
   releaseScreenWakeLock();
 }
 
@@ -2724,6 +2814,8 @@ function renderRecipeModalContent() {
   const m = activeModalRecipe.multiplier;
   const sc = getScaledRecipeMacros(r, m);
   const ings = getScaledIngredients(r, m);
+  const allergenConflicts = getRecipeAllergenConflicts(r, profile);
+  const safeId = escJsAttr(r.id);
 
   openModal(`
     <div class="p-5 space-y-4">
@@ -2733,11 +2825,17 @@ function renderRecipeModalContent() {
           <h2 class="text-lg font-extrabold leading-snug mt-0.5 break-words">${escHtml(r.name)}</h2>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="openPlanRecipeModal('${r.id}')" class="px-2.5 h-9 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold">📅 Einplanen</button>
-          <button type="button" onclick="toggleFavorite('${r.id}'); renderRecipeModalContent();" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">${isFav ? '❤️' : '🤍'}</button>
+          <button type="button" onclick="openPlanRecipeModal('${safeId}')" class="px-2.5 h-9 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold">📅 Einplanen</button>
+          <button type="button" onclick="toggleFavorite('${safeId}'); renderRecipeModalContent();" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">${isFav ? '❤️' : '🤍'}</button>
           <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
         </div>
       </div>
+
+      ${allergenConflicts.length ? `
+        <div class="px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 text-xs font-bold">
+          ⚠️ Allergie-Warnung: Enthält laut Profil ausgeschlossene Allergene (${escHtml(allergenConflicts.join(', '))}).
+        </div>
+      ` : ''}
 
       ${activeModalRecipe.isDoublePrep ? `
         <div class="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200 text-xs font-bold">
@@ -2829,7 +2927,7 @@ function openProfileSwitcherModal() {
         ${appState.profiles.map(p => {
           const slotCount = getActiveSlotDefs(p).length;
           return `
-            <button type="button" onclick="switchProfile('${p.id}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition ${
+            <button type="button" onclick="switchProfile('${escJsAttr(p.id)}')" class="w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition ${
               p.id === active.id ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/40' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
             }">
               <div class="min-w-0">

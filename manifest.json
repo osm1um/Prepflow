@@ -1,0 +1,26 @@
+{
+  "name": "PrepFlow – Essens- & Einkaufsplaner",
+  "short_name": "PrepFlow",
+  "description": "Zero-Mental-Load Essens- und Einkaufsplaner – 100 % pflanzlich, lokal & offline nutzbar.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#059669",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20192%20192%22%3E%3Crect%20width%3D%22192%22%20height%3D%22192%22%20rx%3D%2244%22%20fill%3D%22%23059669%22%2F%3E%3Ctext%20x%3D%2296%22%20y%3D%22124%22%20font-size%3D%2296%22%20text-anchor%3D%22middle%22%3E%F0%9F%A5%97%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%23059669%22%2F%3E%3Ctext%20x%3D%22256%22%20y%3D%22332%22%20font-size%3D%22256%22%20text-anchor%3D%22middle%22%3E%F0%9F%A5%97%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
