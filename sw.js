@@ -1,10 +1,11 @@
 'use strict';
 
-const CACHE_NAME = 'prepflow-cache-v2.5.0';
+const CACHE_NAME = 'prepflow-cache-v2.6.0';
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
+  './styles.css',
   './data.js',
   './logic.js',
   './ai.js',
@@ -17,17 +18,6 @@ const APP_SHELL_ASSETS = [
 const OPTIONAL_LOCAL_ASSETS = [
   './icon-192.png',
   './icon-512.png'
-];
-
-const EXTERNAL_PRECACHE_URLS = [
-  'https://cdn.tailwindcss.com',
-  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap'
-];
-
-const EXTERNAL_ASSET_HOSTS = [
-  'cdn.tailwindcss.com',
-  'fonts.googleapis.com',
-  'fonts.gstatic.com'
 ];
 
 function isCacheableResponse(res) {
@@ -46,19 +36,7 @@ async function precacheOptionalAssets(cache) {
     }
   });
 
-  const externalTasks = EXTERNAL_PRECACHE_URLS.map(async (assetUrl) => {
-    try {
-      const req = new Request(assetUrl, { mode: 'no-cors' });
-      const res = await fetch(req);
-      if (isCacheableResponse(res)) {
-        await cache.put(req, res.clone());
-      }
-    } catch (e) {
-      // Externer CDN-Fehler darf die PWA-Installation niemals blockieren
-    }
-  });
-
-  await Promise.all([...localTasks, ...externalTasks]);
+  await Promise.all(localTasks);
 }
 
 self.addEventListener('install', (event) => {
@@ -169,11 +147,5 @@ self.addEventListener('fetch', (event) => {
       return;
     }
     event.respondWith(handleCacheFirstWithRevalidate(event, req, true));
-    return;
-  }
-
-  // Externe Design-Assets (Tailwind CDN & Google Fonts) für echten Offline-Modus cachen
-  if (EXTERNAL_ASSET_HOSTS.includes(url.hostname)) {
-    event.respondWith(handleCacheFirstWithRevalidate(event, req, false));
   }
 });
