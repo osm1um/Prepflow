@@ -301,7 +301,7 @@ function renderApp(skipAnim) {
 function renderPlannerTab(profile, skipAnim) {
   const dayKey = appState.selectedDay || getTodayDayKey();
   const todayKey = getTodayDayKey();
-  const targets = getMacroTargets(profile);
+  const targets = getDayMacroTargets(profile, dayKey);
   const dayMacros = getDayMacros(profile, dayKey);
   const pct = (v, m) => Math.min(100, Math.round((v / Math.max(1, m)) * 100));
   const allowedCount = getAllRecipes().filter(r => isRecipeAllowed(r, profile)).length;
@@ -412,12 +412,12 @@ function renderSingleDayView(profile, dayKey, dayMacros, targets, pct, allowedCo
                 ${fmtNum(dayMacros.kcal)} <span class="font-semibold text-slate-500 dark:text-slate-400">/ ${fmtNum(targets.kcal)} kcal</span>
               </div>
               ${targets.deductedKcal > 0
-                ? `<span class="text-[11px] font-bold text-amber-700 dark:text-amber-300">🍽️ −${targets.deductedKcal} Puffer</span>`
-                : `<span class="text-[11px] font-bold text-brand-700 dark:text-brand-300">${pct(dayMacros.kcal, targets.kcal)} %</span>`
+                ? `<span class="text-[11px] font-bold text-amber-700 dark:text-amber-300">🍽️ −${fmtNum(targets.deductedKcal)} Puffer · ${targets.kcal > 0 ? pct(dayMacros.kcal, targets.kcal) : 0} %</span>`
+                : `<span class="text-[11px] font-bold text-brand-700 dark:text-brand-300">${targets.kcal > 0 ? pct(dayMacros.kcal, targets.kcal) : 0} %</span>`
               }
             </div>
             <div class="w-full h-2 rounded-full bg-slate-200/80 dark:bg-slate-700 overflow-hidden">
-              <div class="h-full bg-gradient-to-r from-brand-500 to-emerald-500 rounded-full transition-all duration-300" style="width:${pct(dayMacros.kcal, targets.kcal)}%"></div>
+              <div class="h-full bg-gradient-to-r from-brand-500 to-emerald-500 rounded-full transition-all duration-300" style="width:${targets.kcal > 0 ? pct(dayMacros.kcal, targets.kcal) : 0}%"></div>
             </div>
             <div class="flex items-center justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
               <span><strong class="text-emerald-700 dark:text-emerald-400">P</strong> ${dayMacros.protein}/${targets.protein}g</span>

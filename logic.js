@@ -270,7 +270,6 @@ function createDefaultProfiles() {
       weekPlan: {},
       checkedShopping: {},
       shopSyncMeta: {},
-    shopForceBuy: {},
       shopForceBuy: {},
       customShoppingItems: []
     },
@@ -303,7 +302,6 @@ function createDefaultProfiles() {
       weekPlan: {},
       checkedShopping: {},
       shopSyncMeta: {},
-    shopForceBuy: {},
       shopForceBuy: {},
       customShoppingItems: []
     }
@@ -932,6 +930,129 @@ function getMacroTargets(profile) {
   };
 }
 
+function isMainMealSlot(meal) {
+  if (!meal) return false;
+  if (meal.slotId) {
+    const def = MEAL_SLOT_DEFS.find(s => s.id === meal.slotId);
+    if (def) return !!def.isMain;
+    if (meal.slotId === 'breakfast' || meal.slotId === 'lunch' || meal.slotId === 'dinner') return true;
+  }
+  return meal.category === 'breakfast' || meal.category === 'main';
+}
+
+function getDayOutDeductionInfo(profile, dayKey, mealsOverride) {
+  const mensa = getMensaDeductionInfo(profile);
+  const meals = Array.isArray(mealsOverride)
+    ? mealsOverride
+    : ((profile && profile.weekPlan && Array.isArray(profile.weekPlan[dayKey])) ? profile.weekPlan[dayKey] : []);
+
+  const outMeals = meals.filter(m => m && m.isOut);
+  const outMainCount = outMeals.filter(m => isMainMealSlot(m)).length;
+  const outSnackCount = outMeals.length - outMainCount;
+
+  if (!outMeals.length) {
+    return {
+      baseKcal: mensa.baseKcal,
+      effectiveKcal: mensa.effectiveKcal,
+      dayTargetKcal: mensa.effectiveKcal,
+      dayOutDeductedKcal: 0,
+      totalDeductedKcal: mensa.deductedKcal,
+      outCount: 0,
+      outMainCount: 0,
+      outSnackCount: 0,
+      enabled: mensa.enabled
+    };
+  }
+
+  const activeMeals = meals.filter(m => m && !m.isOut);
+  if (!activeMeals.length) {
+    return {
+      baseKcal: mensa.baseKcal,
+      effectiveKcal: mensa.effectiveKcal,
+      dayTargetKcal: 0,
+      dayOutDeductedKcal: mensa.effectiveKcal,
+      totalDeductedKcal: mensa.baseKcal,
+      outCount: outMeals.length,
+      outMainCount,
+      outSnackCount,
+      enabled: mensa.enabled
+    };
+  }
+
+  let dayOutDeductedKcal = 0;
+  let dayTargetKcal = mensa.effectiveKcal;
+
+  if (mensa.enabled) {
+    const snackOutDeduction = 250;
+    dayOutDeductedKcal = (outMainCount * MENSA_DEDUCTION_KCAL) + (outSnackCount * snackOutDeduction);
+    dayTargetKcal = Math.max(400, mensa.effectiveKcal - dayOutDeductedKcal);
+  } else {
+    const allShareSum = meals.reduce((sum, m) => sum + (Number(m && m.share) || 0.25), 0) || 1;
+    const activeShareSum = activeMeals.reduce((sum, m) => sum + (Number(m.share) || 0.25), 0);
+    dayTargetKcal = Math.round(mensa.effectiveKcal * (activeShareSum / allShareSum));
+    dayOutDeductedKcal = Math.max(0, Math.round(mensa.effectiveKcal - dayTargetKcal));
+  }
+
+  return {
+    baseKcal: mensa.baseKcal,
+    effectiveKcal: mensa.effectiveKcal,
+    dayTargetKcal: Math.round(dayTargetKcal),
+    dayOutDeductedKcal: Math.round(dayOutDeductedKcal),
+    totalDeductedKcal: Math.round(mensa.deductedKcal + dayOutDeductedKcal),
+    outCount: outMeals.length,
+    outMainCount,
+    outSnackCount,
+    enabled: mensa.enabled
+  };
+}
+
+function getDayMacroTargets(profile, dayKey) {
+  const baseTargets = getMacroTargets(profile);
+  const dayInfo = getDayOutDeductionInfo(profile, dayKey);
+  if (!dayInfo.outCount) {
+    return {
+      ...baseTargets,
+      dayOutDeductedKcal: 0,
+      outCount: 0
+    };
+  }
+
+  const dayKcal = dayInfo.dayTargetKcal;
+  if (dayKcal <= 0) {
+    return {
+      kcal: 0,
+      fullKcal: baseTargets.fullKcal,
+      deductedKcal: dayInfo.totalDeductedKcal,
+      dayOutDeductedKcal: dayInfo.dayOutDeductedKcal,
+      outCount: dayInfo.outCount,
+      protein: 0,
+      fullProtein: baseTargets.fullProtein,
+      carbs: 0,
+      fat: 0
+    };
+  }
+
+  const scaleRatio = dayKcal / Math.max(1, baseTargets.fullKcal);
+  const protein = Math.max(25, Math.round(baseTargets.fullProtein * scaleRatio));
+  const proteinKcal = protein * 4;
+  const remKcal = Math.max(100, dayKcal - proteinKcal);
+  const carbShare = Math.max(20, Math.min(85, Number(profile.carbFatRatio) || 65)) / 100;
+  const carbs = Math.round((remKcal * carbShare) / 4);
+  const fat = Math.round((remKcal * (1 - carbShare)) / 9);
+
+  return {
+    kcal: Math.round(dayKcal),
+    fullKcal: baseTargets.fullKcal,
+    deductedKcal: dayInfo.totalDeductedKcal,
+    dayOutDeductedKcal: dayInfo.dayOutDeductedKcal,
+    outCount: dayInfo.outCount,
+    protein,
+    fullProtein: baseTargets.fullProtein,
+    carbs,
+    fat
+  };
+}
+
 function getNormalizedSlotsForProfile(profile) {
   const defs = getActiveSlotDefs(profile);
   const totalWeight = defs.reduce((sum, s) => sum + s.weight, 0) || 1;
@@ -1247,14 +1368,12 @@ function rebalanceDayMeals(meals, profile, poolOverride) {
   if (!Array.isArray(meals) || !meals.length || !profile) return meals;
   if (!isFitnessModeEnabled(profile)) return meals;
   const pool = poolOverride || getAllRecipes();
-  const effectiveKcal = getMensaDeductionInfo(profile).effectiveKcal;
 
-  const allShareSum = meals.reduce((sum, m) => sum + (Number(m && m.share) || 0.25), 0) || 1;
   const activeMeals = meals.filter(m => m && !m.isOut && getRecipeById(m.recipeId, pool));
   if (!activeMeals.length) return meals;
 
-  const activeShareSum = activeMeals.reduce((sum, m) => sum + (Number(m.share) || 0.25), 0);
-  const activeTargetKcal = effectiveKcal * (activeShareSum / allShareSum);
+  const dayOutInfo = getDayOutDeductionInfo(profile, null, meals);
+  const activeTargetKcal = dayOutInfo.dayTargetKcal;
 
   const lockedMeals = activeMeals.filter(m => !!m.isLocked || !!m.fromPrevDayPrep);
   const openMeals = activeMeals.filter(m => !m.isLocked && !m.fromPrevDayPrep);
@@ -2491,7 +2610,32 @@ function runFullIntegrationTests() {
     s2.assert(keptTue && keptTue.recipeId === protectedRecId && keptTue.isLocked === true, 'Schwaben-Auto-Prep hat fixierten Folgetag-Slot überschrieben');
   }
   s2.assert(buildGeminiDietaryConstraints(schwabenProf).includes('SCHWABEN'), 'Gemini-Hinweis für Schwaben-Modus fehlt');
-  s2.finish('Mensa-Abzug, 🔒-Portion, Multi-Day & Budget-Modi (Schwaben-Auto-Prep) bestanden.');
+  const outMensaProf = {
+    ...JSON.parse(JSON.stringify(baseProfile)),
+    kcalTarget: 3300,
+    activeSlots: ['breakfast', 'lunch', 'dinner'],
+    mensaDeductionEnabled: true,
+    weekPlan: {
+      mon: [
+        { slotId: 'breakfast', slotLabel: 'Frühstück', category: 'breakfast', share: 0.25 / 0.87, recipeId: 'qa_bf_1350', multiplier: 1, isLocked: true, isOut: false },
+        { slotId: 'lunch', slotLabel: 'Mittagessen', category: 'main', share: 0.32 / 0.87, recipeId: 'qa_main_700', multiplier: 1, isLocked: false, isOut: false },
+        { slotId: 'dinner', slotLabel: 'Abendessen', category: 'main', share: 0.30 / 0.87, recipeId: 'qa_main_700', multiplier: 1, isLocked: false, isOut: false }
+      ]
+    }
+  };
+  const outMensaPool = [
+    { id: 'qa_bf_1350', name: 'QA Frühstück', category: 'breakfast', diet: 'vegan', timeBucket: 'quick', prepMinutes: 5, kcal: 1350, protein: 50, carbs: 150, fat: 50, ingredients: [{ name: 'Haferflocken', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' }], steps: ['Test'] },
+    { id: 'qa_main_700', name: 'QA Hauptgericht', category: 'main', diet: 'vegan', timeBucket: 'normal', prepMinutes: 15, kcal: 700, protein: 35, carbs: 80, fat: 20, ingredients: [{ name: 'Tofu', amount: 200, unit: 'g', dept: 'Kühlregal' }], steps: ['Test'] }
+  ];
+  rebalanceDayPortionsForProfile(outMensaProf, 'mon', outMensaPool);
+  const dinnerMultBeforeOut = outMensaProf.weekPlan.mon[2].multiplier;
+  outMensaProf.weekPlan.mon[1].isOut = true;
+  rebalanceDayPortionsForProfile(outMensaProf, 'mon', outMensaPool);
+  const dayOutCheck = getDayOutDeductionInfo(outMensaProf, 'mon');
+  const dinnerMultAfterOut = outMensaProf.weekPlan.mon[2].multiplier;
+  s2.assert(dayOutCheck.dayTargetKcal === 2650 && dayOutCheck.dayOutDeductedKcal === 650, 'Tages-Auswärts-Ziel bei 3300 kcal falsch (' + dayOutCheck.dayTargetKcal + ')');
+  s2.assert(dinnerMultAfterOut >= dinnerMultBeforeOut, 'Abendessen wurde bei Auswärts-Mittagessen kleiner statt größer (' + dinnerMultBeforeOut + ' -> ' + dinnerMultAfterOut + ')');
+  s2.finish('Mensa-Abzug, Tages-Auswärts-Rebalance, 🔒-Portion, Multi-Day & Budget-Modi bestanden.');
 
   /* --- SUITE 3: Einzel-Auswärts (🍽️), Zeitraum & Einkaufs-Duplikat-Schutz --- */
   const s3 = createSuite('3. Einzel-Auswärts, Zeitraum & Einkaufs-Deduplizierung');
