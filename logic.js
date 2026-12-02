@@ -6,6 +6,8 @@
 let externalRecipesList = [];
 let lastRecipesDiagnostic = null;
 const pwaStatus = { manifestReady: false, iconReady: false, storageReady: false, persisted: false, swRegistered: false };
+let swReloading = false;
+let swUserTriggeredUpdate = false;
 
 function escHtml(str) {
   return String(str == null ? '' : str)
@@ -2576,6 +2578,14 @@ function initPWA() {
 
   try {
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if ((hadController || swUserTriggeredUpdate) && !swReloading) {
+          swReloading = true;
+          window.location.reload();
+        }
+      });
+
       navigator.serviceWorker.register('./sw.js').then(() => {
         pwaStatus.swRegistered = true;
       }).catch(() => {
@@ -2583,6 +2593,65 @@ function initPWA() {
       });
     }
   } catch (e) {}
+}
+
+async function checkForAppUpdate(btnEl) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (typeof showToast === 'function') {
+      showToast('📡 Du bist gerade offline – bitte später erneut prüfen.', 'info');
+    }
+    return;
+  }
+
+  const origText = btnEl ? btnEl.textContent : '';
+  let willReload = false;
+
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '⏳ Prüfe auf Update...';
+  }
+
+  try {
+    const canUseSW = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
+    const reg = canUseSW ? await navigator.serviceWorker.getRegistration() : null;
+
+    if (reg) {
+      await reg.update();
+      if (reg.installing || reg.waiting) {
+        swUserTriggeredUpdate = true;
+        willReload = true;
+        if (typeof showToast === 'function') {
+          showToast('🔄 Neues Update wird geladen...', 'info', 3500);
+        }
+        setTimeout(() => {
+          if (!swReloading) {
+            swReloading = true;
+            window.location.reload();
+          }
+        }, 3000);
+        return;
+      }
+
+      await loadExternalRecipes();
+      if (typeof showToast === 'function') {
+        showToast('✅ Du nutzt bereits die aktuellste Version (' + APP_VERSION + ').', 'success');
+      }
+    } else {
+      await loadExternalRecipes();
+      if (typeof showToast === 'function') {
+        showToast('✅ Rezepte geprüft – Seite wird aktuell gehalten.', 'info');
+      }
+    }
+  } catch (err) {
+    if (typeof showToast === 'function') {
+      showToast('⚠️ Update-Prüfung fehlgeschlagen – bitte später erneut versuchen.', 'error');
+    }
+  } finally {
+    if (!willReload && btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = origText || '🔄 Nach Update suchen';
+    }
+  }
 }
 
 function runFullIntegrationTests() {

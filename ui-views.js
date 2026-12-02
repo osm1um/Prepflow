@@ -2678,6 +2678,16 @@ function renderProfilesAndSystemView(profile) {
         </div>
       </section>
 
+      <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+        <div>
+          <h2 class="text-base font-extrabold">🔄 App-Version &amp; Update</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Aktuell installiert: ${escHtml(APP_VERSION)} • Deine Daten bleiben bei Updates immer erhalten.</p>
+        </div>
+        <button type="button" onclick="checkForAppUpdate(this)" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-xs font-extrabold shadow-sm min-h-[42px] transition">
+          🔄 Nach Update suchen
+        </button>
+      </section>
+
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-red-200/80 dark:border-red-900/60 shadow-sm space-y-3">
         <div>
           <h2 class="text-base font-extrabold text-red-700 dark:text-red-400">🛡️ Zurücksetzen (2-Klick-Schutz)</h2>
