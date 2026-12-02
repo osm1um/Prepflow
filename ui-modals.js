@@ -923,6 +923,46 @@ function renderRemixModal() {
   `);
 }
 
+function openMealOutChoiceModal(dayKey, mealIdx) {
+  const profile = getActiveProfile();
+  if (!profile) return;
+  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const meal = meals[mealIdx];
+  if (!meal || meal.isOut) return;
+  const rec = getRecipeById(meal.recipeId);
+  if (!rec) return;
+
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-brand-600 dark:text-brand-400">🍽️ Auswärts / Mensa (${escHtml(meal.slotLabel)})</div>
+          <h2 class="text-base font-extrabold leading-snug mt-0.5 break-words">Was soll mit „${escHtml(rec.name)}“ passieren?</h2>
+        </div>
+        <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
+      </div>
+
+      <div class="space-y-2.5">
+        <button type="button" onclick="openMoveMealModal('${dayKey}', ${mealIdx});" class="w-full p-4 rounded-2xl border-2 border-brand-500/70 bg-brand-50/60 dark:bg-brand-950/35 hover:bg-brand-50 dark:hover:bg-brand-950/60 text-left flex items-center gap-3 min-h-[58px] transition active:scale-[0.99]">
+          <span class="text-2xl leading-none shrink-0">📅</span>
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold text-brand-900 dark:text-brand-200">Auf anderen Tag verschieben</div>
+            <div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">Schon eingekauft? Heute Auswärts &amp; Gericht fixiert (🔒) verlegen.</div>
+          </div>
+        </button>
+
+        <button type="button" onclick="closeModal(); toggleMealOut('${dayKey}', ${mealIdx});" class="w-full p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-slate-400 text-left flex items-center gap-3 min-h-[58px] transition active:scale-[0.99]">
+          <span class="text-2xl leading-none shrink-0">🍽️</span>
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold">Einfach weglassen</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Heute streichen &amp; von der Einkaufsliste nehmen.</div>
+          </div>
+        </button>
+      </div>
+    </div>
+  `);
+}
+
 function openMoveMealModal(fromDayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
@@ -1063,19 +1103,11 @@ function openMealActionsModal(dayKey, mealIdx) {
       </div>
 
       <div class="space-y-2">
-        <button type="button" onclick="closeModal(); toggleMealOut('${dayKey}', ${mealIdx});" class="w-full p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-brand-400 text-left flex items-center gap-3 min-h-[50px] transition">
+        <button type="button" onclick="openMealOutChoiceModal('${dayKey}', ${mealIdx});" class="w-full p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-brand-400 text-left flex items-center gap-3 min-h-[50px] transition">
           <span class="text-lg leading-none">🍽️</span>
           <div class="min-w-0">
             <div class="text-sm font-extrabold">Auswärts / Mensa</div>
-            <div class="text-xs text-slate-500 dark:text-slate-400">Aus dem Plan nehmen &amp; von der Einkaufsliste streichen</div>
-          </div>
-        </button>
-
-        <button type="button" onclick="closeModal(); openMoveMealModal('${dayKey}', ${mealIdx});" class="w-full p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-brand-400 text-left flex items-center gap-3 min-h-[50px] transition">
-          <span class="text-lg leading-none">📅</span>
-          <div class="min-w-0">
-            <div class="text-sm font-extrabold">Auf anderen Tag verschieben</div>
-            <div class="text-xs text-slate-500 dark:text-slate-400">Heute auf Auswärts setzen &amp; Gericht fixiert (🔒) verschieben</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">Gericht auf anderen Tag verschieben oder heute weglassen</div>
           </div>
         </button>
 

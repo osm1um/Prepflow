@@ -33,7 +33,7 @@ function showUndoBar(label, prevWeekPlan, profileId, prevBlacklistedRecipes, pre
   if (!bar) {
     bar = document.createElement('div');
     bar.id = 'prepflow-undo-bar';
-    bar.className = 'fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-md pointer-events-auto animate-in';
+    bar.className = 'fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 inset-x-3 mx-auto z-40 max-w-md pointer-events-auto';
     document.body.appendChild(bar);
   }
 
@@ -42,7 +42,7 @@ function showUndoBar(label, prevWeekPlan, profileId, prevBlacklistedRecipes, pre
     : '';
 
   bar.innerHTML = `
-    <div class="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-2xl border border-slate-700/60 dark:border-slate-300">
+    <div class="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-2xl border border-slate-700/60 dark:border-slate-300 animate-in">
       <span class="text-xs font-bold truncate min-w-0 flex-1">${escHtml(label)}</span>
       <div class="flex items-center gap-1.5 shrink-0">
         ${extraBtnHtml}
@@ -857,10 +857,7 @@ function toggleMealOut(dayKey, mealIdx) {
   saveState();
   renderApp(true);
   if (meal.isOut) {
-    showUndoBar('🍽️ ' + meal.slotLabel + ' auf Auswärts gesetzt', prevPlan, profile.id, null, null, {
-      label: '📅 Verschieben',
-      onClick: "clearUndoBar(); openMoveMealModal('" + dayKey + "', " + mealIdx + ");"
-    });
+    showUndoBar('🍽️ ' + meal.slotLabel + ' weggelassen (Auswärts)', prevPlan, profile.id);
   } else {
     showToast('🍳 ' + meal.slotLabel + ' wieder im Plan.', 'info');
   }
