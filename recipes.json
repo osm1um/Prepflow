@@ -3553,5 +3553,4827 @@
       "Avocado in Scheiben schneiden oder grob auf den Linsenwaffeln zerdrücken.",
       "Mit Salz, Pfeffer, Kürbiskernen und halbierten Cherrytomaten toppen."
     ]
+  },
+  {
+    "id": "r56",
+    "name": "Hand-Pulled Biang-Biang-Nudeln aus Pizzateig",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 20,
+    "cuisine": [
+      "Asiatisch",
+      "Pasta"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 800,
+    "protein": 22,
+    "carbs": 104,
+    "fat": 33,
+    "ingredients": [
+      {
+        "name": "Fertiger Pizzateig (Kühlregal)",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Pak Choi",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Frühlingszwiebeln",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Reisessig",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Chiliflocken",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sesam",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Fertigen Pizzateig in etwa 2 cm breite Streifen schneiden, dünn mit etwas Öl einreiben und 5 Min. ruhen lassen, damit er elastisch wird.",
+      "Jeden Streifen vorsichtig zwischen den Händen auf doppelte Länge ziehen, leicht flachdrücken und in reichlich kochendem Salzwasser 3–4 Min. bissfest garen; halbierten Pak Choi die letzten 90 Sek. mitkochen.",
+      "Währenddessen fein gehackten Knoblauch, Frühlingszwiebelringe, Chiliflocken und Sesam in eine hitzebeständige Schüssel geben und mit Sojasauce und Reisessig mischen.",
+      "Rapsöl in einem kleinen Topf bei hoher Hitze stark erhitzen, bis es leicht schimmert, und vorsichtig über die Gewürze gießen – durch das kurze Aufzischen entstehen intensive Röstaromen.",
+      "Abgetropfte Nudeln und Pak Choi direkt ins heiße Chili-Knoblauch-Öl geben, gründlich schwenken und sofort servieren."
+    ]
+  },
+  {
+    "id": "r57",
+    "name": "Knuspriger Gochujang-Tomaten-Tofu mit Jasminreis",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 22,
+    "cuisine": [
+      "Asiatisch",
+      "Bowls"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 880,
+    "protein": 37,
+    "carbs": 115,
+    "fat": 31,
+    "ingredients": [
+      {
+        "name": "Tofu",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Jasminreis",
+        "amount": 90,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Speisestärke",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Gochujang (koreanische Chilipaste)",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Tomatenmark",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Reisessig",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Frühlingszwiebeln",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sesam",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Jasminreis gründlich waschen und in der 1,5-fachen Menge Salzwasser abgedeckt bei niedriger Hitze 12 Min. garen.",
+      "Tofu trocken drücken, in mundgerechte Stücke reißen (die raue Oberfläche wird extra knusprig) und rundherum in Speisestärke wenden.",
+      "Tofu in einer Pfanne mit Rapsöl bei mittlerer bis hoher Hitze 7–8 Min. von allen Seiten goldbraun und kross braten, dann kurz aus der Pfanne nehmen.",
+      "Gochujang, Tomatenmark, Sojasauce, Reisessig, Ahornsirup und 4 EL Wasser in der Pfanne bei mittlerer Hitze 2 Min. glänzend einköcheln lassen.",
+      "Knusprigen Tofu in der klebrig-scharfen Sauce schwenken, auf dem Jasminreis anrichten und mit Frühlingszwiebeln und Sesam toppen."
+    ]
+  },
+  {
+    "id": "r58",
+    "name": "Smashed Cucumber Salad mit Erdnüssen & Sesamöl",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 8,
+    "cuisine": [
+      "Asiatisch",
+      "Herzhaft"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Erdnüsse",
+      "Sesam"
+    ],
+    "kcal": 405,
+    "protein": 13,
+    "carbs": 21,
+    "fat": 30,
+    "ingredients": [
+      {
+        "name": "Gurke",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Erdnüsse (geröstet & gesalzen)",
+        "amount": 35,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Frühlingszwiebeln",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Reisessig",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sesamöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 5,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Chiliflocken",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sesam",
+        "amount": 5,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Gurke auf ein Brett legen, mit der flachen Seite eines breiten Messers kräftig andrücken bis sie aufplatzt, und in grobe Stücke brechen – die unregelmäßigen Kanten saugen das Dressing perfekt auf.",
+      "Gurkenstücke mit einer kräftigen Prise Salz mischen, 3 Min. stehen lassen und das ausgetretene Wasser abgießen.",
+      "Fein geriebenen Knoblauch, Sojasauce, Reisessig, Sesamöl, Ahornsirup und Chiliflocken zu einer würzigen Marinade verrühren und unter die Gurken heben.",
+      "Mit grob gehackten Erdnüssen, Frühlingszwiebelringen und Sesam toppen und sofort knackig genießen."
+    ]
+  },
+  {
+    "id": "r59",
+    "name": "Cremige Viral-Erdnuss-Ramen mit Chili-Crunch & Pak Choi",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 9,
+    "cuisine": [
+      "Asiatisch",
+      "Pasta"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Erdnüsse",
+      "Sesam"
+    ],
+    "kcal": 765,
+    "protein": 26,
+    "carbs": 84,
+    "fat": 36,
+    "ingredients": [
+      {
+        "name": "Instant-Ramen-Nudeln (ohne Gewürzpäckchen)",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 35,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Pak Choi",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Reisessig",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Chili-Crisp (Chili-Öl)",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Frühlingszwiebeln",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Limette",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sesam",
+        "amount": 5,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Ramen-Nudeln in kochendem Wasser 3 Min. garen; geviertelten Pak Choi in den letzten 90 Sek. mit in den Topf geben.",
+      "Währenddessen in einer tiefen Schüssel Erdnussmus, Sojasauce, Reisessig, fein geriebenen Knoblauch und die Hälfte des Chili-Crisps glatt rühren.",
+      "5–6 EL heißes, stärkehaltiges Nudelkochwasser nach und nach in die Erdnussmischung rühren, bis eine seidig-cremige Sauce entsteht.",
+      "Nudeln und Pak Choi abgießen, direkt in der Sauce wenden und mit dem restlichen Chili-Crisp, Frühlingszwiebeln, Sesam und frischem Limettensaft servieren."
+    ]
+  },
+  {
+    "id": "r60",
+    "name": "Frische Sommerrollen mit Räuchertofu, Mango & Erdnuss-Dip",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 20,
+    "cuisine": [
+      "Asiatisch",
+      "Bowls"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Erdnüsse"
+    ],
+    "kcal": 870,
+    "protein": 39,
+    "carbs": 116,
+    "fat": 28,
+    "ingredients": [
+      {
+        "name": "Reispapier",
+        "amount": 5,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Glasnudeln",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Mango",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Gurke",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Karotte",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Frische Minze",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Limette",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sriracha",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Glasnudeln mit kochendem Wasser übergießen, 4 Min. ziehen lassen, kalt abschrecken und abtropfen lassen.",
+      "Räuchertofu in dünne Streifen schneiden und in einer beschichteten Pfanne bei mittlerer Hitze 4 Min. kross anbraten; Mango, Gurke und Karotte in feine Stifte schneiden.",
+      "Für den Dip Erdnussmus, Sojasauce, Limettensaft, Sriracha und 3–4 EL warmes Wasser cremig glatt rühren.",
+      "Ein Reispapierblatt 5 Sek. in lauwarmem Wasser schwenken (nicht zu weich werden lassen), auf ein feuchtes Brett legen und im unteren Drittel mit Glasnudeln, Tofu, Mango, Gemüse und Minzblättern belegen.",
+      "Seiten einklappen, straff aufrollen, mit den übrigen Blättern wiederholen und die Rollen großzügig in den Erdnuss-Dip tunken."
+    ]
+  },
+  {
+    "id": "r61",
+    "name": "Plant Hot Dog mit Röstzwiebeln, Gewürzgurken & Senf-Mayo",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 10,
+    "cuisine": [
+      "Herzhaft",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 870,
+    "protein": 32,
+    "carbs": 89,
+    "fat": 43,
+    "ingredients": [
+      {
+        "name": "Hot-Dog-Brötchen (vegan)",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Vegane Wiener Würstchen",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Röstzwiebeln",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Gewürzgurken (Glas)",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Vegane Mayonnaise",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Senf (mittelscharf)",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Ketchup",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Vegane Würstchen in einer Pfanne mit einem Spritzer Wasser und etwas Öl bei mittlerer Hitze 5 Min. rundherum knusprig anbraten.",
+      "Hot-Dog-Brötchen einschneiden und in den letzten 2 Min. mit der Schnittfläche kurz in der Pfanne anrösten, damit sie außen warm und leicht kross werden.",
+      "Vegane Mayonnaise mit Senf und einer Prise Pfeffer zu einer cremigen Senf-Mayo verrühren und Gewürzgurken in feine Scheiben schneiden.",
+      "Brötchen mit Senf-Mayo und Ketchup bestreichen, heiße Würstchen einlegen und reichlich mit Gewürzgurken und knusprigen Röstzwiebeln toppen."
+    ]
+  },
+  {
+    "id": "r62",
+    "name": "Chinesische süß-scharfe Kartoffelstreifen (Tudou Si) mit Reis",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 20,
+    "cuisine": [
+      "Asiatisch",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 815,
+    "protein": 16,
+    "carbs": 141,
+    "fat": 21,
+    "ingredients": [
+      {
+        "name": "Festkochende Kartoffeln",
+        "amount": 300,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Jasminreis",
+        "amount": 90,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Paprika",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Frühlingszwiebeln",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Reisessig",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Chiliflocken",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sesam",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Jasminreis nach Packungsanleitung in leicht gesalzenem Wasser garen.",
+      "Kartoffeln schälen, in streichholzdünne Streifen schneiden und 2 Min. in kaltem Wasser abspülen, dann gründlich trocken tupfen – durch das Auswaschen der Stärke bleiben sie herrlich knackig.",
+      "Rapsöl in einer großen Pfanne oder einem Wok stark erhitzen und gehackten Knoblauch, Chiliflocken sowie feine Paprikastreifen 30 Sek. duftend anbraten.",
+      "Kartoffelstreifen zugeben und bei hoher Hitze 4–5 Min. unter ständigem Schwenken bissfest braten.",
+      "Mit Reisessig, Sojasauce, Ahornsirup und einer Prise Salz ablöschen, 1 Min. glänzend durchschwenken und mit Frühlingszwiebeln und Sesam zum Reis servieren."
+    ]
+  },
+  {
+    "id": "r63",
+    "name": "American Smoky Baked Beans auf geröstetem Vollkorntoast",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Herzhaft",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 690,
+    "protein": 31,
+    "carbs": 110,
+    "fat": 14,
+    "ingredients": [
+      {
+        "name": "Weiße Bohnen (Dose)",
+        "amount": 240,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Vollkorntoast",
+        "amount": 3,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Passierte Tomaten",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Apfelessig",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Senf (mittelscharf)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Paprikapulver geräuchert",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Zwiebel und Knoblauch fein würfeln und in einer Pfanne mit Olivenöl bei mittlerer Hitze 3 Min. glasig dünsten.",
+      "Geräuchertes Paprikapulver 20 Sek. mitrösten, dann abgetropfte weiße Bohnen, passierte Tomaten, Ahornsirup, Apfelessig, Senf und Sojasauce einrühren.",
+      "Bei mittlerer Hitze 8 Min. dicklich einköcheln lassen, dabei etwa ein Viertel der Bohnen mit der Gabel leicht zerdrücken – das sorgt für maximale Cremigkeit.",
+      "Mit Salz und frisch gemahlenem Pfeffer abschmecken und heiß auf knusprig geröstetem Vollkorntoast anrichten."
+    ]
+  },
+  {
+    "id": "r64",
+    "name": "Vegane Maultaschen in kräftiger Brühe mit geschmelzten Zwiebeln",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 10,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 740,
+    "protein": 23,
+    "carbs": 95,
+    "fat": 30,
+    "ingredients": [
+      {
+        "name": "Vegane Maultaschen (Kühlregal)",
+        "amount": 300,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Gemüsebrühe",
+        "amount": 500,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Vegane Butter",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Schnittlauch (frisch)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Apfelessig",
+        "amount": 5,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Gemüsebrühe in einem Topf zum Sieden bringen, vegane Maultaschen einlegen und bei kleiner Hitze 6–7 Min. gar ziehen lassen (nicht sprudelnd kochen, sonst platzen sie auf).",
+      "Währenddessen Zwiebeln in feine Ringe schneiden und in einer Pfanne mit veganer Butter bei mittlerer Hitze 6 Min. unter Rühren goldbraun schmelzen.",
+      "Die geschmelzten Zwiebeln mit einer Prise Salz, Pfeffer und dem Apfelessig ablöschen – die feine Säure hebt die Süße der Zwiebeln perfekt hervor.",
+      "Maultaschen samt heißer Brühe in einen tiefen Teller geben und mit den geschmelzten Zwiebeln und frisch geschnittenem Schnittlauch toppen."
+    ]
+  },
+  {
+    "id": "r65",
+    "name": "Knusprige Avocado-Tomaten-Stulle mit Hefeflocken & Limette",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 6,
+    "cuisine": [
+      "Herzhaft",
+      "Mediterran"
+    ],
+    "equipment": [],
+    "budget": "normal",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 745,
+    "protein": 28,
+    "carbs": 86,
+    "fat": 32,
+    "ingredients": [
+      {
+        "name": "Sauerteigbrot",
+        "amount": 3,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Avocado",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Cherrytomaten",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Limette",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Kürbiskerne",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Chiliflocken",
+        "amount": 0.5,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Sauerteigbrot im Toaster oder in einer trockenen Pfanne kräftig anrösten, bis die Kruste richtig knuspert.",
+      "Avocado halbieren, das Fruchtfleisch mit einer Gabel grob zerdrücken und direkt mit Limettensaft, Salz und Pfeffer abschmecken.",
+      "Die Avocadocreme dick auf das warme Brot streichen und mit halbierten Cherrytomaten belegen.",
+      "Großzügig mit Hefeflocken für den käsigen Umami-Kick, Kürbiskernen für Crunch und einer Prise Chiliflocken toppen."
+    ]
+  },
+  {
+    "id": "r66",
+    "name": "Crispy Rice Paper Dumplings mit Knoblauch-Soja-Dip",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 22,
+    "cuisine": [
+      "Asiatisch",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 710,
+    "protein": 30,
+    "carbs": 66,
+    "fat": 36,
+    "ingredients": [
+      {
+        "name": "Reispapier",
+        "amount": 6,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Tofu",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Champignons",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Spitzkohl",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Frühlingszwiebeln",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 25,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Reisessig",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Chili-Crisp (Chili-Öl)",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sesam",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Champignons, Spitzkohl und die Hälfte der Frühlingszwiebeln sehr fein hacken; Tofu mit den Händen fein zerkrümeln.",
+      "Die Füllung in 1 TL Rapsöl mit einer gehackten Knoblauchzehe und 10 ml Sojasauce bei hoher Hitze 5 Min. kräftig anbraten, bis die Flüssigkeit verdampft ist.",
+      "Je ein Reispapierblatt 5 Sek. in lauwarmem Wasser schwenken, 2 EL Füllung in die Mitte geben und wie ein kleines Päckchen eng einfalten (für extra Crunch jedes Päckchen in ein zweites feuchtes Blatt wickeln).",
+      "Die Dumplings im restlichen Rapsöl in einer beschichteten Pfanne bei mittlerer Hitze je 3 Min. pro Seite goldbraun und knusprig ausbacken.",
+      "Aus restlicher Sojasauce, Reisessig, Chili-Crisp, der zweiten fein geriebenen Knoblauchzehe, Frühlingszwiebeln und Sesam den Dip anrühren und die heißen Dumplings direkt eintunken."
+    ]
+  },
+  {
+    "id": "r67",
+    "name": "Smash-Tacos mit rauchigem Bohnen-Hack & Pickled Onions",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 18,
+    "cuisine": [
+      "Mexikanisch",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 775,
+    "protein": 36,
+    "carbs": 94,
+    "fat": 28,
+    "ingredients": [
+      {
+        "name": "Vollkorn-Wraps",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Schwarze Bohnen (Dose)",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Rote Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Apfelessig",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sojajoghurt",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Limette",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Paprikapulver geräuchert",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Rote Zwiebel in hauchdünne Ringe schneiden, mit Apfelessig und einer Prise Salz vermengen und 10 Min. als Blitz-Pickles ziehen lassen.",
+      "Abgetropfte schwarze Bohnen mit geriebenem Räuchertofu, geräuchertem Paprikapulver, Salz und Pfeffer in einer Schüssel mit der Gabel zu einer formbaren, leicht stückigen Masse zerdrücken.",
+      "Die Bohnen-Tofu-Masse dünn und gleichmäßig bis zum Rand auf jeweils eine Seite der Wraps drücken.",
+      "Etwas Rapsöl in einer Pfanne auf mittlere bis hohe Hitze bringen, die Wraps mit der belegten Seite nach unten hineinlegen und mit einem Pfannenwender 3–4 Min. kräftig anpressen, bis eine dunkle Röstkruste entsteht.",
+      "Tacos wenden, 1 Min. auf der Rückseite anknuspern, mit Limetten-Sojajoghurt und den rosa Pickled Onions toppen und zusammenklappen."
+    ]
+  },
+  {
+    "id": "r68",
+    "name": "Knusprige Bang-Bang-Blumenkohl-Wraps",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 25,
+    "cuisine": [
+      "Asiatisch",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Airfryer"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 835,
+    "protein": 22,
+    "carbs": 128,
+    "fat": 26,
+    "ingredients": [
+      {
+        "name": "Blumenkohl",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Vollkorn-Wraps",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Weizenmehl",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Panko (Paniermehl)",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 60,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Vegane Mayonnaise",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sweet-Chili-Sauce",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sriracha",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rucola",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Blumenkohl in mundgerechte Röschen teilen; Mehl, Sojamilch, eine Prise Salz und Pfeffer zu einem dickflüssigen Ausbackteig verrühren.",
+      "Blumenkohlröschen erst im Teig schwenken, dann rundherum in Panko wälzen und 15 Min. bei 195 °C im Airfryer goldbraun und knusprig backen (nach der Hälfte einmal schütteln).",
+      "Währenddessen vegane Mayonnaise, Sweet-Chili-Sauce und Sriracha zu einer cremig-feurigen Bang-Bang-Sauce verrühren.",
+      "Die heißen Blumenkohlröschen mit der Hälfte der Sauce schwenken, auf die Wraps mit frischem Rucola verteilen, restliche Sauce darüberträufeln und fest einrollen."
+    ]
+  },
+  {
+    "id": "r69",
+    "name": "Cremige vegane Käsespätzle mit Röstzwiebeln",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 30,
+    "cuisine": [
+      "Hausmannskost",
+      "Pasta"
+    ],
+    "equipment": [
+      "Herd",
+      "Mixer"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Nüsse"
+    ],
+    "kcal": 825,
+    "protein": 28,
+    "carbs": 92,
+    "fat": 38,
+    "ingredients": [
+      {
+        "name": "Vegane Spätzle (Kühlregal)",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Cashewkerne",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Hafer-Cuisine",
+        "amount": 100,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Senf (mittelscharf)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Zitronensaft",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Röstzwiebeln",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Schnittlauch (frisch)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Cashewkerne in einer kleinen Schüssel mit kochendem Wasser übergießen und 15 Min. einweichen, damit sie sich samtig pürieren lassen.",
+      "Eingeweichte Cashews abgießen und mit Hafer-Cuisine, Hefeflocken, Senf, Zitronensaft, 50 ml Wasser, Salz, Pfeffer und einer Prise Muskat im Mixer 1 Min. extrem cremig pürieren.",
+      "Vegane Spätzle in einer beschichteten Pfanne bei mittlerer Hitze 4 Min. leicht anbraten, dann die Käsesauce angießen und 3 Min. bei kleiner Hitze schlotzig einköcheln lassen.",
+      "Auf einem tiefen Teller anrichten und großzügig mit knusprigen Röstzwiebeln und frischem Schnittlauch toppen."
+    ]
+  },
+  {
+    "id": "r70",
+    "name": "Ofen-Auberginen mit Miso-Glaze auf Sesamreis",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 35,
+    "cuisine": [
+      "Asiatisch",
+      "Bowls"
+    ],
+    "equipment": [
+      "Ofen",
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 875,
+    "protein": 30,
+    "carbs": 112,
+    "fat": 34,
+    "ingredients": [
+      {
+        "name": "Aubergine",
+        "amount": 300,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Jasminreis",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Edamame (TK)",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Misopaste",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Reisessig",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sesamöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Frühlingszwiebeln",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sesam",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Backofen auf 200 °C Ober-/Unterhitze vorheizen; Aubergine längs halbieren, das Fruchtfleisch rautenförmig einschneiden (Schale nicht durchschneiden) und mit etwas Sesamöl bepinseln.",
+      "Auberginenhälften mit der Schnittfläche nach oben 20 Min. im Ofen weich rösten; parallel Jasminreis kochen und die TK-Edamame die letzten 4 Min. im Reiswasser mitgaren.",
+      "Misopaste, Ahornsirup, Reisessig, restliches Sesamöl und 1 EL warmes Wasser zu einer glänzenden Glasur verrühren.",
+      "Die Miso-Glasur dick auf die weichen Auberginen streichen und weitere 7–8 Min. im Ofen karamellisieren lassen.",
+      "Reis mit Edamame und der Hälfte des Sesams mischen, die karamellisierten Auberginen daraufsetzen und mit Frühlingszwiebeln und restlichem Sesam garnieren."
+    ]
+  },
+  {
+    "id": "r71",
+    "name": "Marry-Me-Butterbeans in Tomaten-Sahne-Sauce mit Baguette",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 20,
+    "cuisine": [
+      "Mediterran",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 850,
+    "protein": 29,
+    "carbs": 114,
+    "fat": 31,
+    "ingredients": [
+      {
+        "name": "Weiße Riesenbohnen (Dose)",
+        "amount": 240,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Hafer-Cuisine",
+        "amount": 150,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Getrocknete Tomaten (in Öl)",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Tomatenmark",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Babyspinat",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Baguette",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      }
+    ],
+    "steps": [
+      "Getrocknete Tomaten in feine Streifen schneiden und mit 1 EL ihres Würzöls sowie gehacktem Knoblauch und Tomatenmark in einer Pfanne 2 Min. bei mittlerer Hitze anrösten.",
+      "Abgetropfte Riesenbohnen, Hafer-Cuisine, 60 ml Wasser, Hefeflocken, italienische Kräuter und eine Prise Chiliflocken einrühren.",
+      "Alles 8–10 Min. bei mittlerer Hitze samtig einköcheln lassen, bis die Sauce die Bohnen cremig umhüllt.",
+      "Babyspinat unterheben bis er zusammenfällt, mit Salz und Pfeffer abschmecken und mit knusprig geröstetem Baguette zum Auftunken servieren."
+    ]
+  },
+  {
+    "id": "r72",
+    "name": "Herzhafte Pizza-Toasties aus dem Airfryer",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 8,
+    "cuisine": [
+      "Mediterran",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Airfryer"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 435,
+    "protein": 19,
+    "carbs": 42,
+    "fat": 21,
+    "ingredients": [
+      {
+        "name": "Vollkorntoast",
+        "amount": 2,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Passierte Tomaten",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Veganer Reibekäse",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Champignons",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 5,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Passierte Tomaten mit etwas Oregano, Salz und Pfeffer würzen und gleichmäßig auf die Toastscheiben streichen.",
+      "Champignons in dünne Scheiben schneiden, Räuchertofu fein würfeln und beides auf den Toasts verteilen.",
+      "Mit veganem Reibekäse bestreuen, mit ein paar Tropfen Olivenöl beträufeln (so schmilzt der Käse deutlich besser) und 5–6 Min. bei 190 °C im Airfryer goldbraun backen."
+    ]
+  },
+  {
+    "id": "r73",
+    "name": "Snickers-Datteln mit Erdnussmus & Zartbitterschokolade",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 10,
+    "cuisine": [
+      "Süß"
+    ],
+    "equipment": [
+      "Mikrowelle"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Erdnüsse"
+    ],
+    "kcal": 460,
+    "protein": 11,
+    "carbs": 54,
+    "fat": 22,
+    "ingredients": [
+      {
+        "name": "Medjool-Datteln",
+        "amount": 3,
+        "unit": "Stk",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Erdnüsse (geröstet & gesalzen)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Zartbitterschokolade (vegan)",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Datteln längs aufschneiden, entsteinen und großzügig mit cremigem Erdnussmus füllen.",
+      "Geröstete Erdnüsse leicht in das Erdnussmus drücken.",
+      "Zartbitterschokolade in einer kleinen Schüssel in der Mikrowelle in 20-Sek.-Intervallen schmelzen, über die gefüllten Datteln träufeln und mit einer winzigen Prise Salz bestreuen – für extra Knack kurz 10 Min. ins Gefrierfach legen."
+    ]
+  },
+  {
+    "id": "r74",
+    "name": "Blitzschneller Kimchi-Fried-Rice mit knusprigem Tofu",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Asiatisch",
+      "Bowls"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 710,
+    "protein": 28,
+    "carbs": 86,
+    "fat": 28,
+    "ingredients": [
+      {
+        "name": "Express-Jasminreis (vorgegart)",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kimchi (vegan)",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Tofu",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Gochujang (koreanische Chilipaste)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sesamöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Frühlingszwiebeln",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sesam",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Tofu trocken tupfen, klein würfeln und in der Hälfte des Sesamöls bei hoher Hitze 5 Min. rundherum kross anbraten.",
+      "Grob gehacktes Kimchi (samt 2 EL Kimchi-Saft) und Gochujang zugeben und 2 Min. kräftig mitrösten.",
+      "Vorgegarten Reis direkt in die Pfanne bröseln, mit Sojasauce mischen und bei hoher Hitze 4 Min. braten, dabei kurz ruhen lassen, damit am Boden knusprige Röstaromen entstehen.",
+      "Mit dem restlichen Sesamöl parfümieren und mit Frühlingszwiebeln und Sesam servieren."
+    ]
+  },
+  {
+    "id": "r75",
+    "name": "Geröstete Tahini-Bananen-Zimt-Stulle mit Kakaonibs",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 6,
+    "cuisine": [
+      "Süß",
+      "Mediterran"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Sesam"
+    ],
+    "kcal": 690,
+    "protein": 19,
+    "carbs": 88,
+    "fat": 29,
+    "ingredients": [
+      {
+        "name": "Sauerteigbrot",
+        "amount": 2,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Tahini (Sesammus)",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Banane",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kakaonibs",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Hanfsamen (geschält)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Zimt",
+        "amount": 2,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Sauerteigbrot kräftig toasten, bis es richtig kross ist.",
+      "Das warme Brot großzügig mit cremigem Tahini bestreichen und mit Bananenscheiben belegen.",
+      "Mit Ahornsirup beträufeln, mit Zimt, Kakaonibs, Hanfsamen und einer winzigen Prise Meersalz toppen – das Salz hebt die Süße und das nussige Sesamaroma perfekt hervor."
+    ]
+  },
+  {
+    "id": "r76",
+    "name": "2-Minuten-Schoko-Tassenkuchen mit Erdnussmus",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 4,
+    "cuisine": [
+      "Süß"
+    ],
+    "equipment": [
+      "Mikrowelle"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Erdnüsse"
+    ],
+    "kcal": 520,
+    "protein": 15,
+    "carbs": 66,
+    "fat": 21,
+    "ingredients": [
+      {
+        "name": "Weizenmehl",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Backkakao",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Backpulver",
+        "amount": 3,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 80,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 25,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Mehl, Backkakao, Backpulver und eine winzige Prise Salz direkt in einer großen mikrowellengeeigneten Tasse mit einer Gabel mischen.",
+      "Sojamilch, Ahornsirup und Rapsöl dazugeben und alles gründlich zu einem glatten, klümpchenfreien Teig verrühren.",
+      "Die Hälfte des Erdnussmus in die Mitte des Teigs drücken und den Kuchen 90 Sek. bei 800 Watt in der Mikrowelle backen (nicht länger, sonst wird er trocken).",
+      "1 Min. abkühlen lassen, mit dem restlichen Erdnussmus toppen und direkt warm aus der Tasse löffeln."
+    ]
+  },
+  {
+    "id": "r77",
+    "name": "No-Bake Cheesecake-Glas mit TK-Beeren",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 5,
+    "cuisine": [
+      "Süß",
+      "Bowls"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 510,
+    "protein": 22,
+    "carbs": 68,
+    "fat": 15,
+    "ingredients": [
+      {
+        "name": "Soja-Skyr",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Vegane Butterkekse",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "TK-Beerenmix",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zitronensaft",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Vanillezucker",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Vegane Butterkekse mit den Händen grob in ein großes Glas oder eine Schüssel zerbröseln.",
+      "Soja-Skyr mit Zitronensaft, Vanillezucker und der Hälfte des Ahornsirups zu einer frischen Cheesecake-Creme glatt rühren.",
+      "Die Creme über die Keksbrösel schichten, TK-Beeren darauf verteilen und mit dem restlichen Ahornsirup toppen – sofort löffeln, solange die Kekse noch knuspern."
+    ]
+  },
+  {
+    "id": "r78",
+    "name": "Süße Erdnuss-Bananen-Quesadilla mit Zimt",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 6,
+    "cuisine": [
+      "Süß",
+      "Mexikanisch"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Erdnüsse"
+    ],
+    "kcal": 580,
+    "protein": 17,
+    "carbs": 74,
+    "fat": 24,
+    "ingredients": [
+      {
+        "name": "Vollkorn-Wrap",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 35,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Banane",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zimt",
+        "amount": 0.5,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      }
+    ],
+    "steps": [
+      "Den Vollkorn-Wrap komplett mit cremigem Erdnussmus bestreichen.",
+      "Banane in Scheiben schneiden, auf einer Hälfte des Wraps verteilen, mit Zimt und einer winzigen Prise Salz bestreuen und den Wrap zuklappen.",
+      "In einer trockenen, beschichteten Pfanne bei mittlerer Hitze je 2 Min. pro Seite goldbraun und knusprig toasten.",
+      "In drei Dreiecke schneiden, mit Ahornsirup beträufeln und sofort warm genießen."
+    ]
+  },
+  {
+    "id": "r79",
+    "name": "10-Minuten-Tortilla-Flammkuchen mit Räuchertofu",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 10,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Ofen"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 720,
+    "protein": 28,
+    "carbs": 70,
+    "fat": 36,
+    "ingredients": [
+      {
+        "name": "Vollkorn-Wraps",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Vegane Crème fraîche",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Frühlingszwiebeln",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Rote Zwiebel",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Backofen auf 220 °C Ober-/Unterhitze vorheizen (alternativ 200 °C im Airfryer) und die Wraps auf ein Backblech legen.",
+      "Vegane Crème fraîche mit Salz, ordentlich Pfeffer und einer Prise Muskat würzen und dünn bis zum Rand auf die Wraps streichen.",
+      "Räuchertofu in kleine Würfel, rote Zwiebel in hauchdünne Ringe und Frühlingszwiebeln in Röllchen schneiden und alles gleichmäßig darauf verteilen.",
+      "6–7 Min. knusprig backen, bis die Ränder goldbraun sind, in Stücke schneiden und sofort heiß essen."
+    ]
+  },
+  {
+    "id": "r80",
+    "name": "Lazy 1-Topf-Tortellini in Tomaten-Spinat-Rahm",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 9,
+    "cuisine": [
+      "Pasta",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 810,
+    "protein": 26,
+    "carbs": 116,
+    "fat": 26,
+    "ingredients": [
+      {
+        "name": "Vegane Tortellini (Kühlregal)",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Passierte Tomaten",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Hafer-Cuisine",
+        "amount": 100,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "TK-Blattspinat",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Balsamico-Essig",
+        "amount": 5,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Passierte Tomaten, Hafer-Cuisine, 100 ml Wasser, TK-Blattspinat und 1 TL italienische Kräuter in einem Topf bei mittlerer Hitze aufkochen.",
+      "Vegane Tortellini direkt in die kochende Sauce geben und abgedeckt 5–6 Min. unter gelegentlichem Rühren garen, bis die Tortellini gar und der Spinat aufgetaut ist.",
+      "Hefeflocken, Balsamico-Essig, Salz und Pfeffer unterrühren – der Schuss Essig rundet die Tomatensauce perfekt ab – und direkt aus dem Topf servieren."
+    ]
+  },
+  {
+    "id": "r81",
+    "name": "Blitz-Gyoza-Suppe mit Edamame & Chili-Öl",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 8,
+    "cuisine": [
+      "Asiatisch",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 670,
+    "protein": 26,
+    "carbs": 74,
+    "fat": 29,
+    "ingredients": [
+      {
+        "name": "Vegane TK-Gyoza",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Edamame (TK)",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Gemüsebrühe",
+        "amount": 500,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Reisessig",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sesamöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Chili-Crisp (Chili-Öl)",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Frühlingszwiebeln",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Gemüsebrühe mit Sojasauce und Reisessig in einem Topf zum Kochen bringen.",
+      "Gefrorene Gyoza und TK-Edamame direkt in die Brühe geben und bei mittlerer Hitze 5 Min. sanft köcheln lassen, bis die Teigtaschen durchgegart sind.",
+      "Suppe in eine große Schüssel füllen und mit Sesamöl, Chili-Crisp und fein geschnittenen Frühlingszwiebeln toppen."
+    ]
+  },
+  {
+    "id": "r82",
+    "name": "Mikrowellen-Ofenkartoffel mit Knoblauch-Joghurt & Mais",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 10,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Mikrowelle"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 620,
+    "protein": 21,
+    "carbs": 92,
+    "fat": 17,
+    "ingredients": [
+      {
+        "name": "Große Kartoffeln (mehligkochend)",
+        "amount": 350,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sojajoghurt",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Mais (Dose)",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Röstzwiebeln",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Schnittlauch (frisch)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchpulver",
+        "amount": 0.5,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Zitronensaft",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Kartoffel gründlich waschen, rundherum mehrmals mit einer Gabel tief einstechen und auf einem Teller 7–8 Min. bei 800 Watt in der Mikrowelle weich garen (nach 4 Min. einmal wenden).",
+      "Währenddessen Sojajoghurt mit Knoblauchpulver, Zitronensaft, Salz und Pfeffer zu einem würzigen Dip verrühren.",
+      "Die dampfend heiße Kartoffel längs tief einschneiden, leicht auseinanderdrücken und mit Knoblauch-Joghurt, abgetropftem Mais, Röstzwiebeln und Schnittlauch füllen."
+    ]
+  },
+  {
+    "id": "r83",
+    "name": "No-Cook Orient-Couscous mit Kichererbsen & Paprika",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 7,
+    "cuisine": [
+      "Mediterran",
+      "Bowls"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 780,
+    "protein": 28,
+    "carbs": 110,
+    "fat": 24,
+    "ingredients": [
+      {
+        "name": "Couscous",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Gegrillte Paprika (Glas)",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zitrone",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Gemüsebrühe-Pulver",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Kürbiskerne",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Couscous mit Gemüsebrühe-Pulver in einer Schüssel mischen, mit 150 ml kochendem Wasser aus dem Wasserkocher übergießen und abgedeckt 5 Min. quellen lassen.",
+      "Währenddessen Kichererbsen abgießen und gegrillte Paprika aus dem Glas grob in mundgerechte Stücke schneiden.",
+      "Couscous mit einer Gabel auflockern, Olivenöl, Zitronensaft, Salz, Pfeffer, Kichererbsen und Paprika unterheben und mit Kürbiskernen für den Crunch toppen."
+    ]
+  },
+  {
+    "id": "r84",
+    "name": "Airfryer-Currywurst mit knusprigen Pommes",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 18,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Airfryer"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 850,
+    "protein": 31,
+    "carbs": 96,
+    "fat": 37,
+    "ingredients": [
+      {
+        "name": "TK-Pommes",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Vegane Bratwurst",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Ketchup",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Currypulver",
+        "amount": 2,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Apfelessig",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Vegane Mayonnaise",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "TK-Pommes 8 Min. bei 200 °C im Airfryer vorgaren und einmal kräftig durchschütteln.",
+      "Vegane Bratwürste mehrmals leicht einschneiden, direkt zu den Pommes in den Airfryer legen und beides weitere 8 Min. bei 200 °C goldbraun und knusprig backen.",
+      "Währenddessen Ketchup mit der Hälfte des Currypulvers, Apfelessig und einer Prise Pfeffer in einer kleinen Schüssel zur schnellen Currysauce verrühren.",
+      "Heiße Bratwürste in Scheiben schneiden, mit der Sauce übergießen, mit dem restlichen Currypulver bestäuben und mit den gesalzenen Pommes und veganer Mayo servieren."
+    ]
+  },
+  {
+    "id": "r85",
+    "name": "Crispy Veggie-Stäbchen-Sandwich mit Remoulade",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Herzhaft",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Airfryer"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 760,
+    "protein": 24,
+    "carbs": 92,
+    "fat": 32,
+    "ingredients": [
+      {
+        "name": "Vegane Fischstäbchen (TK)",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Aufback-Brötchen (vegan)",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Vegane Remoulade",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Gewürzgurken (Glas)",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Eisbergsalat",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zitrone",
+        "amount": 0.25,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Vegane Fischstäbchen 10–12 Min. bei 200 °C im Airfryer goldbraun und knusprig backen.",
+      "Die Aufback-Brötchen in den letzten 4 Min. einfach mit in den Airfryer legen, bis sie warm und kross sind.",
+      "Brötchen aufschneiden, großzügig mit veganer Remoulade bestreichen und mit knackigem Eisbergsalat und Gewürzgurkenscheiben belegen.",
+      "Heiße Veggie-Stäbchen darauflegen, mit einem Spritzer frischem Zitronensaft abrunden und zuklappen."
+    ]
+  },
+  {
+    "id": "r86",
+    "name": "5-Minuten-Loaded-Nachos mit schwarzen Bohnen & Jalapeños",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 6,
+    "cuisine": [
+      "Mexikanisch",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Mikrowelle"
+    ],
+    "budget": "sparsam",
+    "allergens": [],
+    "kcal": 540,
+    "protein": 15,
+    "carbs": 66,
+    "fat": 24,
+    "ingredients": [
+      {
+        "name": "Tortilla-Chips (gesalzen)",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Schwarze Bohnen (Dose)",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Salsa (Glas)",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Veganer Reibekäse",
+        "amount": 40,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Jalapeños (Glas)",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      }
+    ],
+    "steps": [
+      "Tortilla-Chips auf einem großen, mikrowellengeeigneten Teller ausbreiten.",
+      "Abgetropfte schwarze Bohnen, Jalapeño-Scheiben und veganen Reibekäse gleichmäßig darüber verteilen.",
+      "90 Sek. bei 800 Watt in der Mikrowelle überbacken (alternativ 4 Min. bei 180 °C im Airfryer), bis der Käse geschmolzen ist, und sofort mit kühler Salsa toppen."
+    ]
+  },
+  {
+    "id": "r87",
+    "name": "Apfel-Nachos mit Erdnuss-Karamell & Schokodrops",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 5,
+    "cuisine": [
+      "Süß"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Erdnüsse"
+    ],
+    "kcal": 410,
+    "protein": 10,
+    "carbs": 52,
+    "fat": 18,
+    "ingredients": [
+      {
+        "name": "Apfel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Erdnussmus",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zartbitter-Schokodrops (vegan)",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Zimt",
+        "amount": 0.5,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Apfel entkernen, in dünne Spalten schneiden und fächerförmig auf einem Teller anrichten.",
+      "Erdnussmus mit Ahornsirup und 1 TL warmem Wasser glatt rühren, bis eine zähflüssige Karamellsauce entsteht.",
+      "Die Sauce in Streifen über die Apfelspalten träufeln und mit Zartbitter-Schokodrops, Zimt und einer winzigen Prise Meersalz toppen."
+    ]
+  },
+  {
+    "id": "r88",
+    "name": "Schwäbische Linsen mit Spätzle & veganen Saitenwürstchen",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 35,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 890,
+    "protein": 48,
+    "carbs": 113,
+    "fat": 27,
+    "ingredients": [
+      {
+        "name": "Braune Linsen",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Vegane Spätzle (Kühlregal)",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Vegane Wiener Würstchen",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Karotte",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Weizenmehl",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Gemüsebrühe",
+        "amount": 350,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Apfelessig",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Zwiebel und Karotte fein würfeln und in einem Topf mit Rapsöl bei mittlerer Hitze 4 Min. goldbraun anbraten.",
+      "Weizenmehl darüberstäuben, unter Rühren 1 Min. dunkel anschwitzen (das gibt die klassische sämige Bindung) und langsam mit Gemüsebrühe ablöschen.",
+      "Abgespülte braune Linsen und Sojasauce einrühren und abgedeckt bei kleiner Hitze 25 Min. weich, aber noch leicht bissfest köcheln lassen.",
+      "Die Linsen erst am Ende mit Apfelessig, Salz und Pfeffer kräftig abschmecken (Essig erst nach dem Kochen zugeben, sonst bleiben die Linsen hart).",
+      "Währenddessen die veganen Spätzle mit einem Schuss Wasser in einer Pfanne 4 Min. erhitzen und die veganen Würstchen kurz mit anbraten, dann alles zusammen anrichten."
+    ]
+  },
+  {
+    "id": "r89",
+    "name": "Knusprige Schupfnudeln mit Sauerkraut & Räuchertofu",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 18,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 830,
+    "protein": 33,
+    "carbs": 91,
+    "fat": 37,
+    "ingredients": [
+      {
+        "name": "Vegane Schupfnudeln (Kühlregal)",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Sauerkraut",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Röstzwiebeln",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Kümmel (gemahlen oder ganz)",
+        "amount": 0.5,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Räuchertofu fein würfeln, Zwiebel in schmale Streifen schneiden und beides in einer großen Pfanne mit der Hälfte des Rapsöls bei hoher Hitze 4 Min. kross anbraten, dann kurz herausnehmen.",
+      "Schupfnudeln im restlichen Rapsöl bei mittlerer bis hoher Hitze 6 Min. rundherum goldbraun anbraten – erst wenden, wenn sie eine schöne Kruste haben.",
+      "Abgetropftes Sauerkraut, Kümmel und eine Prise Zucker (oder einen Spritzer Wasser) zu den Schupfnudeln geben und 4 Min. kräftig mitrösten.",
+      "Krossen Räuchertofu und Zwiebeln wieder unterheben, mit Salz und viel frisch gemahlenem Pfeffer abschmecken und mit Röstzwiebeln toppen."
+    ]
+  },
+  {
+    "id": "r90",
+    "name": "Schwäbischer Kartoffelsalat mit veganem Schnitzel & Zitrone",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 35,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 790,
+    "protein": 29,
+    "carbs": 85,
+    "fat": 37,
+    "ingredients": [
+      {
+        "name": "Festkochende Kartoffeln",
+        "amount": 350,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Veganes Schnitzel (Kühlregal)",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Gemüsebrühe",
+        "amount": 120,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Apfelessig",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Senf (mittelscharf)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Zitrone",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Schnittlauch (frisch)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Kartoffeln mit Schale in Salzwasser 20 Min. gar kochen, abgießen, noch heiß pellen und in feine Scheiben in eine Schüssel schneiden.",
+      "Fein gewürfelte Zwiebel mit heißer Gemüsebrühe, Apfelessig, Senf, Salz und Pfeffer mischen und über die warmen Kartoffeln gießen – erst wenn die Stärke gut gebunden hat, die Hälfte des Rapsöls unterheben, damit der Salat richtig schlotzig wird.",
+      "Kartoffelsalat 10 Min. durchziehen lassen und bei Bedarf mit Salz und Essig nachwürzen.",
+      "Veganes Schnitzel im restlichen Rapsöl bei mittlerer Hitze je 3 Min. pro Seite goldbraun ausbacken und mit frischem Schnittlauch auf dem Salat und einer Zitronenspalte servieren."
+    ]
+  },
+  {
+    "id": "r91",
+    "name": "Semmelknödel mit cremiger Pilzrahm-Sauce & Thymian",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 22,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 750,
+    "protein": 27,
+    "carbs": 86,
+    "fat": 33,
+    "ingredients": [
+      {
+        "name": "Vegane Semmelknödel (Kochbeutel oder Kühlregal)",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Champignons",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Hafer-Cuisine",
+        "amount": 150,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Zitronensaft",
+        "amount": 5,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Petersilie (frisch)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Vegane Semmelknödel nach Packungsanleitung in siedendem Salzwasser 15 Min. gar ziehen lassen.",
+      "Champignons in Scheiben schneiden und in einer großen Pfanne mit Rapsöl bei hoher Hitze 5 Min. kräftig anbraten, ohne sie zu früh zu salzen – so ziehen sie kein Wasser und bekommen intensive Röstaromen.",
+      "Gewürfelte Zwiebel, gehackten Knoblauch und 1 TL Thymian zugeben und 2 Min. mitbraten, dann mit Sojasauce ablöschen.",
+      "Hafer-Cuisine, Hefeflocken und 50 ml Wasser einrühren, 5 Min. cremig einköcheln lassen und mit Zitronensaft, Salz und Pfeffer abschmecken.",
+      "Die heißen Semmelknödel aufschneiden, mit reichlich Pilzrahm übergießen und mit frisch gehackter Petersilie bestreuen."
+    ]
+  },
+  {
+    "id": "r92",
+    "name": "Deftige Kohlrouladen-Pfanne (Krautwickel-Style) mit Kartoffeln",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 32,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 650,
+    "protein": 45,
+    "carbs": 81,
+    "fat": 16,
+    "ingredients": [
+      {
+        "name": "Spitzkohl",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sojagranulat (trocken)",
+        "amount": 65,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Kartoffeln",
+        "amount": 300,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Tomatenmark",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Gemüsebrühe",
+        "amount": 350,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Apfelessig",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Sojagranulat mit 150 ml heißer Gemüsebrühe übergießen, 5 Min. quellen lassen und überschüssige Flüssigkeit ausdrücken; Kartoffeln schälen, würfeln und in Salzwasser 18 Min. weich kochen.",
+      "Spitzkohl in grobe Streifen, Zwiebel in Würfel schneiden und das ausgedrückte Sojagranulat mit der Zwiebel in Rapsöl bei hoher Hitze 5 Min. kräftig anbraten.",
+      "Tomatenmark, 1 TL Majoran und eine Prise Kümmel 1 Min. mitrösten, dann Spitzkohl zugeben und 3 Min. unter Rühren anbraten, bis er leicht bräunt.",
+      "Mit restlicher Gemüsebrühe und Sojasauce ablöschen und abgedeckt 12 Min. schmoren, bis der Kohl zart und die Sauce schön kräftig ist.",
+      "Mit Apfelessig, Salz und Pfeffer abschmecken und zusammen mit den Salzkartoffeln servieren."
+    ]
+  },
+  {
+    "id": "r93",
+    "name": "Knusprige Kartoffelpuffer (Reibekuchen) mit Zimt-Apfelmus",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 25,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 685,
+    "protein": 11,
+    "carbs": 106,
+    "fat": 24,
+    "ingredients": [
+      {
+        "name": "Festkochende Kartoffeln",
+        "amount": 400,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Weizenmehl",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 25,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Apfelmus (Glas)",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zimt",
+        "amount": 0.5,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Kartoffeln und Zwiebel schälen, grob raspeln und in einem sauberen Küchentuch kräftig über der Spüle ausdrücken – je trockener die Raspel, desto knuspriger werden die Puffer.",
+      "Ausgedrückte Masse mit Weizenmehl, 0,5 TL Salz, Pfeffer und einer Prise Muskat gründlich vermengen.",
+      "Rapsöl in einer großen Pfanne auf mittlere bis hohe Hitze bringen, 4–5 flache Häufchen in die Pfanne setzen und mit dem Pfannenwender gut flachdrücken.",
+      "Je 4 Min. pro Seite goldbraun und knusprig ausbacken, kurz auf Küchenpapier abtropfen lassen und heiß mit Zimt-Apfelmus servieren."
+    ]
+  },
+  {
+    "id": "r94",
+    "name": "Cremige Kartoffelsuppe mit Räuchertofu-Croûtons & Majoran",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 30,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd",
+      "Mixer"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 770,
+    "protein": 34,
+    "carbs": 87,
+    "fat": 32,
+    "ingredients": [
+      {
+        "name": "Kartoffeln (mehligkochend)",
+        "amount": 300,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Karotte",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Lauch",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Vollkornbrot",
+        "amount": 1,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Gemüsebrühe",
+        "amount": 450,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Hafer-Cuisine",
+        "amount": 80,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Apfelessig",
+        "amount": 5,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Kartoffeln und Karotte schälen und würfeln, Lauch in Ringe schneiden und alles zusammen in einem Topf mit etwas Öl 3 Min. andünsten.",
+      "Gemüsebrühe und 1 TL getrockneten Majoran zugeben und abgedeckt 18 Min. weich kochen.",
+      "Währenddessen Räuchertofu und Vollkornbrot klein würfeln und im restlichen Rapsöl in einer Pfanne bei mittlerer Hitze 5 Min. kross zu knusprigen Croûtons braten.",
+      "Hafer-Cuisine in die Suppe gießen, die Suppe mit dem Stabmixer cremig (oder leicht stückig) pürieren und mit Apfelessig, Salz, Pfeffer und einer Prise Muskat abschmecken.",
+      "Heiß in einer tiefen Schüssel anrichten und reichlich mit den krossen Räuchertofu-Brot-Croûtons toppen."
+    ]
+  },
+  {
+    "id": "r95",
+    "name": "Fluffiger Kaiserschmarrn mit Apfelmus & gerösteten Mandeln",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 20,
+    "cuisine": [
+      "Süß",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Nüsse"
+    ],
+    "kcal": 690,
+    "protein": 18,
+    "carbs": 101,
+    "fat": 24,
+    "ingredients": [
+      {
+        "name": "Weizenmehl",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 150,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Mineralwasser (mit Kohlensäure)",
+        "amount": 50,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Backpulver",
+        "amount": 5,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Vegane Butter",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Apfelmus (Glas)",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Mandeln (gehobelt)",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Vanillezucker",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Weizenmehl, Backpulver, Vanillezucker und eine Prise Salz in einer Schüssel mischen, dann Sojamilch und sprudelndes Mineralwasser kurz glatt unterrühren (die Kohlensäure macht den Teig extra luftig).",
+      "Die Hälfte der veganen Butter in einer großen beschichteten Pfanne bei mittlerer Hitze schmelzen, den Teig hineingießen und abgedeckt 5 Min. stocken lassen, bis die Unterseite goldbraun ist.",
+      "Den dicken Pfannkuchen vierteln, wenden und weitere 3 Min. goldbraun backen.",
+      "Teig mit zwei Gabeln in mundgerechte Stücke zupfen, restliche vegane Butter, gehobelte Mandeln und Ahornsirup zugeben und 2 Min. leicht karamellisieren lassen.",
+      "Warm mit kühlem Apfelmus und einer Prise Zimt servieren."
+    ]
+  },
+  {
+    "id": "r96",
+    "name": "Veganes Zwiebel-Mettbrötchen mit Gewürzgurken",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 8,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 590,
+    "protein": 17,
+    "carbs": 104,
+    "fat": 12,
+    "ingredients": [
+      {
+        "name": "Aufback-Brötchen (vegan)",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Reiswaffeln",
+        "amount": 3,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Tomatenmark",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Gewürzgurken (Glas)",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Schnittlauch (frisch)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Reiswaffeln mit den Händen sehr fein in eine Schüssel zerbröseln und mit 60 ml kaltem Wasser vermischen, damit sie weich werden und die perfekte Mett-Textur bekommen.",
+      "Die Hälfte der Zwiebel sehr fein würfeln (Rest in feine Ringe schneiden) und mit Tomatenmark, Sojasauce, Rapsöl, viel frisch gemahlenem Pfeffer, Salz und einer Prise Majoran kräftig unter die Reiswaffeln rühren.",
+      "Brötchen aufschneiden, dick mit dem veganen Zwiebel-Mett bestreichen und mit Zwiebelringen, Gewürzgurkenscheiben und frischem Schnittlauch toppen."
+    ]
+  },
+  {
+    "id": "r97",
+    "name": "Biergarten-Laugenbrezel mit veganem Obatzda & Radieschen",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 7,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 530,
+    "protein": 18,
+    "carbs": 54,
+    "fat": 27,
+    "ingredients": [
+      {
+        "name": "Laugenbrezel (vegan)",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Veganer Frischkäse (Sojabasis)",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Vegane Butter",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rote Zwiebel",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Radieschen",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Paprikapulver edelsüß",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Kümmel (gemahlen)",
+        "amount": 0.5,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Veganen Frischkäse, weiche vegane Butter, Hefeflocken, Paprikapulver, Kümmel, Salz und Pfeffer in einer kleinen Schüssel mit einer Gabel cremig-luftig zerdrücken.",
+      "Die Hälfte der roten Zwiebel sehr fein würfeln und unter den Obatzda heben, den Rest in feine Ringe schneiden; Radieschen waschen und in dünne Scheiben schneiden.",
+      "Obatzda in einer kleinen Schale mit den Zwiebelringen und einer extra Prise Paprikapulver garnieren und zusammen mit der Laugenbrezel und den knackigen Radieschen servieren."
+    ]
+  },
+  {
+    "id": "r98",
+    "name": "Cremige Knoblauch-Butter-Pasta mit Knusper-Bröseln",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Pasta",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 840,
+    "protein": 25,
+    "carbs": 111,
+    "fat": 33,
+    "ingredients": [
+      {
+        "name": "Spaghetti",
+        "amount": 130,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Vegane Butter",
+        "amount": 25,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 3,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Semmelbrösel (Paniermehl)",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Zitrone",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Spaghetti in reichlich gesalzenem Wasser al dente kochen; vor dem Abgießen eine halbe Tasse Nudelwasser auffangen.",
+      "Währenddessen Semmelbrösel in einer Pfanne mit Olivenöl und einer Prise Salz bei mittlerer Hitze 2–3 Min. goldbraun rösten und kurz in eine kleine Schüssel umfüllen.",
+      "Vegane Butter in derselben Pfanne bei niedriger Hitze schmelzen, fein gehackten Knoblauch und eine Prise Chiliflocken 1 Min. sanft dünsten (nicht braun werden lassen).",
+      "Abgetropfte Spaghetti, Hefeflocken, Zitronensaft und 4–5 EL heißes Nudelwasser direkt in die Knoblauchbutter geben und 1 Min. kräftig schwenken, bis eine glänzende Sauce entsteht.",
+      "Mit Salz und viel Pfeffer abschmecken und vor dem Servieren die knusprigen Röstbrösel darüberstreuen."
+    ]
+  },
+  {
+    "id": "r99",
+    "name": "Crispy Smashed Potatoes mit Knoblauch-Joghurt",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 25,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd",
+      "Airfryer"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja"
+    ],
+    "kcal": 670,
+    "protein": 22,
+    "carbs": 86,
+    "fat": 26,
+    "ingredients": [
+      {
+        "name": "Kleine Kartoffeln (Drillinge)",
+        "amount": 400,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Paprikapulver edelsüß",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sojajoghurt",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zitrone",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Kleine Kartoffeln mit Schale in Salzwasser 12–15 Min. weich kochen, abgießen und kurz abdampfen lassen.",
+      "Kartoffeln auf ein Brett legen, mit dem Boden eines Trinkglases flach drücken (sie dürfen am Rand ruhig aufplatzen) und zusammen mit abgetropften Kichererbsen mit Olivenöl, Paprikapulver, Salz und Pfeffer mischen.",
+      "Alles 10 Min. bei 200 °C im Airfryer (oder 15 Min. bei 220 °C im Ofen) extrem knusprig backen.",
+      "Sojajoghurt mit fein geriebenem Knoblauch, Zitronensaft, Salz und Pfeffer glatt rühren und die heißen Smashed Potatoes und Kichererbsen direkt darin dippen."
+    ]
+  },
+  {
+    "id": "r100",
+    "name": "Grilled Cheese Sandwich mit karamellisierten Zwiebeln & Senf",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 10,
+    "cuisine": [
+      "Herzhaft",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 670,
+    "protein": 13,
+    "carbs": 76,
+    "fat": 35,
+    "ingredients": [
+      {
+        "name": "Vollkorntoast",
+        "amount": 4,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Veganer Scheibenkäse",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Vegane Butter",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Senf (mittelscharf)",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Zwiebel in feine Ringe schneiden und in einer Pfanne mit einem kleinen Stück veganer Butter und einer Prise Salz bei mittlerer Hitze 4 Min. goldbraun und weich braten, dann kurz aus der Pfanne nehmen.",
+      "Zwei Toastscheiben dünn mit Senf bestreichen, mit veganem Scheibenkäse und den warmen Zwiebeln belegen und mit den anderen beiden Scheiben zuklappen.",
+      "Die Außenseiten der Sandwiches dünn mit der restlichen veganen Butter bestreichen und in der Pfanne bei mittlerer Hitze mit Deckel je 2–3 Min. pro Seite goldbraun rösten – durch den Deckel schmilzt der Käse innen perfekt.",
+      "Diagonal halbieren und sofort heiß und knusprig genießen."
+    ]
+  },
+  {
+    "id": "r101",
+    "name": "Virale Tomatenmark-Rahm-Pasta (Alla Vodka Style)",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Pasta",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 840,
+    "protein": 26,
+    "carbs": 119,
+    "fat": 29,
+    "ingredients": [
+      {
+        "name": "Penne (oder Rigatoni)",
+        "amount": 130,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Tomatenmark",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Hafer-Cuisine",
+        "amount": 120,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Chiliflocken",
+        "amount": 0.5,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Penne in gut gesalzenem Wasser al dente kochen und vor dem Abgießen eine halbe Tasse Nudelwasser auffangen.",
+      "Fein gewürfelte Zwiebel und Knoblauch in Olivenöl bei mittlerer Hitze 3 Min. glasig dünsten.",
+      "Tomatenmark und Chiliflocken zugeben und 2 Min. unter ständigem Rühren dunkel anrösten – das karamellisiert die Tomaten und sorgt für maximales Umami.",
+      "Mit Hafer-Cuisine und 4 EL heißem Nudelwasser ablöschen, Hefeflocken einrühren und die abgetropfte Pasta direkt 1 Min. in der orange-cremigen Sauce schwenken."
+    ]
+  },
+  {
+    "id": "r102",
+    "name": "Knusprige Pfannen-Kichererbsen auf Knoblauch-Joghurt mit Brot",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Mediterran",
+      "Bowls"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 710,
+    "protein": 32,
+    "carbs": 87,
+    "fat": 26,
+    "ingredients": [
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 240,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojajoghurt",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Vollkornbrot",
+        "amount": 2,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zitrone",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Paprikapulver edelsüß",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Kichererbsen abgießen, abspülen und auf einem sauberen Küchentuch kurz trocken tupfen.",
+      "Kichererbsen in einer Pfanne mit Olivenöl bei mittlerer bis hoher Hitze 6–7 Min. rundherum knusprig braten, erst in der letzten Minute Paprikapulver, etwas Kreuzkümmel, Salz und Pfeffer unterrühren.",
+      "Währenddessen Sojajoghurt mit fein geriebenem Knoblauch, Zitronensaft und einer Prise Salz verrühren und wellenförmig auf einem flachen Teller verstreichen.",
+      "Die heißen, würzigen Kichererbsen samt dem gewürzten Öl direkt auf den kühlen Joghurt geben und mit knusprig geröstetem Vollkornbrot auftunken."
+    ]
+  },
+  {
+    "id": "r103",
+    "name": "Schnelle Imbiss-Bratnudeln aus der Vorratskammer",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Asiatisch",
+      "Pasta"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 755,
+    "protein": 25,
+    "carbs": 114,
+    "fat": 22,
+    "ingredients": [
+      {
+        "name": "Spaghetti",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "TK-Erbsen",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Karotte",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sojasauce",
+        "amount": 25,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Apfelessig",
+        "amount": 5,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Spaghetti in Salzwasser 2 Min. kürzer als auf der Packung angegeben kochen, in den letzten 2 Min. die TK-Erbsen einfach mit ins Nudelwasser werfen und alles abgießen.",
+      "Karotte in feine Stifte und Zwiebel in Streifen schneiden und in einer großen Pfanne mit Rapsöl bei hoher Hitze 3 Min. knackig anbraten.",
+      "Nudeln und Erbsen direkt in die heiße Pfanne geben, Sojasauce, Apfelessig und eine Prise Currypulver darüberträufeln.",
+      "Alles bei hoher Hitze 3 Min. kräftig anbraten, dabei zwischendurch kurz ruhen lassen, damit die Nudeln echte Imbiss-Röstaromen bekommen."
+    ]
+  },
+  {
+    "id": "r104",
+    "name": "Warmer Zimtschnecken-Porridge mit Joghurt-Swirl",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 8,
+    "cuisine": [
+      "Süß",
+      "Bowls"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 520,
+    "protein": 21,
+    "carbs": 64,
+    "fat": 20,
+    "ingredients": [
+      {
+        "name": "Haferflocken",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 250,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Sojajoghurt",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Vegane Butter",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zimt",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Haferflocken mit Sojamilch, 50 ml Wasser, der Hälfte des Zimts und einer winzigen Prise Salz in einem Topf 4 Min. bei mittlerer Hitze cremig einkochen.",
+      "In einer kleinen Tasse die geschmolzene vegane Butter mit dem restlichen Zimt und der Hälfte des Ahornsirups zu einer schnellen Zimtschnecken-Füllung verrühren.",
+      "Den heißen Porridge in eine Schüssel geben, den kühlen Sojajoghurt als Frosting daraufklecksen und die Zimt-Butter spiralförmig darüberziehen."
+    ]
+  },
+  {
+    "id": "r105",
+    "name": "Blitz-Fladenbrot-Pizza mit Mais & Paprika",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Mediterran",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Ofen"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 730,
+    "protein": 16,
+    "carbs": 108,
+    "fat": 26,
+    "ingredients": [
+      {
+        "name": "Fladenbrot",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Passierte Tomaten",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Mais (Dose)",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Paprika",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Veganer Reibekäse",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Backofen auf 220 °C Ober-/Unterhitze vorheizen und ein Stück Fladenbrot waagerecht aufschneiden.",
+      "Passierte Tomaten mit gepresstem Knoblauch, 1 TL Oregano, Salz und Pfeffer mischen und großzügig auf den Fladenbrot-Hälften verteilen.",
+      "Mit gewürfelter Paprika, abgetropftem Mais und veganem Reibekäse belegen, mit Olivenöl beträufeln und 8–10 Min. im Ofen goldbraun und knusprig backen."
+    ]
+  },
+  {
+    "id": "r106",
+    "name": "Karamellisierte Zimt-Bananen mit Knusper-Hafer & Joghurt",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 7,
+    "cuisine": [
+      "Süß",
+      "Bowls"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 420,
+    "protein": 13,
+    "carbs": 60,
+    "fat": 14,
+    "ingredients": [
+      {
+        "name": "Banane",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Sojajoghurt",
+        "amount": 200,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Haferflocken",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Vegane Butter",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Ahornsirup",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zimt",
+        "amount": 0.5,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Banane längs halbieren oder in dicke Scheiben schneiden.",
+      "Vegane Butter in einer beschichteten Pfanne bei mittlerer Hitze schmelzen, Haferflocken, Zimt und eine winzige Prise Salz 2 Min. knusprig anrösten und an den Pfannenrand schieben.",
+      "Bananenstücke mit Ahornsirup in die Pfanne legen und je 1–2 Min. pro Seite goldbraun karamellisieren lassen.",
+      "Kühlen Sojajoghurt in eine Schüssel geben und die heißen Zimt-Bananen samt den Knusper-Haferflocken direkt darüber anrichten."
+    ]
+  },
+  {
+    "id": "r107",
+    "name": "Schneller Bohnen-Mais-Salat mit knusprigen Brot-Croûtons",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 8,
+    "cuisine": [
+      "Herzhaft",
+      "Bowls"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 505,
+    "protein": 18,
+    "carbs": 68,
+    "fat": 18,
+    "ingredients": [
+      {
+        "name": "Kidneybohnen (Dose)",
+        "amount": 160,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Mais (Dose)",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Vollkornbrot",
+        "amount": 1,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Apfelessig",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Senf (mittelscharf)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Vollkornbrot in Würfel schneiden und in einer Pfanne mit 1 TL Olivenöl und einer Prise Salz bei mittlerer Hitze 3 Min. kross zu Croûtons rösten.",
+      "Kidneybohnen und Mais abgießen, kurz abspülen und mit fein gewürfelter Zwiebel in eine Schüssel geben.",
+      "Restliches Olivenöl, Apfelessig, Senf, Salz und Pfeffer kräftig zu einem Dressing verquirlen, unter den Salat heben und kurz vor dem Essen mit den warmen Brot-Croûtons toppen."
+    ]
+  },
+  {
+    "id": "r108",
+    "name": "Spaghetti Napoli mit fruchtiger Tomatensoße & Röstkernen",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Pasta",
+      "Mediterran"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 820,
+    "protein": 30,
+    "carbs": 118,
+    "fat": 25,
+    "ingredients": [
+      {
+        "name": "Spaghetti",
+        "amount": 130,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Passierte Tomaten",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Tomatenmark",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Balsamico-Essig",
+        "amount": 5,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Hefeflocken",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sonnenblumenkerne",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Spaghetti in reichlich kochendem Salzwasser al dente kochen.",
+      "Sonnenblumenkerne in einer trockenen Pfanne 2 Min. goldbraun rösten und kurz beiseitestellen; danach Olivenöl in die Pfanne geben und fein gewürfelte Zwiebel und Knoblauch 3 Min. bei mittlerer Hitze glasig dünsten.",
+      "Tomatenmark und 1 TL getrockneten Oregano 1 Min. mitrösten, dann passierte Tomaten und Balsamico-Essig angießen und 8 Min. offen köcheln lassen.",
+      "Die Soße mit Salz, Pfeffer und einer winzigen Prise Zucker abschmecken, die abgetropften Spaghetti direkt darin schwenken und mit Hefeflocken und den gerösteten Sonnenblumenkernen toppen."
+    ]
+  },
+  {
+    "id": "r109",
+    "name": "Cremiger Kartoffelbrei mit Rahmspinat & krossem Räuchertofu",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 22,
+    "cuisine": [
+      "Hausmannskost",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja"
+    ],
+    "kcal": 780,
+    "protein": 38,
+    "carbs": 69,
+    "fat": 39,
+    "ingredients": [
+      {
+        "name": "Kartoffeln (mehligkochend)",
+        "amount": 350,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "TK-Blattspinat",
+        "amount": 250,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Räuchertofu",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 80,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Soja-Cuisine",
+        "amount": 60,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Vegane Butter",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 5,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Kartoffeln schälen, grob würfeln und in Salzwasser 15 Min. weich kochen.",
+      "Währenddessen TK-Blattspinat mit gehacktem Knoblauch und 2 EL Wasser in einem kleinen Topf 6 Min. auftauen, Soja-Cuisine einrühren und mit Salz, Pfeffer und einer Prise Muskat würzen.",
+      "Räuchertofu in feine Würfel schneiden und in einer Pfanne mit Rapsöl bei hoher Hitze 5 Min. rundherum knusprig anbraten.",
+      "Gegarte Kartoffeln abgießen, mit veganer Butter, Sojamilch, Salz und Muskat zu einem samtigen Brei stampfen und zusammen mit dem Rahmspinat und dem krossen Räuchertofu anrichten."
+    ]
+  },
+  {
+    "id": "r110",
+    "name": "Samtige Tomatensuppe mit knusprigem Knoblauch-Toast",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 18,
+    "cuisine": [
+      "Mediterran",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Herd",
+      "Mixer"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 700,
+    "protein": 21,
+    "carbs": 75,
+    "fat": 35,
+    "ingredients": [
+      {
+        "name": "Gehackte Tomaten (Dose)",
+        "amount": 400,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 2,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Gemüsebrühe",
+        "amount": 250,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Hafer-Cuisine",
+        "amount": 80,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Vollkorntoast",
+        "amount": 3,
+        "unit": "Scheiben",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Balsamico-Essig",
+        "amount": 5,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Kürbiskerne",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      }
+    ],
+    "steps": [
+      "Zwiebel und eine Knoblauchzehe grob würfeln und in einem Topf mit 1 EL Olivenöl bei mittlerer Hitze 3 Min. glasig andünsten.",
+      "Gehackte Tomaten, Gemüsebrühe, Balsamico-Essig und 1 TL italienische Kräuter zugeben und abgedeckt 10 Min. köcheln lassen.",
+      "Suppe mit dem Stabmixer samtig fein pürieren, Hafer-Cuisine unterrühren und mit Salz, Pfeffer und einer Prise Zucker abschmecken.",
+      "Vollkorntoast kross toasten, mit der halbierten zweiten Knoblauchzehe abreiben, mit dem restlichen Olivenöl beträufeln und zur mit Kürbiskernen getoppten Suppe servieren."
+    ]
+  },
+  {
+    "id": "r111",
+    "name": "Klassischer Party-Nudelsalat mit Erbsen, Mais & Gewürzgurken",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 18,
+    "cuisine": [
+      "Hausmannskost",
+      "Pasta"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 830,
+    "protein": 25,
+    "carbs": 113,
+    "fat": 31,
+    "ingredients": [
+      {
+        "name": "Fusilli (oder Penne)",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "TK-Erbsen",
+        "amount": 80,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Mais (Dose)",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Gewürzgurken (Glas)",
+        "amount": 60,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Vegane Mayonnaise",
+        "amount": 45,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sojajoghurt",
+        "amount": 50,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Senf (mittelscharf)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Schnittlauch (frisch)",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Nudeln in Salzwasser bissfest kochen, die TK-Erbsen in den letzten 2 Min. einfach mit ins Nudelwasser werfen, danach alles abgießen und kurz kalt abschrecken.",
+      "Gewürzgurken in kleine Würfel schneiden und Schnittlauch in feine Röllchen schneiden.",
+      "Vegane Mayonnaise, Sojajoghurt, Senf, 2 EL Gurkenwasser aus dem Glas, Salz, Pfeffer und eine Prise Paprikapulver zu einem cremigen Dressing verrühren – das Gurkenwasser sorgt für den echten Klassiker-Geschmack.",
+      "Nudeln, Erbsen, abgetropften Mais, Gurkenwürfel und Schnittlauch gründlich unter das Dressing heben und direkt genießen oder kurz durchziehen lassen."
+    ]
+  },
+  {
+    "id": "r112",
+    "name": "Buntes Ofengemüse-Blech mit Kartoffeln & Kräuter-Joghurt",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 35,
+    "cuisine": [
+      "Mediterran",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Ofen"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja"
+    ],
+    "kcal": 740,
+    "protein": 27,
+    "carbs": 96,
+    "fat": 27,
+    "ingredients": [
+      {
+        "name": "Festkochende Kartoffeln",
+        "amount": 350,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Paprika",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zucchini",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Rote Zwiebel",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Kichererbsen (Dose)",
+        "amount": 120,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 20,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Sojajoghurt",
+        "amount": 180,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Zitrone",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      }
+    ],
+    "steps": [
+      "Backofen auf 200 °C Umluft vorheizen; Kartoffeln, Paprika, Zucchini und rote Zwiebel in mundgerechte Stücke schneiden.",
+      "Alles zusammen mit abgetropften Kichererbsen auf einem Backblech mit Olivenöl, 1 TL mediterranen Kräutern, Paprikapulver, Salz und Pfeffer mischen.",
+      "25 Min. im Ofen goldbraun und an den Rändern leicht knusprig rösten.",
+      "Währenddessen Sojajoghurt mit fein geriebenem Knoblauch, Zitronensaft, Salz und Pfeffer zu einem frischen Kräuter-Dip rühren und zum heißen Ofengemüse servieren."
+    ]
+  },
+  {
+    "id": "r113",
+    "name": "Klassischer Veggie-Burger mit Gewürzgurken & Haus-Sauce",
+    "category": "main",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Herzhaft",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "normal",
+    "allergens": [
+      "Gluten",
+      "Soja",
+      "Sesam"
+    ],
+    "kcal": 710,
+    "protein": 26,
+    "carbs": 62,
+    "fat": 39,
+    "ingredients": [
+      {
+        "name": "Sesam-Burger-Brötchen (vegan)",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Veganes Burger-Patty (Kühlregal)",
+        "amount": 115,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Veganer Scheibenkäse",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Vegane Mayonnaise",
+        "amount": 20,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Ketchup",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Senf (mittelscharf)",
+        "amount": 5,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Gewürzgurken (Glas)",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Tomate",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Rote Zwiebel",
+        "amount": 0.25,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Eisbergsalat",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 5,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Vegane Mayonnaise, Ketchup, Senf, 1 TL Gurkenwasser und eine Prise Pfeffer zu einer klassischen Burgersauce verrühren; Tomate, Gewürzgurken und rote Zwiebel in Scheiben schneiden.",
+      "Das Burger-Patty in einer Pfanne mit Rapsöl bei mittlerer bis hoher Hitze 3 Min. pro Seite kräftig anbraten; in der letzten Minute den veganen Scheibenkäse auflegen und mit einem Deckel schmelzen lassen.",
+      "Die Schnittflächen des Burger-Brötchens 1 Min. in der Pfanne goldbraun anrösten, damit sie die Sauce gut halten.",
+      "Unterseite mit Burgersauce bestreichen, mit Eisbergsalat, Tomate, heißem Käse-Patty, Gewürzgurken und Zwiebelringen schichten und mit dem bestrichenen Deckel abschließen."
+    ]
+  },
+  {
+    "id": "r114",
+    "name": "Cremiger Milchreis mit Zimt, Zucker & warmem Apfelmus",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "long",
+    "prepMinutes": 30,
+    "cuisine": [
+      "Süß",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Soja",
+      "Nüsse"
+    ],
+    "kcal": 660,
+    "protein": 21,
+    "carbs": 109,
+    "fat": 15,
+    "ingredients": [
+      {
+        "name": "Milchreis (Rundkornreis)",
+        "amount": 90,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 350,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Zucker",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Apfelmus (Glas)",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Mandeln (gehobelt)",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Nüsse, Samen & Snacks"
+      },
+      {
+        "name": "Zimt",
+        "amount": 1,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Sojamilch mit einer winzigen Prise Salz und der Hälfte des Zuckers in einem Topf bei mittlerer Hitze aufkochen.",
+      "Milchreis einrühren, die Hitze auf die niedrigste Stufe zurückdrehen und abgedeckt 22–25 Min. sanft ausquellen lassen; zwischendurch alle 5 Min. umrühren, damit nichts ansetzt.",
+      "Währenddessen gehobelte Mandeln kurz in einer trockenen Pfanne goldbraun rösten und den restlichen Zucker mit Zimt mischen.",
+      "Den samtigen Milchreis in eine Schüssel geben und mit Apfelmus, Zimtzucker und den knusprigen Mandeln servieren."
+    ]
+  },
+  {
+    "id": "r115",
+    "name": "Klassische deutsche Pfannkuchen mit Zimtzucker & Beeren",
+    "category": "breakfast",
+    "diet": "vegan",
+    "timeBucket": "normal",
+    "prepMinutes": 15,
+    "cuisine": [
+      "Süß",
+      "Hausmannskost"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten",
+      "Soja"
+    ],
+    "kcal": 600,
+    "protein": 18,
+    "carbs": 98,
+    "fat": 15,
+    "ingredients": [
+      {
+        "name": "Weizenmehl",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Sojamilch",
+        "amount": 200,
+        "unit": "ml",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Mineralwasser (mit Kohlensäure)",
+        "amount": 50,
+        "unit": "ml",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Backpulver",
+        "amount": 3,
+        "unit": "g",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Rapsöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Zucker",
+        "amount": 15,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "TK-Beerenmix",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Tiefkühl"
+      },
+      {
+        "name": "Zimt",
+        "amount": 0.5,
+        "unit": "TL",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Weizenmehl, Backpulver und eine Prise Salz in einer Schüssel mischen, dann Sojamilch und Mineralwasser mit einem Schneebesen glatt einrühren und den Teig 3 Min. ruhen lassen.",
+      "Eine beschichtete Pfanne mit etwas Rapsöl auf mittlere Hitze bringen, eine Kelle Teig dünn einschwenken und je 2 Min. pro Seite goldbraun ausbacken (ergibt 2–3 dünne Pfannkuchen).",
+      "Die TK-Beeren kurz in der noch warmen Pfanne oder Mikrowelle leicht anwärmen.",
+      "Die heißen Pfannkuchen mit Zimtzucker bestreuen, aufrollen und mit den warmen Beeren genießen."
+    ]
+  },
+  {
+    "id": "r116",
+    "name": "Knusprige Bruschetta mit Knoblauch-Tomaten & Balsamico",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 10,
+    "cuisine": [
+      "Mediterran",
+      "Herzhaft"
+    ],
+    "equipment": [
+      "Herd"
+    ],
+    "budget": "sparsam",
+    "allergens": [
+      "Gluten"
+    ],
+    "kcal": 435,
+    "protein": 10,
+    "carbs": 60,
+    "fat": 17,
+    "ingredients": [
+      {
+        "name": "Baguette",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Tomaten",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Knoblauchzehe",
+        "amount": 1,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Frisches Basilikum",
+        "amount": 10,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 15,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Balsamico-Essig",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Tomaten in sehr feine Würfel schneiden (dabei die wässrigen Kerne grob entfernen, damit das Brot nicht durchweicht) und mit gehacktem Basilikum, zwei Dritteln des Olivenöls, Balsamico-Essig, Salz und Pfeffer mischen.",
+      "Baguette in Scheiben schneiden und in einer Pfanne mit dem restlichen Olivenöl (oder im Toaster) bei mittlerer Hitze 3 Min. goldbraun und knusprig rösten.",
+      "Die noch heißen Brotscheiben mit der angeschnittenen Knoblauchzehe abreiben, großzügig mit den marinierten Tomaten häufen und sofort essen."
+    ]
+  },
+  {
+    "id": "r117",
+    "name": "Klassischer Bauernsalat mit veganem Feta, Gurke & Tomate",
+    "category": "snack",
+    "diet": "vegan",
+    "timeBucket": "quick",
+    "prepMinutes": 8,
+    "cuisine": [
+      "Mediterran",
+      "Herzhaft"
+    ],
+    "equipment": [],
+    "budget": "normal",
+    "allergens": [],
+    "kcal": 475,
+    "protein": 5,
+    "carbs": 30,
+    "fat": 37,
+    "ingredients": [
+      {
+        "name": "Gurke",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Tomaten",
+        "amount": 150,
+        "unit": "g",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Rote Zwiebel",
+        "amount": 0.5,
+        "unit": "Stk",
+        "dept": "Obst & Gemüse"
+      },
+      {
+        "name": "Veganer Feta",
+        "amount": 100,
+        "unit": "g",
+        "dept": "Kühlregal"
+      },
+      {
+        "name": "Oliven (entsteint)",
+        "amount": 30,
+        "unit": "g",
+        "dept": "Trockenware & Konserven"
+      },
+      {
+        "name": "Olivenöl",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      },
+      {
+        "name": "Apfelessig",
+        "amount": 10,
+        "unit": "ml",
+        "dept": "Gewürze & Sonstiges"
+      }
+    ],
+    "steps": [
+      "Gurke und Tomaten in mundgerechte Stücke, rote Zwiebel in sehr feine Halbringe schneiden und zusammen mit den Oliven in eine Schüssel geben.",
+      "Olivenöl, Apfelessig, 0,5 TL getrockneten Oregano, Salz und Pfeffer direkt darübergeben und locker durchmischen.",
+      "Veganen Feta grob darüberbröckeln, noch eine Prise Oregano und Pfeffer aufstreuen und direkt knackig genießen."
+    ]
   }
 ]
