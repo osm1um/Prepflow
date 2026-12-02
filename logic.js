@@ -325,6 +325,7 @@ function createCleanState(themeOverride) {
     welcomeBannerDismissed: true,
     aiSpeedMode: 'fast',
     aiPantryMode: 'prefer',
+    plannerPantryMode: 'any',
     selectedDay: getTodayDayKey(),
     showAllDays: false,
     shopHideChecked: false,
@@ -364,6 +365,7 @@ function createDefaultState() {
     welcomeBannerDismissed: false,
     aiSpeedMode: 'fast',
     aiPantryMode: 'prefer',
+    plannerPantryMode: 'any',
     selectedDay: getTodayDayKey(),
     showAllDays: false,
     shopHideChecked: false,
@@ -489,6 +491,7 @@ function sanitizeState(parsed) {
   if (typeof parsed.devModeUnlocked !== 'boolean') parsed.devModeUnlocked = false;
   if (!['fast', 'quality'].includes(parsed.aiSpeedMode)) parsed.aiSpeedMode = 'fast';
   if (!['strict', 'prefer', 'any'].includes(parsed.aiPantryMode)) parsed.aiPantryMode = 'prefer';
+  if (!['any', 'prefer', 'strict'].includes(parsed.plannerPantryMode)) parsed.plannerPantryMode = 'any';
   if (typeof parsed.welcomeBannerDismissed !== 'boolean') parsed.welcomeBannerDismissed = isCleanStart;
   if (!parsed.recipeFilter || typeof parsed.recipeFilter !== 'object') {
     parsed.recipeFilter = { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false };
@@ -1260,7 +1263,23 @@ function getEffectiveBudgetMode(profile) {
   return profile.budget === 'sparsam' ? 'student' : 'normal';
 }
 
-function scoreRecipeForSlot(recipe, profile, timeMode, usedIds, deterministic) {
+function getPantryReadyRecipeStats(profile, poolOverride, pantryOverride) {
+  const pool = (poolOverride && poolOverride.length) ? poolOverride : getAllRecipes();
+  const stats = { total: 0, breakfast: 0, main: 0, snack: 0, ids: [] };
+  pool.forEach(r => {
+    if (!isRecipeAllowed(r, profile)) return;
+    if (getRecipePantryStatus(r, pantryOverride).status === 'ready') {
+      stats.total++;
+      if (r.category === 'breakfast') stats.breakfast++;
+      else if (r.category === 'snack') stats.snack++;
+      else stats.main++;
+      stats.ids.push(r.id);
+    }
+  });
+  return stats;
+}
+
+function scoreRecipeForSlot(recipe, profile, timeMode, usedIds, deterministic, pantryMode) {
   let score = 100;
   const favs = profile.favorites || [];
   if (favs.includes(recipe.id)) score += 42;
@@ -1320,6 +1339,14 @@ function scoreRecipeForSlot(recipe, profile, timeMode, usedIds, deterministic) {
   if (eq.length && Array.isArray(recipe.equipment) && recipe.equipment.length) {
     const missing = recipe.equipment.filter(e => !eq.includes(e)).length;
     score -= missing * 25;
+  }
+
+  const pMode = ['any', 'prefer', 'strict'].includes(pantryMode) ? pantryMode : 'any';
+  if (pMode === 'prefer' || pMode === 'strict') {
+    const ps = getRecipePantryStatus(recipe);
+    if (ps.status === 'ready') score += 55;
+    else if (ps.status === 'partial') score += Math.round(ps.ratio * 35);
+    else score -= 15;
   }
 
   if (usedIds && usedIds.has(recipe.id)) score -= 75;
@@ -1476,7 +1503,7 @@ function stepMealPortionOnProfile(profile, dayKey, mealIdx, direction, poolOverr
   return setMealPortionOnProfile(profile, dayKey, mealIdx, nextMult, lockFlag, poolOverride);
 }
 
-function pickBestRecipe(pool, profile, category, timeMode, usedIds, excludeIds, deterministic) {
+function pickBestRecipe(pool, profile, category, timeMode, usedIds, excludeIds, deterministic, pantryMode, statsOut) {
   let candidates = pool.filter(r => r.category === category && isRecipeAllowed(r, profile));
   if (!candidates.length) candidates = pool.filter(r => isRecipeAllowed(r, profile));
   if (!candidates.length) return null;
@@ -1486,12 +1513,41 @@ function pickBestRecipe(pool, profile, category, timeMode, usedIds, excludeIds, 
     if (filtered.length) candidates = filtered;
   }
 
-  const scored = candidates.map(r => ({
+  const pMode = ['any', 'prefer', 'strict'].includes(pantryMode) ? pantryMode : 'any';
+  let scoringPool = candidates;
+  let effectiveScoreMode = pMode;
+
+  if (pMode === 'strict') {
+    const readyCandidates = candidates.filter(r => getRecipePantryStatus(r).status === 'ready');
+    if (readyCandidates.length) {
+      scoringPool = readyCandidates;
+      effectiveScoreMode = 'prefer';
+      if (statsOut && typeof statsOut === 'object') {
+        statsOut.readyCount = (statsOut.readyCount || 0) + 1;
+      }
+    } else {
+      scoringPool = candidates;
+      effectiveScoreMode = 'prefer';
+      if (statsOut && typeof statsOut === 'object') {
+        statsOut.fallbackCount = (statsOut.fallbackCount || 0) + 1;
+      }
+    }
+  }
+
+  const scored = scoringPool.map(r => ({
     recipe: r,
-    score: scoreRecipeForSlot(r, profile, timeMode, usedIds, deterministic)
+    score: scoreRecipeForSlot(r, profile, timeMode, usedIds, deterministic, effectiveScoreMode)
   }));
   scored.sort((a, b) => (b.score - a.score) || a.recipe.id.localeCompare(b.recipe.id));
-  return scored[0] ? scored[0].recipe : null;
+  const winner = scored[0] ? scored[0].recipe : null;
+  if (winner && statsOut && typeof statsOut === 'object' && pMode !== 'strict') {
+    if (getRecipePantryStatus(winner).status === 'ready') {
+      statsOut.readyCount = (statsOut.readyCount || 0) + 1;
+    } else {
+      statsOut.fallbackCount = (statsOut.fallbackCount || 0) + 1;
+    }
+  }
+  return winner;
 }
 
 function findMatchingMealSlotIndex(meals, slotId, fallbackIdx) {
@@ -1561,7 +1617,7 @@ function syncMealPrepAfterDayChange(profile, changedDayKey) {
   syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
 }
 
-function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, preserveLocked, usedWeekIds) {
+function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, preserveLocked, usedWeekIds, pantryMode, statsOut) {
   const pool = (recipePool && recipePool.length) ? recipePool : getAllRecipes();
   const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
   const existingMeals = (profile.weekPlan && Array.isArray(profile.weekPlan[dayKey])) ? profile.weekPlan[dayKey] : [];
@@ -1604,7 +1660,7 @@ function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, pres
       built.push(kept);
       return;
     }
-    const rec = pickBestRecipe(pool, profile, slot.category, mode, weekSet, dayUsed, !!deterministic);
+    const rec = pickBestRecipe(pool, profile, slot.category, mode, weekSet, dayUsed, !!deterministic, pantryMode, statsOut);
     if (!rec) return;
     dayUsed.add(rec.id);
     weekSet.add(rec.id);
@@ -1672,13 +1728,13 @@ function applyAutoSchwabenPrep(plan, profile, pool) {
   }
 }
 
-function buildWeekPlanForProfile(profile, recipePool, deterministic, preserveLocked) {
+function buildWeekPlanForProfile(profile, recipePool, deterministic, preserveLocked, pantryMode, statsOut) {
   const pool = (recipePool && recipePool.length) ? recipePool : getAllRecipes();
   const plan = {};
   const usedWeekIds = new Set();
 
   DAYS.forEach(d => {
-    plan[d.key] = buildDayPlanForProfile(profile, d.key, pool, deterministic, !!preserveLocked, usedWeekIds);
+    plan[d.key] = buildDayPlanForProfile(profile, d.key, pool, deterministic, !!preserveLocked, usedWeekIds, pantryMode, statsOut);
   });
 
   if (getEffectiveBudgetMode(profile) === 'schwaben') {
@@ -1879,6 +1935,71 @@ function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
   }
   syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
   return { ok: true, active: turningOn, nextDayLabel: DAYS[dayIdx + 1].label };
+}
+
+function moveMealToDayOnProfile(profile, fromDayKey, mealIdx, toDayKey, poolOverride) {
+  if (!profile || !profile.weekPlan) return { ok: false, reason: 'Kein Wochenplan vorhanden.' };
+  if (!fromDayKey || !toDayKey || fromDayKey === toDayKey) {
+    return { ok: false, reason: 'Bitte einen anderen Zieltag wählen.' };
+  }
+  const targetDayObj = DAYS.find(d => d.key === toDayKey);
+  if (!targetDayObj) return { ok: false, reason: 'Ungültiger Zieltag.' };
+
+  const sourceMeals = Array.isArray(profile.weekPlan[fromDayKey]) ? profile.weekPlan[fromDayKey] : [];
+  const sourceMeal = sourceMeals[mealIdx];
+  if (!sourceMeal) return { ok: false, reason: 'Quell-Mahlzeit nicht gefunden.' };
+
+  const pool = poolOverride || getAllRecipes();
+  const rec = getRecipeById(sourceMeal.recipeId, pool);
+  if (!rec) return { ok: false, reason: 'Rezept nicht gefunden.' };
+
+  const savedMult = normalizeCustomMultiplier(sourceMeal.multiplier);
+  const srcSlotId = sourceMeal.slotId;
+  const srcCategory = sourceMeal.category || rec.category || 'main';
+
+  // 1. Quell-Mahlzeit auf Auswärts setzen und Quelltag rebalancieren
+  sourceMeal.isOut = true;
+  sourceMeal.isDoublePrep = false;
+  sourceMeal.eaten = false;
+  rebalanceDayPortionsForProfile(profile, fromDayKey, pool);
+
+  // 2. Zieltag ggf. aus "Auswärts" holen und passenden Slot bestimmen
+  if (!profile.dayModes) profile.dayModes = {};
+  if (profile.dayModes[toDayKey] === 'out') {
+    profile.dayModes[toDayKey] = 'normal';
+  }
+  const targetMeals = Array.isArray(profile.weekPlan[toDayKey]) ? profile.weekPlan[toDayKey] : [];
+  const activeSlots = getActiveSlotDefs(profile);
+
+  let targetSlotId = null;
+  if (srcSlotId && (targetMeals.some(m => m && m.slotId === srcSlotId) || activeSlots.some(s => s.id === srcSlotId))) {
+    targetSlotId = srcSlotId;
+  } else {
+    const catMatch = targetMeals.find(m => m && m.category === srcCategory)
+      || activeSlots.find(s => s.category === srcCategory)
+      || activeSlots[0];
+    targetSlotId = (catMatch && (catMatch.slotId || catMatch.id)) || srcSlotId || 'dinner';
+  }
+
+  // 3. Rezept fixiert (🔒) am Zieltag einplanen
+  const assignRes = assignRecipeToWeekSlot(profile, toDayKey, targetSlotId, rec.id, pool, {
+    multiplier: savedMult,
+    isLocked: true
+  });
+  if (!assignRes || !assignRes.ok) {
+    return { ok: false, reason: (assignRes && assignRes.reason) || 'Konnte am Zieltag nicht eingeplant werden.' };
+  }
+
+  rebalanceDayPortionsForProfile(profile, toDayKey, pool);
+  syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
+  pruneOrphanedShoppingChecks(profile, undefined, pool);
+
+  return {
+    ok: true,
+    recipeName: rec.name,
+    targetDayLabel: targetDayObj.label,
+    slotLabel: assignRes.slotLabel
+  };
 }
 
 /*************************************************************************
@@ -2889,6 +3010,68 @@ function runFullIntegrationTests() {
   s6.assert(hhHummus === '30 g', 'Hummus wurde fälschlicherweise als Löffelmaß formatiert (' + hhHummus + ')');
   s6.assert(qtrCucumber === '0,25 Stk', '0,25 Stk Gurke wurde fälschlich gerundet (' + qtrCucumber + ')');
   s6.finish('Bestands-Migration, Freier Modus (1×→4×) & Haushaltsmaße (TL/EL vs. Einkauf) bestanden.');
+
+  /* --- SUITE 7: v2.4.0 Vorrats-Würfeln (strict/Fallback) & Gericht verschieben --- */
+  const s7 = createSuite('7. v2.4.0 Vorrats-Würfeln (strict/Fallback) & Verschieben');
+  const savedAppPantry = appState.pantry;
+  try {
+    const qaStrictPool = [
+      {
+        id: 'qa_strict_ready', name: 'QA Vorrats-Gericht', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 15, kcal: 700, protein: 35, carbs: 80, fat: 20,
+        ingredients: [{ name: 'Haferflocken', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' }],
+        steps: ['Test']
+      },
+      {
+        id: 'qa_strict_missing', name: 'QA Einkaufs-Gericht', category: 'main', diet: 'vegan',
+        timeBucket: 'normal', prepMinutes: 15, kcal: 700, protein: 35, carbs: 80, fat: 20,
+        ingredients: [{ name: 'Exotische Trüffel', amount: 50, unit: 'g', dept: 'Obst & Gemüse' }],
+        steps: ['Test']
+      }
+    ];
+    const strictProf = {
+      ...JSON.parse(JSON.stringify(baseProfile)),
+      activeSlots: ['dinner'],
+      mealsCount: 1,
+      weekPlan: {}
+    };
+    appState.pantry = [{ id: 'qa_p_1', name: 'Haferflocken', dept: 'Trockenware & Konserven', status: 'full', updatedAt: Date.now() }];
+    const strictStatsHit = { readyCount: 0, fallbackCount: 0 };
+    const strictMealsHit = buildDayPlanForProfile(strictProf, 'mon', qaStrictPool, true, false, new Set(), 'strict', strictStatsHit);
+    s7.assert(strictMealsHit.length === 1 && strictMealsHit[0].recipeId === 'qa_strict_ready' && strictStatsHit.readyCount === 1 && strictStatsHit.fallbackCount === 0, 'strict-Würfeln wählte nicht das ready-Rezept');
+
+    appState.pantry = [];
+    const strictStatsFallback = { readyCount: 0, fallbackCount: 0 };
+    const strictMealsFallback = buildDayPlanForProfile(strictProf, 'mon', qaStrictPool, true, false, new Set(), 'strict', strictStatsFallback);
+    s7.assert(strictMealsFallback.length === 1 && strictStatsFallback.fallbackCount === 1, 'strict-Würfeln fiel bei leerem Vorrat nicht sauber zurück');
+
+    const moveProf = {
+      ...JSON.parse(JSON.stringify(baseProfile)),
+      activeSlots: ['dinner'],
+      mealsCount: 1,
+      dayModes: { mon: 'normal', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' },
+      checkedShopping: {},
+      shopSyncMeta: {},
+      shopForceBuy: {},
+      customShoppingItems: [],
+      weekPlan: {
+        mon: [{
+          slotId: 'dinner', slotLabel: 'Abendessen', category: 'main', share: 1,
+          recipeId: 'qa_strict_missing', multiplier: 1.5, isLocked: false, isOut: false, eaten: false
+        }],
+        tue: []
+      }
+    };
+    const moveRes = moveMealToDayOnProfile(moveProf, 'mon', 0, 'tue', qaStrictPool);
+    const movedTueMeal = (moveProf.weekPlan.tue || []).find(m => m.slotId === 'dinner');
+    const shopAfterMove = buildShoppingList(moveProf, [], qaStrictPool, 'all');
+    s7.assert(moveRes.ok && moveProf.weekPlan.mon[0].isOut === true, 'moveMealToDayOnProfile setzte Quell-Slot nicht auf isOut');
+    s7.assert(!!movedTueMeal && movedTueMeal.recipeId === 'qa_strict_missing' && movedTueMeal.isLocked === true && moveProf.dayModes.tue === 'normal', 'moveMealToDayOnProfile übertrug Rezept nicht fixiert auf Zieltag');
+    s7.assert(shopAfterMove.items.some(it => it.key === 'ing_exotische trüffel'), 'Verschobenes Gericht verschwand fälschlich von der Einkaufsliste');
+  } finally {
+    appState.pantry = savedAppPantry;
+  }
+  s7.finish('Vorrats-Würfeln (strict + Fallback) & Gericht verschieben (🔒 + Einkaufsliste) bestanden.');
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));
   const allPassed = passedAssertions === totalAssertions;

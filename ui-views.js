@@ -20,7 +20,7 @@ let pantryStatusFilter = 'all'; // 'all' | 'restock' | 'have'
 /*************************************************************************
  * 4. UNDO-BALKEN (6 SEKUNDEN RÜCKGÄNGIG, INKL. BLACKLIST & DAYMODES)
  *************************************************************************/
-function showUndoBar(label, prevWeekPlan, profileId, prevBlacklistedRecipes, prevDayModes) {
+function showUndoBar(label, prevWeekPlan, profileId, prevBlacklistedRecipes, prevDayModes, extraAction) {
   clearUndoBar();
   undoSnapshot = {
     profileId: profileId,
@@ -37,12 +37,19 @@ function showUndoBar(label, prevWeekPlan, profileId, prevBlacklistedRecipes, pre
     document.body.appendChild(bar);
   }
 
+  const extraBtnHtml = (extraAction && extraAction.label && extraAction.onClick)
+    ? `<button type="button" onclick="${escHtml(extraAction.onClick)}" class="px-2.5 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 dark:bg-slate-200 dark:hover:bg-slate-300 text-white dark:text-slate-900 text-xs font-extrabold shrink-0">${escHtml(extraAction.label)}</button>`
+    : '';
+
   bar.innerHTML = `
-    <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-2xl border border-slate-700/60 dark:border-slate-300">
-      <span class="text-xs font-bold truncate">${escHtml(label)}</span>
-      <button type="button" onclick="performUndo()" class="px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold shrink-0">
-        ↩️ Rückgängig
-      </button>
+    <div class="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-2xl border border-slate-700/60 dark:border-slate-300">
+      <span class="text-xs font-bold truncate min-w-0 flex-1">${escHtml(label)}</span>
+      <div class="flex items-center gap-1.5 shrink-0">
+        ${extraBtnHtml}
+        <button type="button" onclick="performUndo()" class="px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold shrink-0">
+          ↩️ Rückgängig
+        </button>
+      </div>
     </div>
   `;
 
@@ -317,7 +324,7 @@ function renderPlannerTab(profile, skipAnim) {
             <button type="button" onclick="toggleShowAllDays()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold min-h-[36px]">
               ${appState.showAllDays ? '1 Tag' : 'Alle 7'}
             </button>
-            <button type="button" id="action-btn-remix-week" onclick="handleTwoClickAction('remix-week', this)" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm min-h-[36px] transition">
+            <button type="button" id="action-btn-remix-week" onclick="openRemixModal('week')" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm min-h-[36px] transition">
               🎲 Woche mixen
             </button>
           </div>
@@ -384,7 +391,7 @@ function renderSingleDayView(profile, dayKey, dayMacros, targets, pct, allowedCo
             ${tm.icon} ${tm.label} <span class="opacity-70">▾</span>
           </button>
           ${mode !== 'out' && meals.length > 0 ? `
-            <button type="button" id="action-btn-remix-day" onclick="handleTwoClickAction('remix-day', this, '${dayKey}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold transition min-h-[36px]" title="Tag neu würfeln (fixierte bleiben)">
+            <button type="button" id="action-btn-remix-day" onclick="openRemixModal('day', '${dayKey}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold transition min-h-[36px]" title="Tag neu würfeln (fixierte bleiben)">
               🎲 Tag
             </button>
           ` : ''}
@@ -764,27 +771,57 @@ function toggleShowAllDays() {
   renderApp(true);
 }
 
-function executeRemixWeek() {
+function executeRemixWeek(pantryMode) {
   const profile = getActiveProfile();
   if (!profile) return;
-  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+  const pMode = ['any', 'prefer', 'strict'].includes(pantryMode)
+    ? pantryMode
+    : (['any', 'prefer', 'strict'].includes(appState.plannerPantryMode) ? appState.plannerPantryMode : 'any');
+  const stats = { readyCount: 0, fallbackCount: 0 };
+
+  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, pMode, stats);
   profile.checkedShopping = {};
   profile.shopSyncMeta = {};
   profile.shopForceBuy = {};
   saveState();
   renderApp(true);
-  showToast('✨ Woche neu gemixt (fixierte 🔒 blieben erhalten)!', 'success');
+
+  if (pMode === 'strict' && stats.fallbackCount > 0) {
+    showToast('🥫 Gewürfelt: ' + stats.readyCount + ' aus Vorrat, ' + stats.fallbackCount + ' mit wenig Nachkaufen ergänzt', 'info', 3600);
+  } else if (pMode === 'strict') {
+    showToast('🔒 Woche komplett aus dem Vorrat gemixt (' + stats.readyCount + ' Gerichte)!', 'success');
+  } else if (pMode === 'prefer') {
+    showToast('🥫 Woche mit Vorrats-Fokus neu gemixt (🔒 blieben erhalten)!', 'success');
+  } else {
+    showToast('✨ Woche neu gemixt (fixierte 🔒 blieben erhalten)!', 'success');
+  }
 }
 
-function executeRemixDay(dayKey) {
+function executeRemixDay(dayKey, pantryMode) {
   const profile = getActiveProfile();
   if (!profile) return;
-  profile.weekPlan[dayKey] = buildDayPlanForProfile(profile, dayKey, getAllRecipes(), false, true);
+  const pMode = ['any', 'prefer', 'strict'].includes(pantryMode)
+    ? pantryMode
+    : (['any', 'prefer', 'strict'].includes(appState.plannerPantryMode) ? appState.plannerPantryMode : 'any');
+  const stats = { readyCount: 0, fallbackCount: 0 };
+
+  profile.weekPlan[dayKey] = buildDayPlanForProfile(profile, dayKey, getAllRecipes(), false, true, new Set(), pMode, stats);
   syncMealPrepAfterDayChange(profile, dayKey);
+  pruneOrphanedShoppingChecks(profile);
   saveState();
   renderApp(true);
+
   const dObj = DAYS.find(d => d.key === dayKey);
-  showToast('🎲 ' + (dObj ? dObj.label : 'Tag') + ' neu gewürfelt (🔒 blieben erhalten)!', 'success');
+  const dLabel = dObj ? dObj.label : 'Tag';
+  if (pMode === 'strict' && stats.fallbackCount > 0) {
+    showToast('🥫 Gewürfelt: ' + stats.readyCount + ' aus Vorrat, ' + stats.fallbackCount + ' mit wenig Nachkaufen ergänzt', 'info', 3600);
+  } else if (pMode === 'strict') {
+    showToast('🔒 ' + dLabel + ' komplett aus dem Vorrat gewürfelt!', 'success');
+  } else if (pMode === 'prefer') {
+    showToast('🥫 ' + dLabel + ' mit Vorrats-Fokus neu gewürfelt!', 'success');
+  } else {
+    showToast('🎲 ' + dLabel + ' neu gewürfelt (🔒 blieben erhalten)!', 'success');
+  }
 }
 
 function swapMeal(dayKey, mealIdx, forceQuick) {
@@ -820,7 +857,10 @@ function toggleMealOut(dayKey, mealIdx) {
   saveState();
   renderApp(true);
   if (meal.isOut) {
-    showUndoBar('🍽️ ' + meal.slotLabel + ' auf Auswärts gesetzt', prevPlan, profile.id);
+    showUndoBar('🍽️ ' + meal.slotLabel + ' auf Auswärts gesetzt', prevPlan, profile.id, null, null, {
+      label: '📅 Verschieben',
+      onClick: "clearUndoBar(); openMoveMealModal('" + dayKey + "', " + mealIdx + ");"
+    });
   } else {
     showToast('🍳 ' + meal.slotLabel + ' wieder im Plan.', 'info');
   }

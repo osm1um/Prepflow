@@ -10,6 +10,7 @@ let loadingOverlayTimer = null;
 let loadingOverlaySecondsTimer = null;
 let lastLoadingQuoteIdx = -1;
 let planModalState = { recipeId: null, dayKeys: ['mon'], slotId: 'dinner', customMultiplier: 1, lockPortion: false };
+let remixModalState = { scope: 'week', dayKey: null };
 let activeModalRecipe = {
   id: null,
   multiplier: 1,
@@ -794,6 +795,207 @@ function confirmPlanRecipeToDays() {
   showUndoBar(scopeText + ' (' + res.slotLabel + ')' + multSuffix + ' eingeplant', prevPlan, profile.id, null, prevModes);
 }
 
+function openRemixModal(scope, dayKey) {
+  remixModalState = {
+    scope: scope === 'day' ? 'day' : 'week',
+    dayKey: dayKey || (appState.selectedDay || getTodayDayKey())
+  };
+  renderRemixModal();
+}
+
+function setPlannerPantryMode(mode) {
+  appState.plannerPantryMode = ['any', 'prefer', 'strict'].includes(mode) ? mode : 'any';
+  saveState();
+  renderRemixModal();
+}
+
+function openPantryFromRemixModal() {
+  closeModal();
+  appState.activeTab = 'profile';
+  appState.profileSubTab = 'pantry';
+  saveState();
+  renderApp();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function confirmRemixFromModal() {
+  const pMode = ['any', 'prefer', 'strict'].includes(appState.plannerPantryMode) ? appState.plannerPantryMode : 'any';
+  const scope = remixModalState.scope;
+  const dayKey = remixModalState.dayKey || appState.selectedDay || getTodayDayKey();
+  closeModal();
+  if (scope === 'day') {
+    executeRemixDay(dayKey, pMode);
+  } else {
+    executeRemixWeek(pMode);
+  }
+}
+
+function renderRemixModal() {
+  const profile = getActiveProfile();
+  if (!profile) return;
+  const scope = remixModalState.scope === 'day' ? 'day' : 'week';
+  const dayKey = remixModalState.dayKey || appState.selectedDay || getTodayDayKey();
+  const dayObj = DAYS.find(d => d.key === dayKey) || DAYS[0];
+  const pMode = ['any', 'prefer', 'strict'].includes(appState.plannerPantryMode) ? appState.plannerPantryMode : 'any';
+  const readyStats = getPantryReadyRecipeStats(profile);
+
+  // Ermittle benötigte offene (nicht fixierte) Slots für die Warn-Logik
+  let neededSlots = 0;
+  const activeSlotCount = getActiveSlotDefs(profile).length;
+  const countOpenForDay = (dk) => {
+    const dMode = (profile.dayModes && profile.dayModes[dk]) || 'normal';
+    if (dMode === 'out') return 0;
+    const meals = (profile.weekPlan && Array.isArray(profile.weekPlan[dk])) ? profile.weekPlan[dk] : [];
+    const lockedCount = meals.filter(m => m && m.isLocked).length;
+    return Math.max(0, activeSlotCount - lockedCount);
+  };
+  if (scope === 'day') {
+    neededSlots = countOpenForDay(dayKey);
+  } else {
+    neededSlots = DAYS.reduce((sum, d) => sum + countOpenForDay(d.key), 0);
+  }
+
+  const descMap = {
+    any: 'Volle Abwechslung aus allen passenden Rezepten – ohne Vorrats-Filter.',
+    prefer: 'Bevorzugt Rezepte, für die du schon viele Zutaten im Vorrat hast.',
+    strict: 'Wählt bevorzugt Rezepte, die komplett aus deinem Vorrat kochbar sind.'
+  };
+  const showStrictWarning = pMode === 'strict' && (readyStats.total === 0 || readyStats.total < Math.min(neededSlots, activeSlotCount));
+
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <h2 class="text-base font-extrabold">${scope === 'day' ? ('🎲 ' + escHtml(dayObj.label) + ' neu würfeln') : '🎲 Woche neu mixen'}</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Fixierte (🔒) bleiben erhalten.</p>
+        </div>
+        <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Vorrats-Fokus beim Würfeln:</div>
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+          <button type="button" onclick="setPlannerPantryMode('any')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold transition min-h-[38px] ${
+            pMode === 'any'
+              ? 'bg-purple-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300'
+          }">✨ Egal</button>
+          <button type="button" onclick="setPlannerPantryMode('prefer')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold transition min-h-[38px] ${
+            pMode === 'prefer'
+              ? 'bg-brand-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300'
+          }">🥫 Viel Vorrat</button>
+          <button type="button" onclick="setPlannerPantryMode('strict')" class="py-2 px-1.5 rounded-lg text-[11px] font-extrabold transition min-h-[38px] ${
+            pMode === 'strict'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300'
+          }">🔒 Nur Vorrat</button>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">${escHtml(descMap[pMode])}</p>
+      </div>
+
+      ${(pMode === 'strict' || pMode === 'prefer') ? `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+          <span class="font-bold text-slate-700 dark:text-slate-200">🥫 Komplett im Vorrat kochbar:</span>
+          <span class="font-extrabold px-2 py-0.5 rounded-lg ${
+            readyStats.total >= Math.max(1, Math.min(neededSlots, activeSlotCount))
+              ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300'
+              : 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300'
+          }">${readyStats.total} ${readyStats.total === 1 ? 'Rezept' : 'Rezepte'}</span>
+        </div>
+      ` : ''}
+
+      ${showStrictWarning ? `
+        <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2 text-xs">
+          <div class="text-amber-900 dark:text-amber-200 font-bold leading-snug">
+            ⚠️ Aktuell nur ${readyStats.total} ${readyStats.total === 1 ? 'Rezept' : 'Rezepte'} komplett im Vorrat – fehlende Slots werden automatisch mit möglichst wenig Nachkaufen ergänzt.
+          </div>
+          <button type="button" onclick="openPantryFromRemixModal()" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold">
+            🥫 Vorrat prüfen →
+          </button>
+        </div>
+      ` : ''}
+
+      <button type="button" onclick="confirmRemixFromModal()" class="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-extrabold shadow-sm min-h-[46px] transition">
+        🎲 Jetzt würfeln
+      </button>
+    </div>
+  `);
+}
+
+function openMoveMealModal(fromDayKey, mealIdx) {
+  const profile = getActiveProfile();
+  if (!profile) return;
+  const meals = (profile.weekPlan && profile.weekPlan[fromDayKey]) || [];
+  const meal = meals[mealIdx];
+  if (!meal) return;
+  const rec = getRecipeById(meal.recipeId);
+  if (!rec) return;
+
+  const otherDays = DAYS.filter(d => d.key !== fromDayKey);
+
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-brand-600 dark:text-brand-400">📅 Gericht verschieben (${escHtml(meal.slotLabel)})</div>
+          <h2 class="text-base font-extrabold leading-snug mt-0.5 break-words">${escHtml(rec.name)}</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Schon eingekauft? Wähle einen anderen Tag:</p>
+        </div>
+        <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        ${otherDays.map(d => {
+          const dMode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
+          const isOutDay = dMode === 'out';
+          const dMeals = (profile.weekPlan && Array.isArray(profile.weekPlan[d.key])) ? profile.weekPlan[d.key] : [];
+          const matchSlot = dMeals.find(m => m && m.slotId === meal.slotId) || dMeals.find(m => m && m.category === meal.category);
+          const isTargetLocked = !!(matchSlot && matchSlot.isLocked);
+          const targetRec = matchSlot && !matchSlot.isOut ? getRecipeById(matchSlot.recipeId) : null;
+
+          return `
+            <button type="button" onclick="confirmMoveMealToDay('${fromDayKey}', ${mealIdx}, '${d.key}')" class="w-full p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-brand-500 text-left flex items-center justify-between gap-2 min-h-[52px] transition active:scale-[0.99]">
+              <div class="min-w-0">
+                <div class="text-sm font-extrabold flex flex-wrap items-center gap-1.5">
+                  <span>${escHtml(d.label)}</span>
+                  ${isOutDay ? '<span class="px-1.5 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold">🍽️ Auswärts</span>' : ''}
+                  ${isTargetLocked ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-[10px] font-bold">🔒 Slot fixiert</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  ${isOutDay
+                    ? 'Wird automatisch aktiviert &amp; Gericht fixiert (🔒)'
+                    : (targetRec ? ('Aktuell: ' + escHtml(targetRec.name)) : 'Freier Slot')}
+                </div>
+              </div>
+              <span class="text-xs font-extrabold text-brand-600 dark:text-brand-400 shrink-0">Wählen →</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `);
+}
+
+function confirmMoveMealToDay(fromDayKey, mealIdx, toDayKey) {
+  const profile = getActiveProfile();
+  if (!profile) return;
+  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
+  const prevModes = JSON.parse(JSON.stringify(profile.dayModes || {}));
+
+  const res = moveMealToDayOnProfile(profile, fromDayKey, mealIdx, toDayKey);
+  if (!res || !res.ok) {
+    showToast((res && res.reason) || 'Gericht konnte nicht verschoben werden.', 'error');
+    return;
+  }
+
+  triggerHaptic(12);
+  saveState();
+  closeModal();
+  renderApp(true);
+  showUndoBar('📅 ' + res.recipeName + ' auf ' + res.targetDayLabel + ' verschoben', prevPlan, profile.id, null, prevModes);
+}
+
 function openDayTimeModeModal(dayKey) {
   const profile = getActiveProfile();
   if (!profile) return;
@@ -866,6 +1068,14 @@ function openMealActionsModal(dayKey, mealIdx) {
           <div class="min-w-0">
             <div class="text-sm font-extrabold">Auswärts / Mensa</div>
             <div class="text-xs text-slate-500 dark:text-slate-400">Aus dem Plan nehmen &amp; von der Einkaufsliste streichen</div>
+          </div>
+        </button>
+
+        <button type="button" onclick="closeModal(); openMoveMealModal('${dayKey}', ${mealIdx});" class="w-full p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-brand-400 text-left flex items-center gap-3 min-h-[50px] transition">
+          <span class="text-lg leading-none">📅</span>
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold">Auf anderen Tag verschieben</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">Heute auf Auswärts setzen &amp; Gericht fixiert (🔒) verschieben</div>
           </div>
         </button>
 
