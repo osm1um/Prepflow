@@ -1,1 +1,42 @@
+name: Build Tailwind CSS
 
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - '*.js'
+      - 'tailwind.config.js'
+      - 'input.css'
+      - '.github/workflows/build-css.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-css:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build minified styles.css (Tailwind v3)
+        run: npx tailwindcss@3 -i ./input.css -o ./styles.css --minify
+
+      - name: Commit updated styles.css if changed
+        run: |
+          if [ -n "$(git status --porcelain styles.css)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add styles.css
+            git commit -m "chore: rebuild styles.css [skip ci]"
+            git push
+          else
+            echo "styles.css ist bereits aktuell."
+          fi
