@@ -83,7 +83,7 @@
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
 
   <!-- ==================== GLOBAL ERROR BANNER ==================== -->
-  <div id="fatal-error-banner" style="display:none; position:fixed; top:12px; left:12px; right:12px; z-index:9999; background:#dc2626; color:#ffffff; padding:12px 14px; border-radius:12px; font-family:monospace; font-size:12px; box-shadow:0 10px 25px rgba(0,0,0,0.35);">
+  <div id="fatal-error-banner" style="display:none; position:fixed; top: calc(0.75rem + env(safe-area-inset-top)); left:12px; right:12px; z-index:9999; background:#dc2626; color:#ffffff; padding:12px 14px; border-radius:12px; font-family:monospace; font-size:12px; box-shadow:0 10px 25px rgba(0,0,0,0.35);">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-weight:bold; margin-bottom:4px;">
       <span>⚠️ JavaScript-Fehler erkannt</span>
       <button onclick="document.getElementById('fatal-error-banner').style.display='none'" style="background:rgba(255,255,255,0.2); border:none; color:#fff; padding:2px 8px; border-radius:6px; cursor:pointer;">✕</button>
@@ -161,7 +161,7 @@
 
   <!-- ==================== UNIVERSAL MODAL CONTAINER ==================== -->
   <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 safe-pt" onclick="closeModalOnBackdrop(event)">
-    <div id="modal-panel" class="w-full sm:max-w-xl max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)] animate-in">
+    <div id="modal-panel" class="w-full sm:max-w-xl max-h-[90dvh] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 pb-[env(safe-area-inset-bottom)] animate-in">
       <!-- Modal Body Injected Dynamically -->
     </div>
   </div>

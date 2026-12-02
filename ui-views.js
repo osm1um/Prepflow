@@ -13,6 +13,7 @@ let undoSnapshot = null;
 let undoTimer = null;
 let aiChefFeedback = null;
 let pendingAllergenAIRecipe = null;
+let editingRecipeId = null;
 let recipePickerContext = null; // { dayKey, slotId, slotLabel, dayLabel }
 let savedRecipeFilterBeforePicker = null;
 let pantrySearchQuery = '';
@@ -97,6 +98,8 @@ function applyTheme() {
   document.documentElement.classList.toggle('dark', isDark);
   const icon = document.getElementById('theme-icon');
   if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute('content', isDark ? '#0f172a' : '#059669');
 }
 
 function toggleTheme() {
@@ -1073,7 +1076,7 @@ function renderShoppingTab(profile, shopData, skipAnim) {
 
         <form onsubmit="addCustomShopItem(event)" class="flex gap-2">
           <input id="custom-shop-input" type="text" required placeholder="Eigenen Artikel hinzufügen (z. B. Hafermilch, Ben's Reis)..."
-            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
           <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold shrink-0">+ Dazu</button>
         </form>
       </section>
@@ -1125,7 +1128,7 @@ function renderShoppingTab(profile, shopData, skipAnim) {
             <button type="button" onclick="finishShoppingTrip()" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm min-h-[44px]">
               ✅ Einkauf abschließen &amp; Vorrat updaten
             </button>
-            <button type="button" onclick="clearCheckedShopping()" class="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 min-h-[44px]">
+            <button type="button" onclick="handleTwoClickAction('clear-shop', this)" class="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 min-h-[44px] transition">
               🔄 Alle ${doneCount} Häkchen zurücksetzen
             </button>
           </div>
@@ -1304,7 +1307,7 @@ function renderRecipesTab(profile, skipAnim) {
   return `
     <div class="space-y-4 ${skipAnim ? '' : 'animate-in'}">
       ${picker ? `
-        <div class="sticky top-[68px] md:top-[120px] z-20 p-3.5 rounded-2xl bg-brand-600 text-white shadow-lg flex items-center justify-between gap-2">
+        <div class="sticky top-[calc(4rem+env(safe-area-inset-top))] md:top-[120px] z-20 p-3.5 rounded-2xl bg-brand-600 text-white shadow-lg flex items-center justify-between gap-2">
           <div class="min-w-0">
             <div class="text-xs sm:text-sm font-extrabold truncate">🎯 Gericht wählen für ${escHtml(picker.dayLabel)} · ${escHtml(picker.slotLabel)}</div>
             <div class="text-[11px] text-brand-100">Suche &amp; Filter nutzen und dann auf „Übernehmen“ tippen.</div>
@@ -1329,6 +1332,7 @@ function renderRecipesTab(profile, skipAnim) {
 }
 
 function setRecipeSubTab(sub) {
+  if (sub !== 'custom') editingRecipeId = null;
   appState.recipeSubTab = sub;
   saveState();
   renderApp(true);
@@ -1448,6 +1452,7 @@ function buildRecipeGridHtml(profile) {
               isFav ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-600' : 'bg-slate-100 dark:bg-slate-800 border-transparent'
             }">${isFav ? '❤️' : '🤍'}</button>
             ${isBlocked ? `<button type="button" onclick="unblockRecipe('${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 text-[11px] font-bold">Freigeben</button>` : ''}
+            ${r.isCustom ? `<button type="button" onclick="editCustomRecipe('${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold transition" title="Rezept bearbeiten">✏️</button>` : ''}
             ${r.isCustom ? `<button type="button" onclick="handleTwoClickAction('delete-recipe', this, '${safeId}')" class="px-2.5 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 text-xs font-bold transition" title="Eigenes Rezept löschen (2-Klick-Schutz)">🗑️</button>` : ''}
           </div>
         </div>
@@ -1493,7 +1498,7 @@ function renderRecipeDatabaseView(profile) {
     <div class="space-y-3">
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
         <input id="recipe-search-input" type="search" value="${escHtml(f.search || '')}" oninput="updateRecipeSearch(this.value)" placeholder="🔍 Rezept oder Zutat suchen (z. B. Tofu, Erdnuss, Pasta)..."
-          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
 
         <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/60 cursor-pointer select-none">
           <span class="text-xs font-extrabold text-emerald-800 dark:text-emerald-300">✅ Nur wenn alle Zutaten da sind</span>
@@ -1501,17 +1506,17 @@ function renderRecipeDatabaseView(profile) {
         </label>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <select onchange="updateRecipeFilter('category', this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+          <select onchange="updateRecipeFilter('category', this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold">
             <option value="all" ${f.category === 'all' ? 'selected' : ''}>Alle Kategorien</option>
             <option value="breakfast" ${f.category === 'breakfast' ? 'selected' : ''}>🌅 Frühstück</option>
             <option value="main" ${f.category === 'main' ? 'selected' : ''}>🍲 Hauptgericht</option>
             <option value="snack" ${f.category === 'snack' ? 'selected' : ''}>🥤 Shake &amp; Snack</option>
           </select>
-          <select onchange="updateRecipeFilter('cuisine', this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+          <select onchange="updateRecipeFilter('cuisine', this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold">
             <option value="all" ${f.cuisine === 'all' ? 'selected' : ''}>Alle Küchen</option>
             ${CUISINES.map(c => `<option value="${escHtml(c)}" ${f.cuisine === c ? 'selected' : ''}>${escHtml(c)}</option>`).join('')}
           </select>
-          <select onchange="updateRecipeFilter('time', this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+          <select onchange="updateRecipeFilter('time', this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold">
             <option value="all" ${f.time === 'all' ? 'selected' : ''}>Alle Zeiten</option>
             <option value="quick" ${f.time === 'quick' ? 'selected' : ''}>⚡ &lt;10 Min</option>
             <option value="normal" ${f.time === 'normal' ? 'selected' : ''}>🍳 15–25 Min</option>
@@ -1685,7 +1690,7 @@ function renderAISmartChefView(profile) {
 
         <form onsubmit="runAIWish(event)" class="space-y-2">
           <input id="ai-wish-input" type="text" ${pantryMode === 'any' ? 'required' : ''} placeholder="${escHtml(wishPlaceholderMap[pantryMode])}"
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
           <button type="submit" id="ai-wish-btn" ${strictBlocked ? 'disabled' : ''} class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold min-h-[42px]">
             ${pantryMode === 'strict' ? '🔒 Vorrats-Rezept generieren &amp; speichern' : (pantryMode === 'prefer' ? '🥫 Rezept mit Vorrat generieren &amp; speichern' : '✨ Rezept generieren &amp; speichern')}
           </button>
@@ -1696,7 +1701,7 @@ function renderAISmartChefView(profile) {
         <h2 class="text-sm font-extrabold">♻️ 2. Resteverwertung</h2>
         <form onsubmit="runAILeftovers(event)" class="space-y-2">
           <input id="ai-leftover-input" type="text" required placeholder="z. B. halbe Zucchini, Räuchertofu, Kichererbsen"
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
           <button type="submit" id="ai-leftover-btn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold min-h-[42px]">♻️ Reste-Rezept zaubern</button>
         </form>
       </section>
@@ -1705,7 +1710,7 @@ function renderAISmartChefView(profile) {
         <h2 class="text-sm font-extrabold">📋 3. Rezept-Import per Text (Blog / Instagram)</h2>
         <form onsubmit="runAIImport(event)" class="space-y-2">
           <textarea id="ai-import-input" rows="4" required placeholder="Kopiere einfach einen beliebigen Rezepttext hier rein..."
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm"></textarea>
           <button type="submit" id="ai-import-btn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold min-h-[42px]">📥 Automatisch strukturieren &amp; importieren</button>
         </form>
       </section>
@@ -1722,6 +1727,7 @@ async function handleAIGeneration(btnId, prompt, sys, apiOptions) {
     return;
   }
 
+  const reqId = ++activeAIRequestId;
   const btn = document.getElementById(btnId);
   const origTxt = btn ? btn.textContent : '';
   if (btn) {
@@ -1734,6 +1740,7 @@ async function handleAIGeneration(btnId, prompt, sys, apiOptions) {
   const startedAt = Date.now();
   try {
     const rec = await callGeminiRecipeAPI(prompt, sys, apiOptions);
+    if (reqId !== activeAIRequestId) return;
     const secStr = ((Date.now() - startedAt) / 1000).toFixed(1).replace('.', ',');
     const conflicts = getRecipeAllergenConflicts(rec, getActiveProfile());
 
@@ -1769,6 +1776,7 @@ async function handleAIGeneration(btnId, prompt, sys, apiOptions) {
 
     finalizeSaveAIRecipe(rec, secStr);
   } catch (err) {
+    if (reqId !== activeAIRequestId) return;
     hideAILoadingOverlay();
     if (typeof isGeminiAbortError === 'function' && isGeminiAbortError(err)) {
       return;
@@ -1777,8 +1785,10 @@ async function handleAIGeneration(btnId, prompt, sys, apiOptions) {
     setAIChefFeedback('error', '⚠️ ' + errMsg);
     showToast('KI-Fehler: ' + errMsg, 'error');
   } finally {
-    activeAIContext = null;
-    hideAILoadingOverlay();
+    if (reqId === activeAIRequestId) {
+      activeAIContext = null;
+      hideAILoadingOverlay();
+    }
     if (btn) {
       btn.disabled = false;
       btn.textContent = origTxt;
@@ -1871,49 +1881,94 @@ function runAIImport(e) {
     'Extrahiere Zutaten, Mengen, Schritte und schätze realistische Makros (kcal, protein, carbs, fat) pro Portion. Antworte strikt im vorgegebenen JSON-Schema auf Deutsch.');
 }
 
+function editCustomRecipe(id) {
+  const existing = (appState.customRecipes || []).find(r => r && r.id === id);
+  if (!existing) {
+    showToast('Rezept zum Bearbeiten nicht gefunden.', 'info');
+    return;
+  }
+  editingRecipeId = existing.id;
+  appState.activeTab = 'recipes';
+  appState.recipeSubTab = 'custom';
+  saveState();
+  renderApp(true);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function cancelEditCustomRecipe() {
+  editingRecipeId = null;
+  appState.recipeSubTab = 'db';
+  saveState();
+  renderApp(true);
+}
+
 function renderCustomRecipeFormView() {
+  const editRec = editingRecipeId ? (appState.customRecipes || []).find(r => r && r.id === editingRecipeId) : null;
+  if (editingRecipeId && !editRec) {
+    editingRecipeId = null;
+  }
+  const isEditing = !!editRec;
+  const defName = isEditing ? editRec.name : '';
+  const defCat = isEditing ? (editRec.category || 'main') : 'main';
+  const defTime = isEditing ? (Number(editRec.prepMinutes) || 20) : 20;
+  const defCuisine = isEditing && Array.isArray(editRec.cuisine) && editRec.cuisine[0] ? editRec.cuisine[0] : 'Herzhaft';
+  const defKcal = isEditing ? (Number(editRec.kcal) || 750) : 750;
+  const defProt = isEditing ? (Number(editRec.protein) || 38) : 38;
+  const defCarbs = isEditing ? (Number(editRec.carbs) || 85) : 85;
+  const defFat = isEditing ? (Number(editRec.fat) || 24) : 24;
+  const defIngs = isEditing
+    ? (editRec.ingredients || []).map(i => (String(i.amount).replace('.', ',') + ' ' + (i.unit || 'Stk') + ' ' + i.name).trim()).join('\n')
+    : '';
+  const defSteps = isEditing ? (editRec.steps || []).join('\n') : '';
+
   return `
     <form onsubmit="saveCustomRecipe(event)" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-      <h2 class="text-base font-extrabold">➕ Eigenes Lieblingsrezept anlegen</h2>
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-base font-extrabold">${isEditing ? '✏️ Rezept bearbeiten' : '➕ Eigenes Lieblingsrezept anlegen'}</h2>
+        ${isEditing ? `<button type="button" onclick="cancelEditCustomRecipe()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Abbrechen</button>` : ''}
+      </div>
       <div>
         <label class="text-xs font-bold text-slate-500">Rezeptname *</label>
-        <input id="cr-name" type="text" required placeholder="z. B. Mein Turbo-Tofu-Curry" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        <input id="cr-name" type="text" required value="${escHtml(defName)}" placeholder="z. B. Mein Turbo-Tofu-Curry" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <div>
           <label class="text-xs font-bold text-slate-500">Kategorie</label>
-          <select id="cr-cat" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
-            <option value="main">Hauptgericht</option>
-            <option value="breakfast">Frühstück</option>
-            <option value="snack">Snack / Shake</option>
+          <select id="cr-cat" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-xs font-bold">
+            <option value="main" ${defCat === 'main' ? 'selected' : ''}>Hauptgericht</option>
+            <option value="breakfast" ${defCat === 'breakfast' ? 'selected' : ''}>Frühstück</option>
+            <option value="snack" ${defCat === 'snack' ? 'selected' : ''}>Snack / Shake</option>
           </select>
         </div>
         <div>
           <label class="text-xs font-bold text-slate-500">Zeit (Min)</label>
-          <input id="cr-time" type="number" min="1" max="180" value="20" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <input id="cr-time" type="number" min="1" max="180" value="${defTime}" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
         </div>
         <div class="col-span-2 sm:col-span-1">
           <label class="text-xs font-bold text-slate-500">Küche</label>
-          <select id="cr-cuisine" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
-            ${CUISINES.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('')}
+          <select id="cr-cuisine" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-xs font-bold">
+            ${CUISINES.map(c => `<option value="${escHtml(c)}" ${defCuisine === c ? 'selected' : ''}>${escHtml(c)}</option>`).join('')}
           </select>
         </div>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div><label class="text-[11px] font-bold text-slate-500">kcal</label><input id="cr-kcal" type="number" min="50" value="750" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" /></div>
-        <div><label class="text-[11px] font-bold text-slate-500">Protein (g)</label><input id="cr-prot" type="number" min="0" value="38" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" /></div>
-        <div><label class="text-[11px] font-bold text-slate-500">Carbs (g)</label><input id="cr-carbs" type="number" min="0" value="85" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" /></div>
-        <div><label class="text-[11px] font-bold text-slate-500">Fett (g)</label><input id="cr-fat" type="number" min="0" value="24" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" /></div>
+        <div><label class="text-[11px] font-bold text-slate-500">kcal</label><input id="cr-kcal" type="number" min="50" value="${defKcal}" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" /></div>
+        <div><label class="text-[11px] font-bold text-slate-500">Protein (g)</label><input id="cr-prot" type="number" min="0" value="${defProt}" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" /></div>
+        <div><label class="text-[11px] font-bold text-slate-500">Carbs (g)</label><input id="cr-carbs" type="number" min="0" value="${defCarbs}" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" /></div>
+        <div><label class="text-[11px] font-bold text-slate-500">Fett (g)</label><input id="cr-fat" type="number" min="0" value="${defFat}" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" /></div>
       </div>
       <div>
         <label class="text-xs font-bold text-slate-500">Zutaten (je Zeile: Menge Einheit Name, z. B. "200 g Tofu") *</label>
-        <textarea id="cr-ings" rows="4" required placeholder="200 g Tofu&#10;100 g Basmatireis&#10;150 ml Kokosmilch" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
+        <textarea id="cr-ings" rows="4" required placeholder="200 g Tofu&#10;100 g Basmatireis&#10;150 ml Kokosmilch" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm">${escHtml(defIngs)}</textarea>
       </div>
       <div>
         <label class="text-xs font-bold text-slate-500">Zubereitung (je Zeile ein Schritt) *</label>
-        <textarea id="cr-steps" rows="3" required placeholder="Reis kochen.&#10;Tofu anbraten und mit Kokosmilch ablöschen." class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
+        <textarea id="cr-steps" rows="3" required placeholder="Reis kochen.&#10;Tofu anbraten und mit Kokosmilch ablöschen." class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm">${escHtml(defSteps)}</textarea>
       </div>
-      <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm">💾 Rezept speichern</button>
+      <div class="flex gap-2">
+        ${isEditing ? `<button type="button" onclick="cancelEditCustomRecipe()" class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Abbrechen</button>` : ''}
+        <button type="submit" class="flex-1 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm">${isEditing ? '💾 Änderungen speichern' : '💾 Rezept speichern'}</button>
+      </div>
     </form>
   `;
 }
@@ -1969,6 +2024,30 @@ function saveCustomRecipe(e) {
   const steps = (document.getElementById('cr-steps').value || '').split('\n').map(l => l.trim()).filter(Boolean);
 
   if (!name || !ingredients.length) return;
+
+  const existingIdx = editingRecipeId
+    ? (appState.customRecipes || []).findIndex(r => r && r.id === editingRecipeId)
+    : -1;
+
+  if (existingIdx >= 0) {
+    const prev = appState.customRecipes[existingIdx];
+    const updated = normalizeImportedRecipe({
+      ...prev,
+      id: prev.id,
+      name, category, prepMinutes, cuisine, kcal, protein, carbs, fat, ingredients, steps,
+      isCustom: true,
+      isAI: !!prev.isAI
+    }, 0);
+    appState.customRecipes[existingIdx] = updated;
+    editingRecipeId = null;
+    appState.recipeSubTab = 'db';
+    saveState();
+    renderApp();
+    showToast('✅ "' + name + '" aktualisiert!', 'success');
+    return;
+  }
+
+  editingRecipeId = null;
   const rec = normalizeImportedRecipe({
     id: 'custom_' + Date.now(),
     name, category, prepMinutes, cuisine, kcal, protein, carbs, fat, ingredients, steps, isCustom: true
@@ -1981,6 +2060,7 @@ function saveCustomRecipe(e) {
 }
 
 function deleteCustomRecipe(id) {
+  if (editingRecipeId === id) editingRecipeId = null;
   appState.customRecipes = appState.customRecipes.filter(r => r.id !== id);
   repairAllProfilePlans(false);
   saveState();
@@ -2272,13 +2352,13 @@ function renderProfileSettingsView(profile) {
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="text-xs font-bold text-slate-500">Supermarkt</label>
-            <select onchange="updateProfileField('supermarket', this.value, false)" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+            <select onchange="updateProfileField('supermarket', this.value, false)" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold">
               ${SUPERMARKETS.map(s => `<option value="${s}" ${profile.supermarket === s ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
           </div>
           <div>
             <label class="text-xs font-bold text-slate-500">Ziel</label>
-            <select onchange="updateProfileField('goal', this.value, false)" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+            <select onchange="updateProfileField('goal', this.value, false)" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold">
               ${GOALS.map(g => `<option value="${g.id}" ${profile.goal === g.id ? 'selected' : ''}>${g.icon} ${g.label}</option>`).join('')}
             </select>
           </div>
@@ -2363,7 +2443,7 @@ function renderProfileSettingsView(profile) {
           <div class="space-y-4 pt-3 border-t border-slate-100 dark:border-slate-800">
             <div>
               <label class="text-xs font-bold text-slate-500">Profilname</label>
-              <input type="text" value="${escHtml(profile.name)}" onchange="updateProfileField('name', this.value, false)" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+              <input type="text" value="${escHtml(profile.name)}" onchange="updateProfileField('name', this.value, false)" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
             </div>
 
 ${isFitnessModeEnabled(profile) ? `
@@ -2376,16 +2456,16 @@ ${isFitnessModeEnabled(profile) ? `
                 </div>
               </div>
               ${profile.proteinMode === 'g' ? `
-                <input type="number" min="40" max="320" value="${profile.proteinGrams}" onchange="updateProfileField('proteinGrams', parseInt(this.value, 10) || 130, true)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+                <input type="number" min="40" max="320" value="${profile.proteinGrams}" onchange="updateProfileField('proteinGrams', parseInt(this.value, 10) || 130, true)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
               ` : `
                 <div class="grid grid-cols-2 gap-2">
                   <div>
                     <label class="text-[11px] text-slate-500 dark:text-slate-400">Gewicht (kg)</label>
-                    <input type="number" min="35" max="200" value="${profile.bodyWeight}" onchange="updateProfileField('bodyWeight', parseInt(this.value, 10) || 75, true)" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+                    <input type="number" min="35" max="200" value="${profile.bodyWeight}" onchange="updateProfileField('bodyWeight', parseInt(this.value, 10) || 75, true)" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
                   </div>
                   <div>
                     <label class="text-[11px] text-slate-500 dark:text-slate-400">Faktor (g/kg)</label>
-                    <input type="number" step="0.1" min="0.8" max="3.0" value="${profile.proteinPerKg}" onchange="updateProfileField('proteinPerKg', parseFloat(this.value) || 1.8, true)" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+                    <input type="number" step="0.1" min="0.8" max="3.0" value="${profile.proteinPerKg}" onchange="updateProfileField('proteinPerKg', parseFloat(this.value) || 1.8, true)" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
                   </div>
                 </div>
               `}
@@ -2412,7 +2492,7 @@ ${isFitnessModeEnabled(profile) ? `
             <div>
               <label class="text-xs font-bold text-slate-500">"Mag ich nicht"-Zutaten (kommagetrennt)</label>
               <input type="text" value="${escHtml((profile.blacklistIngredients || []).join(', '))}" onchange="updateBlacklistIngredients(this.value)" placeholder="z. B. Pilze, Oliven, Koriander"
-                class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+                class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
             </div>
 
             <div>
@@ -2430,7 +2510,7 @@ ${isFitnessModeEnabled(profile) ? `
             <div>
               <label class="text-xs font-bold text-slate-500">🔑 Gemini API-Key (optional für KI Smart-Chef &amp; Kassenbon-Scanner)</label>
               <input type="password" value="${escHtml(appState.apiKey || '')}" onchange="updateApiKey(this.value)" placeholder="AIza..."
-                class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono" />
+                class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-mono" />
             </div>
           </div>
         ` : ''}
@@ -2548,7 +2628,7 @@ function buildPantryListHtml() {
               isAvailable ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
             }">Da</button>
             <button type="button" onclick="setPantryStatus('${safePid}', 'low')" class="px-2.5 min-h-[38px] rounded-lg text-[11px] font-extrabold transition ${
-              p.status === 'low' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+              p.status === 'low' ? 'bg-amber-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
             }">Knapp</button>
             <button type="button" onclick="setPantryStatus('${safePid}', 'empty')" class="px-2.5 min-h-[38px] rounded-lg text-[11px] font-extrabold transition ${
               p.status === 'empty' ? 'bg-red-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
@@ -2610,7 +2690,7 @@ function renderPantryView() {
         </div>
         <form onsubmit="addPantryItem(event)" class="flex gap-2">
           <input id="pantry-add-input" type="text" required onpaste="handlePantryInputPaste(event)" placeholder="Zutat oder Liste einfügen (z. B. Haferflocken, Sojamilch)..."
-            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
           <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shrink-0 shadow-sm min-h-[42px]">+ Dazu</button>
         </form>
       </section>
@@ -2624,7 +2704,7 @@ function renderPantryView() {
       ` : `
         <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
           <input id="pantry-search-input" type="search" value="${escHtml(pantrySearchQuery)}" oninput="updatePantrySearch(this.value)" placeholder="🔍 Im Vorrat suchen..."
-            class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
             <button type="button" onclick="setPantryFilter('all')" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${
               pantryStatusFilter === 'all' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
@@ -2633,7 +2713,7 @@ function renderPantryView() {
               pantryStatusFilter === 'fresh' ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
             }">🧊 Frisch (${freshCount})</button>
             <button type="button" onclick="setPantryFilter('restock')" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${
-              pantryStatusFilter === 'restock' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
+              pantryStatusFilter === 'restock' ? 'bg-amber-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
             }">⚠️ Nachkaufen (${restockCount})</button>
             <button type="button" onclick="setPantryFilter('have')" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${
               pantryStatusFilter === 'have' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'
@@ -2831,7 +2911,8 @@ const TWO_CLICK_LABELS = {
   'remix-day':      { armedText: '⚠️ Tag würfeln?',        armedClass: 'px-2.5 py-1.5 rounded-xl bg-amber-600 text-white border border-amber-500 text-[11px] font-extrabold shadow-sm transition' },
   'delete-profile': { armedText: '⚠️ Löschen?',            armedClass: 'px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-[11px] font-extrabold shadow-sm ring-2 ring-red-400 transition' },
   'delete-recipe':      { armedText: '⚠️ Löschen?',          armedClass: 'px-2.5 py-1.5 rounded-xl bg-red-600 text-white text-[11px] font-extrabold shadow-sm ring-2 ring-red-400 transition' },
-  'clear-fresh-pantry': { armedText: '⚠️ Wirklich leeren?',  armedClass: 'px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-extrabold shadow-sm ring-2 ring-red-400 transition' }
+  'clear-fresh-pantry': { armedText: '⚠️ Wirklich leeren?',  armedClass: 'px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-extrabold shadow-sm ring-2 ring-red-400 transition' },
+  'clear-shop':         { armedText: '⚠️ Wirklich zurücksetzen?', armedClass: 'w-full py-3 rounded-xl bg-red-600 text-white text-xs font-extrabold shadow-md ring-2 ring-red-400 min-h-[44px] transition' }
 };
 
 function clearArmedAction() {
@@ -2904,6 +2985,8 @@ function handleTwoClickAction(actionType, btnEl, extraParam) {
     if (extraParam) deleteProfile(extraParam);
   } else if (actionType === 'delete-recipe') {
     if (extraParam) deleteCustomRecipe(extraParam);
+  } else if (actionType === 'clear-shop') {
+    clearCheckedShopping();
   } else if (actionType === 'clear-fresh-pantry') {
     const before = (appState.pantry || []).length;
     appState.pantry = (appState.pantry || []).filter(p => p && isDurablePantryDept(p.dept));

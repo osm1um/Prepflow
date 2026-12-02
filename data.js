@@ -3,7 +3,7 @@
 /*************************************************************************
  * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v2.4.3';
+const APP_VERSION = 'PrepFlow v2.5.0';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
@@ -419,5 +419,5 @@ const FRESH_PANTRY_AGE_WARN_MS = 6 * 86400000;
 
 const LIQUID_INGREDIENT_KEYWORDS = [
   'öl', 'oel', 'milch', 'drink', 'sauce', 'sojasauce', 'tamari', 'teriyaki',
-  'essig', 'sirup', 'ahornsirup', 'brühe', 'bruehe', 'cuisine', 'wasser', 'saft'
+  'essig', 'sirup', 'ahornsirup', 'brühe', 'bruehe', 'cuisine', 'wasser', 'saft', 'sriracha'
 ];

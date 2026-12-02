@@ -1013,8 +1013,9 @@ function getDayOutDeductionInfo(profile, dayKey, mealsOverride) {
 
   if (mensa.enabled) {
     const snackOutDeduction = 250;
-    dayOutDeductedKcal = (outMainCount * MENSA_DEDUCTION_KCAL) + (outSnackCount * snackOutDeduction);
-    dayTargetKcal = Math.max(400, mensa.effectiveKcal - dayOutDeductedKcal);
+    const rawDeduct = (outMainCount * MENSA_DEDUCTION_KCAL) + (outSnackCount * snackOutDeduction);
+    dayTargetKcal = Math.max(400, mensa.effectiveKcal - rawDeduct);
+    dayOutDeductedKcal = Math.max(0, mensa.effectiveKcal - dayTargetKcal);
   } else {
     const allShareSum = meals.reduce((sum, m) => sum + (Number(m && m.share) || 0.25), 0) || 1;
     const activeShareSum = activeMeals.reduce((sum, m) => sum + (Number(m.share) || 0.25), 0);
@@ -1106,8 +1107,14 @@ function normalizeUnitAndAmount(amount, unit, ingredientName) {
   const lower = u.toLowerCase();
   if (lower === 'kg') return { amount: num * 1000, unit: 'g' };
   if (lower === 'l' || lower === 'liter') return { amount: num * 1000, unit: 'ml' };
-  if (lower === 'el') return { amount: num * 15, unit: isLiquidIngredient(ingredientName) ? 'ml' : 'g' };
-  if (lower === 'tl') return { amount: num * 5, unit: isLiquidIngredient(ingredientName) ? 'ml' : 'g' };
+  if (lower === 'el' || lower === 'tl') {
+    const isLiq = isLiquidIngredient(ingredientName);
+    const lowIng = String(ingredientName || '').trim().toLowerCase();
+    const isLightDry = !isLiq && Array.isArray(HOUSEHOLD_LIGHT_DRY_KEYWORDS)
+      && HOUSEHOLD_LIGHT_DRY_KEYWORDS.some(kw => lowIng.includes(kw));
+    const factor = lower === 'el' ? (isLightDry ? 10 : 15) : (isLightDry ? 3 : 5);
+    return { amount: num * factor, unit: isLiq ? 'ml' : 'g' };
+  }
   if (lower === 'g' || lower === 'gramm') return { amount: num, unit: 'g' };
   if (lower === 'ml') return { amount: num, unit: 'ml' };
   if (lower === 'stk' || lower === 'stück' || lower === 'stck') return { amount: num, unit: 'Stk' };
@@ -1179,8 +1186,22 @@ function formatAmountWithUnit(amount, unit, isShopping, unitModeOverride, ingred
   return String(rounded).replace('.', ',') + ' ' + norm.unit;
 }
 
+function findPackHintEntry(name) {
+  if (!name) return null;
+  if (PACK_HINTS[name]) return PACK_HINTS[name];
+  const targetBase = getShoppingBaseName(name);
+  if (!targetBase) return null;
+  const keys = Object.keys(PACK_HINTS);
+  for (let i = 0; i < keys.length; i++) {
+    if (getShoppingBaseName(keys[i]) === targetBase) {
+      return PACK_HINTS[keys[i]];
+    }
+  }
+  return null;
+}
+
 function getPackHint(name, amount, unit) {
-  const hint = PACK_HINTS[name];
+  const hint = findPackHintEntry(name);
   if (!hint) return '';
   const norm = normalizeUnitAndAmount(amount, unit, name);
   if (norm.unit !== hint.unit) return '';
@@ -1189,7 +1210,7 @@ function getPackHint(name, amount, unit) {
 }
 
 function getPackHintFromUnits(name, amountsByUnit) {
-  const hint = PACK_HINTS[name];
+  const hint = findPackHintEntry(name);
   if (!hint || !amountsByUnit || typeof amountsByUnit !== 'object') return '';
   const amt = Number(amountsByUnit[hint.unit]);
   if (!isFinite(amt) || amt <= 0) return '';

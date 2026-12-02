@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'prepflow-cache-v2.4.3';
+const CACHE_NAME = 'prepflow-cache-v2.5.0';
 
 const APP_SHELL_ASSETS = [
   './',

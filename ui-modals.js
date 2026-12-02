@@ -6,6 +6,8 @@
 let scannedReceiptItems = [];
 let wakeLockSentinel = null;
 let activeAIContext = null; // 'chef' | 'receipt' | null
+let activeAIRequestId = 0;
+let recipeTimerState = { intervalId: null, totalSec: 0, remainingSec: 0, running: false, label: '' };
 let loadingOverlayTimer = null;
 let loadingOverlaySecondsTimer = null;
 let lastLoadingQuoteIdx = -1;
@@ -114,6 +116,7 @@ function hideAILoadingOverlay() {
 }
 
 function cancelActiveAIRequest() {
+  activeAIRequestId++;
   const ctx = activeAIContext;
   activeAIContext = null;
   if (typeof abortActiveGeminiRequest === 'function') {
@@ -332,7 +335,7 @@ function renderSetupWizardModal() {
         <div class="space-y-1.5">
           <label class="text-xs font-bold text-slate-500">Wie soll dein Profil heißen?</label>
           <input id="wiz-name-input" type="text" value="${escHtml(st.name)}" oninput="setupWizardState.name=this.value" placeholder="z. B. Alex, WG-Plan, Alltag..."
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm" />
         </div>
 
         <div class="space-y-1.5">
@@ -433,7 +436,7 @@ function renderSetupWizardModal() {
 
         <div>
           <label class="text-xs font-bold text-slate-500">Supermarkt</label>
-          <select onchange="setWizardField('supermarket', this.value)" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+          <select onchange="setWizardField('supermarket', this.value)" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-xs font-bold">
             ${SUPERMARKETS.map(s => `<option value="${s}" ${st.supermarket === s ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
         </div>
@@ -660,6 +663,8 @@ function renderPlanRecipeModalContent() {
         </div>
         <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
       </div>
+
+      <div id="recipe-timer-bar-host">${buildRecipeTimerBarHtml()}</div>
 
       ${allergenConflicts.length ? `
         <div class="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-200 text-xs font-bold leading-relaxed">
@@ -1333,7 +1338,7 @@ function compressImageToBase64(file) {
       const img = new Image();
       img.onerror = () => reject(new Error('Ungültiges Bildformat.'));
       img.onload = function() {
-        const maxDim = 1280;
+        const maxDim = 2048;
         let w = img.width;
         let h = img.height;
         if (w > maxDim || h > maxDim) {
@@ -1359,6 +1364,7 @@ async function handleReceiptImageSelect(e) {
   const inputEl = e && e.target ? e.target : null;
   const file = inputEl && inputEl.files && inputEl.files[0];
   if (!file) return;
+  const reqId = ++activeAIRequestId;
   const statusEl = document.getElementById('receipt-scan-status');
   const resultsEl = document.getElementById('receipt-scan-results');
   if (statusEl) statusEl.classList.remove('hidden');
@@ -1368,6 +1374,7 @@ async function handleReceiptImageSelect(e) {
   try {
     const { base64, mimeType } = await compressImageToBase64(file);
     const items = await callGeminiReceiptScannerAPI(base64, mimeType);
+    if (reqId !== activeAIRequestId) return;
     hideAILoadingOverlay();
 
     scannedReceiptItems = (Array.isArray(items) ? items : [])
@@ -1406,6 +1413,7 @@ async function handleReceiptImageSelect(e) {
       </button>
     `;
   } catch (err) {
+    if (reqId !== activeAIRequestId) return;
     hideAILoadingOverlay();
     if (typeof isGeminiAbortError === 'function' && isGeminiAbortError(err)) {
       return;
@@ -1418,8 +1426,10 @@ async function handleReceiptImageSelect(e) {
     }
     showToast('Scanner-Fehler: ' + errMsg, 'error');
   } finally {
-    activeAIContext = null;
-    hideAILoadingOverlay();
+    if (reqId === activeAIRequestId) {
+      activeAIContext = null;
+      hideAILoadingOverlay();
+    }
     if (inputEl) inputEl.value = '';
   }
 }
@@ -1467,7 +1477,121 @@ function openModal(html, preserveScroll) {
   panel.scrollTop = preserveScroll ? prevScrollTop : 0;
 }
 
+function clearRecipeTimer(skipDomUpdate) {
+  if (recipeTimerState.intervalId) {
+    clearInterval(recipeTimerState.intervalId);
+    recipeTimerState.intervalId = null;
+  }
+  recipeTimerState.totalSec = 0;
+  recipeTimerState.remainingSec = 0;
+  recipeTimerState.running = false;
+  recipeTimerState.label = '';
+  if (!skipDomUpdate) updateRecipeTimerBarDOM();
+}
+
+function formatTimerMMSS(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return String(mins).padStart(2, '0') + ':' + String(rem).padStart(2, '0');
+}
+
+function extractStepTimers(stepText) {
+  const txt = String(stepText || '');
+  const found = [];
+  const seenSec = new Set();
+  const re = /(\d+)\s*(?:[–-]\s*(\d+)\s*)?(min(?:uten|\.)?|sek(?:unden|\.)?)/gi;
+  let m;
+  while ((m = re.exec(txt)) !== null) {
+    const val = parseInt(m[1], 10);
+    if (!isFinite(val) || val <= 0) continue;
+    const isSec = /^sek/i.test(m[3]);
+    const seconds = isSec ? val : (val * 60);
+    if (seconds < 5 || seconds > 180 * 60 || seenSec.has(seconds)) continue;
+    seenSec.add(seconds);
+    const shortLabel = isSec ? (val + ' Sek') : (val + ' Min');
+    found.push({ seconds, label: shortLabel });
+  }
+  return found;
+}
+
+function buildRecipeTimerBarHtml() {
+  if (!recipeTimerState.totalSec) return '';
+  const finished = recipeTimerState.remainingSec <= 0;
+  return `
+    <div class="p-3 rounded-2xl border flex items-center justify-between gap-2 transition ${
+      finished
+        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-700'
+        : 'bg-brand-50/90 dark:bg-brand-950/40 border-brand-200 dark:border-brand-800'
+    }">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="text-lg leading-none">${finished ? '⏰' : '⏱️'}</span>
+        <div class="min-w-0">
+          <div id="recipe-timer-clock" class="text-base font-extrabold tabular-nums leading-none ${finished ? 'text-emerald-700 dark:text-emerald-300' : 'text-brand-800 dark:text-brand-200'}">${formatTimerMMSS(recipeTimerState.remainingSec)}</div>
+          <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate mt-0.5">${finished ? 'Timer abgelaufen!' : ('Koch-Timer · ' + escHtml(recipeTimerState.label))}</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        ${!finished ? `
+          <button type="button" onclick="toggleRecipeTimerPause()" class="px-2.5 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-extrabold">${recipeTimerState.running ? '⏸️ Pause' : '▶️ Weiter'}</button>
+        ` : ''}
+        <button type="button" onclick="resetRecipeTimer()" title="Neu starten" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-extrabold">↺</button>
+        <button type="button" onclick="clearRecipeTimer()" title="Timer schließen" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-extrabold">✕</button>
+      </div>
+    </div>
+  `;
+}
+
+function updateRecipeTimerBarDOM() {
+  const host = document.getElementById('recipe-timer-bar-host');
+  if (!host) return;
+  host.innerHTML = buildRecipeTimerBarHtml();
+}
+
+function startRecipeTimer(seconds, label) {
+  const sec = Math.max(5, Math.min(180 * 60, parseInt(seconds, 10) || 60));
+  clearRecipeTimer(true);
+  recipeTimerState.totalSec = sec;
+  recipeTimerState.remainingSec = sec;
+  recipeTimerState.running = true;
+  recipeTimerState.label = label || formatTimerMMSS(sec);
+  triggerHaptic(12);
+  updateRecipeTimerBarDOM();
+  recipeTimerState.intervalId = setInterval(() => {
+    if (!recipeTimerState.running) return;
+    recipeTimerState.remainingSec = Math.max(0, recipeTimerState.remainingSec - 1);
+    const clockEl = document.getElementById('recipe-timer-clock');
+    if (clockEl && recipeTimerState.remainingSec > 0) {
+      clockEl.textContent = formatTimerMMSS(recipeTimerState.remainingSec);
+      return;
+    }
+    if (recipeTimerState.remainingSec <= 0) {
+      clearInterval(recipeTimerState.intervalId);
+      recipeTimerState.intervalId = null;
+      recipeTimerState.running = false;
+      updateRecipeTimerBarDOM();
+      triggerHaptic(200);
+      if (typeof showToast === 'function') {
+        showToast('⏰ Timer abgelaufen (' + recipeTimerState.label + ')!', 'success', 5000);
+      }
+    }
+  }, 1000);
+}
+
+function toggleRecipeTimerPause() {
+  if (!recipeTimerState.totalSec || recipeTimerState.remainingSec <= 0) return;
+  recipeTimerState.running = !recipeTimerState.running;
+  triggerHaptic(8);
+  updateRecipeTimerBarDOM();
+}
+
+function resetRecipeTimer() {
+  if (!recipeTimerState.totalSec) return;
+  startRecipeTimer(recipeTimerState.totalSec, recipeTimerState.label);
+}
+
 function closeModal() {
+  clearRecipeTimer(true);
   const bd = document.getElementById('modal-backdrop');
   if (bd) bd.classList.add('hidden');
   document.body.style.overflow = '';
@@ -1567,6 +1691,7 @@ function renderRecipeModalContent(preserveScroll) {
           ` : `
             <button type="button" onclick="openPlanRecipeModal('${safeId}', ${m}, ${activeModalRecipe.portionChanged ? 'true' : 'false'})" class="px-2.5 h-9 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold">📅 Einplanen</button>
           `}
+          ${r.isCustom ? `<button type="button" onclick="closeModal(); editCustomRecipe('${safeId}');" title="Rezept bearbeiten" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✏️</button>` : ''}
           <button type="button" onclick="toggleFavorite('${safeId}'); renderRecipeModalContent(true);" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">${isFav ? '❤️' : '🤍'}</button>
           <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
         </div>
@@ -1645,11 +1770,23 @@ function renderRecipeModalContent(preserveScroll) {
         <div class="space-y-1.5">
           ${r.steps.map((step, i) => {
             const done = !!activeModalRecipe.checkedSteps[i];
+            const timers = extractStepTimers(step);
             return `
-              <button type="button" onclick="toggleModalStepCheck(${i})" class="w-full flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-left transition select-none ${done ? 'opacity-50 line-through' : ''}">
-                <span class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 ${done ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 dark:border-slate-600'}">${done ? '✓' : ''}</span>
-                <span class="text-xs sm:text-sm leading-relaxed"><strong>${i + 1}.</strong> ${escHtml(step)}</span>
-              </button>
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 space-y-2 transition ${done ? 'opacity-50' : ''}">
+                <button type="button" onclick="toggleModalStepCheck(${i})" class="w-full flex items-start gap-2.5 text-left select-none ${done ? 'line-through' : ''}">
+                  <span class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 ${done ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 dark:border-slate-600'}">${done ? '✓' : ''}</span>
+                  <span class="text-xs sm:text-sm leading-relaxed"><strong>${i + 1}.</strong> ${escHtml(step)}</span>
+                </button>
+                ${timers.length ? `
+                  <div class="flex flex-wrap gap-1.5 pl-6">
+                    ${timers.map(t => `
+                      <button type="button" onclick="event.stopPropagation(); startRecipeTimer(${t.seconds}, '${escJsAttr(t.label)}');" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 text-[11px] font-extrabold shadow-sm active:scale-95 transition">
+                        ⏱️ ${escHtml(t.label)} starten
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
             `;
           }).join('')}
         </div>
@@ -1659,6 +1796,7 @@ function renderRecipeModalContent(preserveScroll) {
 }
 
 function openRecipeModal(recipeId, multiplier, isDoublePrep) {
+  clearRecipeTimer(true);
   activeModalRecipe = {
     id: recipeId,
     multiplier: Math.max(0.25, Number(multiplier) || 1),
