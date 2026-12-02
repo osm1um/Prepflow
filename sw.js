@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'prepflow-cache-v2.6.1';
+const CACHE_NAME = 'prepflow-cache-v2.6.2';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -93,9 +93,15 @@ function handleNetworkFirstWithCacheFallback(req, fallbackToIndex) {
     });
 }
 
-function handleCacheFirstWithRevalidate(event, req, fallbackToIndex) {
+function handleStrictCacheFirst(req, fallbackToIndex) {
   return caches.match(req).then((cached) => {
-    const networkFetch = fetch(req)
+    // Strikt Cache-First ohne stilles Hintergrund-Überschreiben:
+    // Verhindert Mixed-Version-Crashes; Updates laufen ausschließlich atomar über neuen CACHE_NAME + SKIP_WAITING.
+    if (cached) {
+      return cached;
+    }
+
+    return fetch(req)
       .then((networkRes) => {
         if (isCacheableResponse(networkRes)) {
           const resClone = networkRes.clone();
@@ -105,26 +111,16 @@ function handleCacheFirstWithRevalidate(event, req, fallbackToIndex) {
         }
         return networkRes;
       })
-      .catch(() => null);
-
-    if (cached) {
-      if (event && typeof event.waitUntil === 'function') {
-        event.waitUntil(networkFetch);
-      }
-      return cached;
-    }
-
-    return networkFetch.then((networkRes) => {
-      if (networkRes) return networkRes;
-      if (fallbackToIndex && req.mode === 'navigate') {
-        return caches.match('./index.html');
-      }
-      return new Response('Offline – Ressource nicht im Cache.', {
-        status: 503,
-        statusText: 'Service Unavailable',
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      .catch(() => {
+        if (fallbackToIndex && req.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
+        return new Response('Offline – Ressource nicht im Cache.', {
+          status: 503,
+          statusText: 'Service Unavailable',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
       });
-    });
   });
 }
 
@@ -139,13 +135,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Eigene Origin: recipes.json & explizite no-cache Requests Network-First, App-Shell Cache-First + stilles Update
+  // Eigene Origin: recipes.json & explizite no-cache Requests Network-First, App-Shell strikt atomar Cache-First
   if (url.origin === self.location.origin) {
     const isRecipesJson = url.pathname.endsWith('/recipes.json') || url.pathname === '/recipes.json';
     if (isRecipesJson || req.cache === 'no-cache') {
       event.respondWith(handleNetworkFirstWithCacheFallback(req, !isRecipesJson));
       return;
     }
-    event.respondWith(handleCacheFirstWithRevalidate(event, req, true));
+    event.respondWith(handleStrictCacheFirst(req, true));
   }
 });

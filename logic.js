@@ -18,6 +18,10 @@ function escHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function hasOwn(obj, key) {
+  return !!(obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key));
+}
+
 function sanitizeApiKey(raw) {
   return String(raw == null ? '' : raw).replace(/[^\x21-\x7E]/g, '').trim();
 }
@@ -411,11 +415,8 @@ function sanitizeState(parsed) {
     saveDedicatedCustomRecipes(parsed.customRecipes);
   }
 
-  const stateKey = sanitizeApiKey(parsed.apiKey);
-  parsed.apiKey = dedicatedKey || stateKey;
-  if (parsed.apiKey && !dedicatedKey) {
-    saveDedicatedApiKey(parsed.apiKey);
-  }
+  // Fremden apiKey aus importierten Backups strikt ignorieren – nur lokalen Key behalten
+  parsed.apiKey = dedicatedKey;
 
   const pool = getAllRecipes(parsed.customRecipes, externalRecipesList);
   const validSlotIds = new Set(MEAL_SLOT_DEFS.map(s => s.id));
@@ -443,8 +444,9 @@ function sanitizeState(parsed) {
     } else {
       DAYS.forEach(d => {
         if (Array.isArray(p.weekPlan[d.key])) {
+          p.weekPlan[d.key] = p.weekPlan[d.key].filter(m => m && typeof m === 'object' && !Array.isArray(m));
           p.weekPlan[d.key].forEach((m, i) => {
-            if (!m.slotId) {
+            if (!m.slotId || typeof m.slotId !== 'string') {
               const slotDef = getActiveSlotDefs(p)[i];
               m.slotId = slotDef ? slotDef.id : ('slot_' + i);
             }
@@ -456,12 +458,12 @@ function sanitizeState(parsed) {
         }
       });
     }
-    if (!Array.isArray(p.favorites)) p.favorites = [];
-    if (!Array.isArray(p.blacklistedRecipes)) p.blacklistedRecipes = [];
-    if (!Array.isArray(p.allergies)) p.allergies = [];
-    if (!Array.isArray(p.blacklistIngredients)) p.blacklistIngredients = [];
-    if (!Array.isArray(p.cuisines)) p.cuisines = ['Asiatisch', 'Mediterran', 'Bowls'];
-    if (!Array.isArray(p.equipment)) p.equipment = ['Herd', 'Ofen'];
+    p.favorites = Array.isArray(p.favorites) ? p.favorites.filter(x => typeof x === 'string' && x.trim().length > 0) : [];
+    p.blacklistedRecipes = Array.isArray(p.blacklistedRecipes) ? p.blacklistedRecipes.filter(x => typeof x === 'string' && x.trim().length > 0) : [];
+    p.allergies = Array.isArray(p.allergies) ? p.allergies.filter(x => typeof x === 'string' && x.trim().length > 0) : [];
+    p.blacklistIngredients = Array.isArray(p.blacklistIngredients) ? p.blacklistIngredients.filter(x => typeof x === 'string' && x.trim().length > 0) : [];
+    p.cuisines = Array.isArray(p.cuisines) ? p.cuisines.filter(x => typeof x === 'string' && x.trim().length > 0) : ['Asiatisch', 'Mediterran', 'Bowls'];
+    p.equipment = Array.isArray(p.equipment) ? p.equipment.filter(x => typeof x === 'string' && x.trim().length > 0) : ['Herd', 'Ofen'];
     if (!p.checkedShopping || typeof p.checkedShopping !== 'object') p.checkedShopping = {};
     if (!p.shopSyncMeta || typeof p.shopSyncMeta !== 'object') p.shopSyncMeta = {};
     if (!p.shopForceBuy || typeof p.shopForceBuy !== 'object') p.shopForceBuy = {};
@@ -471,7 +473,9 @@ function sanitizeState(parsed) {
     Object.keys(p.shopSyncMeta).forEach(k => {
       if (k.includes('||')) delete p.shopSyncMeta[k];
     });
-    if (!Array.isArray(p.customShoppingItems)) p.customShoppingItems = [];
+    p.customShoppingItems = Array.isArray(p.customShoppingItems)
+      ? p.customShoppingItems.filter(c => c && typeof c === 'object' && !Array.isArray(c) && typeof c.name === 'string' && c.name.trim().length > 0)
+      : [];
     if (!p.supermarket) p.supermarket = 'REWE';
     if (!p.budget) p.budget = 'normal';
     if (!['normal', 'student', 'schwaben'].includes(p.budgetMode)) {
@@ -490,7 +494,7 @@ function sanitizeState(parsed) {
     parsed.activeProfileId = validProfiles[0].id;
   }
   if (typeof parsed.shopHideChecked !== 'boolean') parsed.shopHideChecked = false;
-  if (!SHOP_RANGES[parsed.shopRange]) parsed.shopRange = 'all';
+  if (!hasOwn(SHOP_RANGES, parsed.shopRange)) parsed.shopRange = 'all';
   if (typeof parsed.devModeUnlocked !== 'boolean') parsed.devModeUnlocked = false;
   if (!['fast', 'quality'].includes(parsed.aiSpeedMode)) parsed.aiSpeedMode = 'fast';
   if (!['strict', 'prefer', 'any'].includes(parsed.aiPantryMode)) parsed.aiPantryMode = 'prefer';
@@ -505,8 +509,9 @@ function sanitizeState(parsed) {
     parsed.pantry = isCleanStart ? [] : DEFAULT_PANTRY.map(p => ({ ...p, updatedAt: Date.now() }));
   } else {
     const migNow = Date.now();
+    parsed.pantry = parsed.pantry.filter(item => item && typeof item === 'object' && !Array.isArray(item) && typeof item.name === 'string' && item.name.trim().length > 0);
     parsed.pantry.forEach(item => {
-      if (item && typeof item === 'object' && (!isFinite(Number(item.updatedAt)) || Number(item.updatedAt) <= 0)) {
+      if (!isFinite(Number(item.updatedAt)) || Number(item.updatedAt) <= 0) {
         item.updatedAt = migNow;
       }
     });
@@ -551,13 +556,20 @@ function hasExistingUserState() {
 
 function loadState() {
   externalRecipesList = loadCachedExternalRecipes();
+  let raw = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
     return sanitizeState(parsed);
   } catch (e) {
-    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    try {
+      if (raw) localStorage.setItem('prepflow_state_corrupted', raw);
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (_) {}
+    if (typeof window !== 'undefined') {
+      window.__pfCorruptedBackupRecovered = true;
+    }
     return createDefaultState();
   }
 }
@@ -774,8 +786,15 @@ function getAllRecipes(customOverride, externalOverride) {
 }
 
 function getRecipeById(id, poolOverride) {
+  if (!id || typeof id !== 'string') return null;
   const list = poolOverride || getAllRecipes();
-  return list.find(r => r.id === id) || null;
+  const direct = list.find(r => r && r.id === id);
+  if (direct) return direct;
+  if (hasOwn(FALLBACK_TO_EXTERNAL_ID_MAP, id)) {
+    const mappedId = FALLBACK_TO_EXTERNAL_ID_MAP[id];
+    return list.find(r => r && r.id === mappedId) || null;
+  }
+  return null;
 }
 
 function migrateFallbackIdsInProfile(profile, pool) {
@@ -784,7 +803,7 @@ function migrateFallbackIdsInProfile(profile, pool) {
   let changed = false;
 
   const mapId = (id) => {
-    const mapped = FALLBACK_TO_EXTERNAL_ID_MAP[id];
+    const mapped = hasOwn(FALLBACK_TO_EXTERNAL_ID_MAP, id) ? FALLBACK_TO_EXTERNAL_ID_MAP[id] : null;
     return (mapped && poolIds.has(mapped)) ? mapped : id;
   };
 
@@ -1097,6 +1116,8 @@ function getNormalizedSlotsForProfile(profile) {
 function isLiquidIngredient(ingredientName) {
   const low = String(ingredientName || '').trim().toLowerCase();
   if (!low) return false;
+  const dryExclusions = ['pulver', 'granulat', 'flocken', 'trocken', 'würfel', 'gewürz'];
+  if (dryExclusions.some(ex => low.includes(ex))) return false;
   const kws = Array.isArray(LIQUID_INGREDIENT_KEYWORDS) ? LIQUID_INGREDIENT_KEYWORDS : [];
   return kws.some(kw => low.includes(kw));
 }
@@ -1187,8 +1208,8 @@ function formatAmountWithUnit(amount, unit, isShopping, unitModeOverride, ingred
 }
 
 function findPackHintEntry(name) {
-  if (!name) return null;
-  if (PACK_HINTS[name]) return PACK_HINTS[name];
+  if (!name || typeof name !== 'string') return null;
+  if (hasOwn(PACK_HINTS, name)) return PACK_HINTS[name];
   const targetBase = getShoppingBaseName(name);
   if (!targetBase) return null;
   const keys = Object.keys(PACK_HINTS);
@@ -1529,6 +1550,7 @@ function setMealPortionOnProfile(profile, dayKey, mealIdx, multiplier, lockMeal,
 
   rebalanceDayPortionsForProfile(profile, dayKey, pool);
   syncMealPrepAfterDayChange(profile, dayKey);
+  pruneOrphanedShoppingChecks(profile, undefined, pool);
   return { ok: true, multiplier: meal.multiplier, isLocked: meal.isLocked };
 }
 
@@ -1900,6 +1922,7 @@ function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride,
 
   rebalanceDayPortionsForProfile(profile, dayKey, pool);
   syncMealPrepAfterDayChange(profile, dayKey);
+  pruneOrphanedShoppingChecks(profile, undefined, pool);
   return {
     ok: true,
     recipe: rec,
@@ -1981,6 +2004,7 @@ function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
     swapMealOnProfile(profile, nextDayKey, nextSlotIdx, poolOverride, false);
   }
   syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
+  pruneOrphanedShoppingChecks(profile, undefined, poolOverride);
   return { ok: true, active: turningOn, nextDayLabel: DAYS[dayIdx + 1].label };
 }
 
@@ -2101,11 +2125,12 @@ function findPantryMatch(ingName, pantryList) {
       continue;
     }
 
-    // Mehrwort-Vergleich (nur wenn beide >= 2 relevante Tokens haben, damit Tofu ≠ Räuchertofu bleibt)
-    if (pTokens.length >= 2 && ingTokens.length >= 2) {
+    // Mehrwort-Vergleich: strikte Token-Anzahl-Gleichheit nach Entfernen der Füllwörter
+    // (damit "Rote Linsen" nicht auf "Rote-Linsen-Pasta" matcht, "Bio Rote Linsen" ↔ "Rote Linsen" aber schon)
+    if (pTokens.length >= 2 && ingTokens.length >= 2 && pTokens.length === ingTokens.length) {
       const allPInIng = pTokens.every(pt => ingTokens.some(it => tokensMatchSingularPlural(pt, it)));
       const allIngInP = ingTokens.every(it => pTokens.some(pt => tokensMatchSingularPlural(it, pt)));
-      if (allPInIng || allIngInP) return p;
+      if (allPInIng && allIngInP) return p;
     }
   }
   return null;
@@ -2256,7 +2281,7 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
 
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
   const pool = poolOverride || getAllRecipes();
-  const allowedDayKeys = (SHOP_RANGES[rangeKey] || SHOP_RANGES.all).days;
+  const allowedDayKeys = (hasOwn(SHOP_RANGES, rangeKey) ? SHOP_RANGES[rangeKey] : SHOP_RANGES.all).days;
   const checkedMap = (profile && profile.checkedShopping) || {};
   const forceBuyMap = (profile && profile.shopForceBuy) || {};
   const totalsMap = new Map();
@@ -2661,7 +2686,7 @@ function initPWA() {
   } catch (e) {}
 }
 
-function activateWaitingServiceWorker(worker) {
+function activateWaitingServiceWorker(worker, onTimeout) {
   if (!worker) return;
   swUserTriggeredUpdate = true;
   try {
@@ -2669,10 +2694,13 @@ function activateWaitingServiceWorker(worker) {
   } catch (e) {}
   setTimeout(() => {
     if (!swReloading) {
-      swReloading = true;
-      window.location.reload();
+      swUserTriggeredUpdate = false;
+      if (typeof showToast === 'function') {
+        showToast('⏳ Update lädt noch im Hintergrund – bitte App gleich kurz neu öffnen.', 'info', 5000);
+      }
+      if (typeof onTimeout === 'function') onTimeout();
     }
-  }, 3000);
+  }, 15000);
 }
 
 async function checkForAppUpdate(btnEl) {
@@ -2684,7 +2712,13 @@ async function checkForAppUpdate(btnEl) {
   }
 
   const origText = btnEl ? btnEl.textContent : '';
-  let willReload = false;
+  const restoreBtn = () => {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = origText || '🔄 Nach Update suchen';
+    }
+  };
+  let waitingForControllerChange = false;
 
   if (btnEl) {
     btnEl.disabled = true;
@@ -2699,31 +2733,42 @@ async function checkForAppUpdate(btnEl) {
       await reg.update();
 
       if (reg.waiting) {
-        willReload = true;
+        waitingForControllerChange = true;
         if (typeof showToast === 'function') {
           showToast('🔄 Neues Update wird aktiviert...', 'info', 3500);
         }
-        activateWaitingServiceWorker(reg.waiting);
+        activateWaitingServiceWorker(reg.waiting, restoreBtn);
         return;
       }
 
       if (reg.installing) {
-        willReload = true;
+        waitingForControllerChange = true;
         const installingWorker = reg.installing;
+        let activated = false;
         if (typeof showToast === 'function') {
           showToast('🔄 Neues Update wird geladen...', 'info', 3500);
         }
+        const fallbackTimer = setTimeout(() => {
+          if (!swReloading && !activated) {
+            swUserTriggeredUpdate = false;
+            if (typeof showToast === 'function') {
+              showToast('⏳ Update lädt noch im Hintergrund – bitte App gleich kurz neu öffnen.', 'info', 5000);
+            }
+            restoreBtn();
+          }
+        }, 15000);
+
         installingWorker.addEventListener('statechange', () => {
-          if (installingWorker.state === 'installed') {
-            activateWaitingServiceWorker(reg.waiting || installingWorker);
+          if (installingWorker.state === 'installed' && !activated) {
+            activated = true;
+            clearTimeout(fallbackTimer);
+            activateWaitingServiceWorker(reg.waiting || installingWorker, restoreBtn);
+          } else if (installingWorker.state === 'redundant' && !activated) {
+            activated = true;
+            clearTimeout(fallbackTimer);
+            restoreBtn();
           }
         });
-        setTimeout(() => {
-          if (!swReloading) {
-            swReloading = true;
-            window.location.reload();
-          }
-        }, 4500);
         return;
       }
 
@@ -2742,9 +2787,8 @@ async function checkForAppUpdate(btnEl) {
       showToast('⚠️ Update-Prüfung fehlgeschlagen – bitte später erneut versuchen.', 'error');
     }
   } finally {
-    if (!willReload && btnEl) {
-      btnEl.disabled = false;
-      btnEl.textContent = origText || '🔄 Nach Update suchen';
+    if (!waitingForControllerChange) {
+      restoreBtn();
     }
   }
 }
@@ -3305,6 +3349,53 @@ function runFullIntegrationTests() {
   s8.assert(!findPantryMatch('Aubergine', prunePantry), 'pruneOrphanedShoppingChecks hat neu angelegte Aubergine nicht aus Vorrat gerollt');
   s8.assert(!pruneProf.checkedShopping['ing_aubergine'], 'pruneOrphanedShoppingChecks hat verwaisten Key nicht gelöscht');
   s8.finish('XSS-Sanitizing, erweiterter Gluten-Schutz & Vorrats-Rollback bei Rezept-Tausch bestanden.');
+
+  /* --- SUITE 9: v2.6.2 Stabilität & Datenintegrität --- */
+  const s9 = createSuite('9. v2.6.2 Stabilität & Datenintegrität');
+  s9.assert(
+    findPantryMatch('Rote-Linsen-Pasta', [{ name: 'Rote Linsen', status: 'have' }]) === null,
+    'False Positive: Rote Linsen matcht auf Rote-Linsen-Pasta'
+  );
+  s9.assert(
+    findPantryMatch('Bio Rote Linsen', [{ name: 'Rote Linsen', status: 'have' }]) !== null,
+    'Füllwort-Match "Bio Rote Linsen" ↔ "Rote Linsen" fehlgeschlagen'
+  );
+  s9.assert(
+    isLiquidIngredient('Gemüsebrühe-Pulver') === false,
+    'Gemüsebrühe-Pulver wurde fälschlicherweise als Flüssigkeit (ml) erkannt'
+  );
+  s9.assert(
+    normalizeUnitAndAmount(1, 'TL', 'Gemüsebrühe-Pulver').unit === 'g',
+    '1 TL Gemüsebrühe-Pulver wurde nicht in g umgerechnet'
+  );
+
+  const localKeyBefore = loadDedicatedApiKey();
+  const protoBackup = {
+    activeProfileId: 'p_proto',
+    shopRange: 'constructor',
+    apiKey: 'AIzaForeignKeyShouldBeIgnored12345',
+    pantry: [null, 'broken', { name: '' }, { id: 'p_ok', name: 'Haferflocken', dept: 'Trockenware & Konserven', status: 'full' }],
+    profiles: [{
+      id: 'p_proto',
+      name: 'Proto-Test',
+      kcalTarget: 2200,
+      favorites: ['r01', null, 42],
+      customShoppingItems: [null, { id: 'c1', name: 'Hafermilch' }],
+      weekPlan: {
+        mon: [null, 'bad', { slotId: 'dinner', slotLabel: 'Abend', category: 'main', share: 1, recipeId: livePool[0].id, multiplier: 1 }]
+      }
+    }]
+  };
+  const protoSan = sanitizeState(protoBackup);
+  s9.assert(protoSan.shopRange === 'all', 'sanitizeState überlebte shopRange: "constructor" nicht (' + protoSan.shopRange + ')');
+  s9.assert(protoSan.pantry.length === 1 && protoSan.pantry[0].name === 'Haferflocken', 'sanitizeState filterte kaputte Pantry-Einträge nicht sauber');
+  s9.assert(protoSan.profiles[0].weekPlan.mon.length === 1, 'sanitizeState filterte null/Primitive in weekPlan nicht');
+  s9.assert(protoSan.apiKey === localKeyBefore, 'sanitizeState übernahm fremden apiKey aus Backup');
+
+  const extPoolMock = [{ id: 'r01', name: 'Externes Overnight-Oats', kcal: 700, protein: 35, carbs: 80, fat: 20, ingredients: [], steps: [] }];
+  const fbResolved = getRecipeById('fb01', extPoolMock);
+  s9.assert(!!fbResolved && fbResolved.id === 'r01', 'getRecipeById("fb01", externalPool) löste nicht auf r01 auf');
+  s9.finish('Mehrwort-Matching, Pulver-Erkennung, Prototype-/Backup-Schutz & Fallback-ID-Mapping bestanden.');
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));
   const allPassed = passedAssertions === totalAssertions;

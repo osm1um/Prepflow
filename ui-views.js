@@ -337,7 +337,7 @@ function renderPlannerTab(profile, skipAnim) {
         <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
           ${DAYS.map(d => {
             const mode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
-            const tm = TIME_MODES[mode] || TIME_MODES.normal;
+            const tm = hasOwn(TIME_MODES, mode) ? TIME_MODES[mode] : TIME_MODES.normal;
             const active = !appState.showAllDays && dayKey === d.key;
             const isToday = d.key === todayKey;
             return `
@@ -378,7 +378,7 @@ function renderSingleDayView(profile, dayKey, dayMacros, targets, pct, allowedCo
   const dayObj = DAYS.find(d => d.key === dayKey) || DAYS[0];
   const isToday = dayKey === getTodayDayKey();
   const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
-  const tm = TIME_MODES[mode] || TIME_MODES.normal;
+  const tm = hasOwn(TIME_MODES, mode) ? TIME_MODES[mode] : TIME_MODES.normal;
   const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
   const fitnessOn = isFitnessModeEnabled(profile);
   const fmtNum = (n) => Number(n || 0).toLocaleString('de-DE');
@@ -538,7 +538,7 @@ function renderAllDaysView(profile) {
     <div class="space-y-3">
       ${DAYS.map(d => {
         const mode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
-        const tm = TIME_MODES[mode] || TIME_MODES.normal;
+        const tm = hasOwn(TIME_MODES, mode) ? TIME_MODES[mode] : TIME_MODES.normal;
         const meals = (profile.weekPlan && profile.weekPlan[d.key]) || [];
         const macros = getDayMacros(profile, d.key);
         return `
@@ -858,6 +858,7 @@ function toggleMealOut(dayKey, mealIdx) {
   }
   rebalanceDayPortionsForProfile(profile, dayKey);
   syncMealPrepAfterDayChange(profile, dayKey);
+  pruneOrphanedShoppingChecks(profile);
   saveState();
   renderApp(true);
   if (meal.isOut) {
@@ -1022,7 +1023,7 @@ function unblockRecipe(recipeId) {
  * 10. TAB 2: EINKAUFSLISTE (ZEITRAUM-SWITCHER, SOFORT-SYNC, IM-WAGEN-SCHUTZ)
  *************************************************************************/
 function setShopRange(rangeKey) {
-  if (!SHOP_RANGES[rangeKey]) return;
+  if (!hasOwn(SHOP_RANGES, rangeKey)) return;
   appState.shopRange = rangeKey;
   saveState();
   renderApp(true);
@@ -1095,7 +1096,7 @@ function renderShoppingTab(profile, shopData, skipAnim) {
       ${total === 0 ? `
         <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
           <div class="text-3xl">🎉</div>
-          <div class="text-sm font-extrabold">Nichts einzukaufen (${escHtml((SHOP_RANGES[activeRange] || SHOP_RANGES.all).label)})!</div>
+          <div class="text-sm font-extrabold">Nichts einzukaufen (${escHtml((hasOwn(SHOP_RANGES, activeRange) ? SHOP_RANGES[activeRange] : SHOP_RANGES.all).label)})!</div>
           <p class="text-xs text-slate-500">Alle Mahlzeiten in diesem Zeitraum sind "Auswärts" oder bereits im Vorrat.</p>
         </div>
       ` : `
@@ -1280,7 +1281,7 @@ function copyShoppingListWhatsApp() {
   if (!profile) return;
   const shopData = buildShoppingList(profile);
   const checkedMap = profile.checkedShopping || {};
-  const rangeLabel = (SHOP_RANGES[appState.shopRange || 'all'] || SHOP_RANGES.all).label;
+  const rangeLabel = (hasOwn(SHOP_RANGES, appState.shopRange) ? SHOP_RANGES[appState.shopRange] : SHOP_RANGES.all).label;
   const lines = ['🛒 *Einkaufsliste (' + profile.supermarket + ' • ' + rangeLabel + ')*', ''];
   let count = 0;
   DEPARTMENTS.forEach(dept => {
@@ -2063,6 +2064,7 @@ function deleteCustomRecipe(id) {
   if (editingRecipeId === id) editingRecipeId = null;
   appState.customRecipes = appState.customRecipes.filter(r => r.id !== id);
   repairAllProfilePlans(false);
+  (appState.profiles || []).forEach(p => pruneOrphanedShoppingChecks(p));
   saveState();
   renderApp(true);
   showToast('Eigenes Rezept gelöscht & Plan aktualisiert.', 'info');
@@ -2123,6 +2125,7 @@ function toggleProfileSlot(slotId) {
   profile.activeSlots = MEAL_SLOT_DEFS.map(s => s.id).filter(id => active.includes(id));
   profile.mealsCount = profile.activeSlots.length;
   profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+  pruneOrphanedShoppingChecks(profile);
   appState.welcomeBannerDismissed = true;
   saveState();
   renderApp(true);
@@ -2133,6 +2136,7 @@ function toggleMensaDeduction() {
   if (!profile) return;
   profile.mensaDeductionEnabled = !(profile.mensaDeductionEnabled !== false);
   profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+  pruneOrphanedShoppingChecks(profile);
   saveState();
   renderApp(true);
 }
@@ -2154,6 +2158,7 @@ function setProfileFitnessMode(enabled) {
       });
     });
   }
+  pruneOrphanedShoppingChecks(profile);
   appState.welcomeBannerDismissed = true;
   saveState();
   renderApp(true);
@@ -2187,6 +2192,7 @@ function setProfileBudgetMode(mode) {
   profile.budgetMode = nextMode;
   profile.budget = nextMode === 'normal' ? 'normal' : 'sparsam';
   profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+  pruneOrphanedShoppingChecks(profile);
   appState.welcomeBannerDismissed = true;
   saveState();
   renderApp(true);
@@ -2214,6 +2220,7 @@ function updateProfileField(field, value, rebuildPlan) {
   }
   if (rebuildPlan) {
     profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+    pruneOrphanedShoppingChecks(profile);
   }
   appState.welcomeBannerDismissed = true;
   saveState();
@@ -2230,6 +2237,7 @@ function toggleProfileArrayItem(field, item, rebuildOnChange) {
 
   if (rebuildOnChange) {
     profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+    pruneOrphanedShoppingChecks(profile);
   }
   saveState();
   renderApp(true);
@@ -2240,6 +2248,7 @@ function updateBlacklistIngredients(raw) {
   if (!profile) return;
   profile.blacklistIngredients = String(raw || '').split(',').map(s => s.trim()).filter(Boolean);
   profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+  pruneOrphanedShoppingChecks(profile);
   saveState();
   renderApp(true);
   showToast('Blacklist gespeichert & Wochenplan angepasst.', 'info');
@@ -3207,6 +3216,10 @@ window.addEventListener('DOMContentLoaded', function() {
   try {
     initPWA();
     renderApp();
+    if (typeof window !== 'undefined' && window.__pfCorruptedBackupRecovered) {
+      window.__pfCorruptedBackupRecovered = false;
+      showToast('⚠️ Gespeicherte Daten waren beschädigt – Rohdaten unter "prepflow_state_corrupted" gesichert & App neu gestartet.', 'error', 6500);
+    }
     loadExternalRecipes();
   } catch (err) {
     showFatalError('Startfehler: ' + (err && err.message ? err.message : String(err)));
