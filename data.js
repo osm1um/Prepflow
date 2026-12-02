@@ -3,7 +3,7 @@
 /*************************************************************************
  * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v2.6.0';
+const APP_VERSION = 'PrepFlow v2.6.1';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';

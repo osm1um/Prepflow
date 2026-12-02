@@ -7,7 +7,7 @@ let scannedReceiptItems = [];
 let wakeLockSentinel = null;
 let activeAIContext = null; // 'chef' | 'receipt' | null
 let activeAIRequestId = 0;
-let recipeTimerState = { intervalId: null, totalSec: 0, remainingSec: 0, running: false, label: '' };
+let recipeTimerState = { intervalId: null, totalSec: 0, remainingSec: 0, endTime: 0, running: false, label: '' };
 let loadingOverlayTimer = null;
 let loadingOverlaySecondsTimer = null;
 let lastLoadingQuoteIdx = -1;
@@ -173,10 +173,11 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-function triggerHaptic(ms) {
+function triggerHaptic(pattern) {
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(ms || 10);
+      if (pattern === 'success') navigator.vibrate([120, 60, 120]);
+      else navigator.vibrate(pattern || 10);
     }
   } catch (e) {}
 }
@@ -663,8 +664,6 @@ function renderPlanRecipeModalContent() {
         </div>
         <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
       </div>
-
-      <div id="recipe-timer-bar-host">${buildRecipeTimerBarHtml()}</div>
 
       ${allergenConflicts.length ? `
         <div class="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-200 text-xs font-bold leading-relaxed">
@@ -1477,6 +1476,29 @@ function openModal(html, preserveScroll) {
   panel.scrollTop = preserveScroll ? prevScrollTop : 0;
 }
 
+function playRecipeTimerBeep() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    [0, 0.22].forEach((offset, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(idx === 0 ? 784 : 1046.5, now + offset);
+      gain.gain.setValueAtTime(0.001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.2);
+    });
+    setTimeout(() => { try { ctx.close(); } catch (e) {} }, 700);
+  } catch (e) {}
+}
+
 function clearRecipeTimer(skipDomUpdate) {
   if (recipeTimerState.intervalId) {
     clearInterval(recipeTimerState.intervalId);
@@ -1484,9 +1506,14 @@ function clearRecipeTimer(skipDomUpdate) {
   }
   recipeTimerState.totalSec = 0;
   recipeTimerState.remainingSec = 0;
+  recipeTimerState.endTime = 0;
   recipeTimerState.running = false;
   recipeTimerState.label = '';
   if (!skipDomUpdate) updateRecipeTimerBarDOM();
+}
+
+function stopRecipeTimer() {
+  clearRecipeTimer(false);
 }
 
 function formatTimerMMSS(sec) {
@@ -1498,19 +1525,28 @@ function formatTimerMMSS(sec) {
 
 function extractStepTimers(stepText) {
   const txt = String(stepText || '');
+  const low = txt.toLowerCase();
+
+  // Keine reinen Optik-/Pfannen-Schritte, sofern kein echtes Garen/Backen stattfindet
+  const visualOnlyWords = ['glasig', 'andünsten', 'mitrösten', 'anrösten', 'schwenken', 'abkühlen', 'ruhen lassen'];
+  const realCookWords = ['backen', 'ofen', 'airfryer', 'köcheln', 'kochen', 'garen', 'schmoren', 'quellen', 'ziehen lassen', 'einweichen', 'mikrowelle'];
+  const hasVisualOnly = visualOnlyWords.some(w => low.includes(w));
+  const hasRealCook = realCookWords.some(w => low.includes(w));
+  if (hasVisualOnly && !hasRealCook) return [];
+
   const found = [];
   const seenSec = new Set();
-  const re = /(\d+)\s*(?:[–-]\s*(\d+)\s*)?(min(?:uten|\.)?|sek(?:unden|\.)?)/gi;
+  // Nur Minuten-Angaben >= 5 Min (keine Sekunden, keine 1–4 Min, keine Stunden)
+  const re = /(\d+)\s*(?:[–-]\s*(\d+)\s*)?min(?:uten|\.)?(?![a-zäöüß])/gi;
   let m;
   while ((m = re.exec(txt)) !== null) {
     const val = parseInt(m[1], 10);
-    if (!isFinite(val) || val <= 0) continue;
-    const isSec = /^sek/i.test(m[3]);
-    const seconds = isSec ? val : (val * 60);
-    if (seconds < 5 || seconds > 180 * 60 || seenSec.has(seconds)) continue;
+    if (!isFinite(val) || val < 5 || val > 180) continue;
+    const seconds = val * 60;
+    if (seenSec.has(seconds)) continue;
     seenSec.add(seconds);
-    const shortLabel = isSec ? (val + ' Sek') : (val + ' Min');
-    found.push({ seconds, label: shortLabel });
+    found.push({ seconds, label: val + ' Min' });
+    if (found.length >= 2) break;
   }
   return found;
 }
@@ -1519,68 +1555,116 @@ function buildRecipeTimerBarHtml() {
   if (!recipeTimerState.totalSec) return '';
   const finished = recipeTimerState.remainingSec <= 0;
   return `
-    <div class="p-3 rounded-2xl border flex items-center justify-between gap-2 transition ${
+    <div class="p-3 rounded-2xl border space-y-2 transition ${
       finished
         ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-700'
         : 'bg-brand-50/90 dark:bg-brand-950/40 border-brand-200 dark:border-brand-800'
     }">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <span class="text-lg leading-none">${finished ? '⏰' : '⏱️'}</span>
-        <div class="min-w-0">
-          <div id="recipe-timer-clock" class="text-base font-extrabold tabular-nums leading-none ${finished ? 'text-emerald-700 dark:text-emerald-300' : 'text-brand-800 dark:text-brand-200'}">${formatTimerMMSS(recipeTimerState.remainingSec)}</div>
-          <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate mt-0.5">${finished ? 'Timer abgelaufen!' : ('Koch-Timer · ' + escHtml(recipeTimerState.label))}</div>
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-lg leading-none">${finished ? '⏰' : '⏱️'}</span>
+          <div class="min-w-0">
+            <div id="recipe-timer-clock" class="text-base font-extrabold tabular-nums leading-none ${finished ? 'text-emerald-700 dark:text-emerald-300' : 'text-brand-800 dark:text-brand-200'}">${formatTimerMMSS(recipeTimerState.remainingSec)}</div>
+            <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate mt-0.5">${finished ? 'Timer abgelaufen!' : ('Koch-Timer · ' + escHtml(recipeTimerState.label))}</div>
+          </div>
         </div>
-      </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-        ${!finished ? `
-          <button type="button" onclick="toggleRecipeTimerPause()" class="px-2.5 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-extrabold">${recipeTimerState.running ? '⏸️ Pause' : '▶️ Weiter'}</button>
-        ` : ''}
-        <button type="button" onclick="resetRecipeTimer()" title="Neu starten" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-extrabold">↺</button>
-        <button type="button" onclick="clearRecipeTimer()" title="Timer schließen" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-extrabold">✕</button>
+        <div class="flex items-center gap-1 shrink-0">
+          ${!finished ? `
+            <button type="button" onclick="adjustRecipeTimer(-60)" class="px-2 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-extrabold">−1m</button>
+            <button type="button" onclick="adjustRecipeTimer(60)" class="px-2 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-extrabold">+1m</button>
+            <button type="button" onclick="toggleRecipeTimerPause()" class="px-2.5 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-extrabold">${recipeTimerState.running ? '⏸️' : '▶️'}</button>
+          ` : ''}
+          <button type="button" onclick="resetRecipeTimer()" title="Neu starten" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-extrabold">↺</button>
+          <button type="button" onclick="stopRecipeTimer()" title="Timer schließen" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-extrabold">✕</button>
+        </div>
       </div>
     </div>
   `;
 }
 
 function updateRecipeTimerBarDOM() {
-  const host = document.getElementById('recipe-timer-bar-host');
+  const host = document.getElementById('recipe-timer-bar');
   if (!host) return;
+  if (!recipeTimerState.totalSec) {
+    host.classList.add('hidden');
+    host.innerHTML = '';
+    return;
+  }
+  host.classList.remove('hidden');
   host.innerHTML = buildRecipeTimerBarHtml();
 }
 
+function tickRecipeTimer() {
+  if (!recipeTimerState.running || !recipeTimerState.endTime) return;
+  const nextRem = Math.max(0, Math.ceil((recipeTimerState.endTime - Date.now()) / 1000));
+  if (nextRem === recipeTimerState.remainingSec && nextRem > 0) return;
+  recipeTimerState.remainingSec = nextRem;
+
+  if (recipeTimerState.remainingSec > 0) {
+    const clockEl = document.getElementById('recipe-timer-clock');
+    if (clockEl) clockEl.textContent = formatTimerMMSS(recipeTimerState.remainingSec);
+    return;
+  }
+
+  if (recipeTimerState.intervalId) {
+    clearInterval(recipeTimerState.intervalId);
+    recipeTimerState.intervalId = null;
+  }
+  recipeTimerState.running = false;
+  recipeTimerState.endTime = 0;
+  updateRecipeTimerBarDOM();
+  triggerHaptic('success');
+  playRecipeTimerBeep();
+  if (typeof showToast === 'function') {
+    showToast('⏰ Timer abgelaufen!', 'success', 5000);
+  }
+}
+
 function startRecipeTimer(seconds, label) {
-  const sec = Math.max(5, Math.min(180 * 60, parseInt(seconds, 10) || 60));
+  const sec = Math.max(60, Math.min(180 * 60, parseInt(seconds, 10) || 300));
   clearRecipeTimer(true);
   recipeTimerState.totalSec = sec;
   recipeTimerState.remainingSec = sec;
+  recipeTimerState.endTime = Date.now() + sec * 1000;
   recipeTimerState.running = true;
-  recipeTimerState.label = label || formatTimerMMSS(sec);
+  recipeTimerState.label = label || (Math.round(sec / 60) + ' Min');
   triggerHaptic(12);
   updateRecipeTimerBarDOM();
-  recipeTimerState.intervalId = setInterval(() => {
-    if (!recipeTimerState.running) return;
-    recipeTimerState.remainingSec = Math.max(0, recipeTimerState.remainingSec - 1);
-    const clockEl = document.getElementById('recipe-timer-clock');
-    if (clockEl && recipeTimerState.remainingSec > 0) {
-      clockEl.textContent = formatTimerMMSS(recipeTimerState.remainingSec);
-      return;
-    }
-    if (recipeTimerState.remainingSec <= 0) {
-      clearInterval(recipeTimerState.intervalId);
-      recipeTimerState.intervalId = null;
-      recipeTimerState.running = false;
-      updateRecipeTimerBarDOM();
-      triggerHaptic(200);
-      if (typeof showToast === 'function') {
-        showToast('⏰ Timer abgelaufen (' + recipeTimerState.label + ')!', 'success', 5000);
-      }
-    }
-  }, 1000);
+  recipeTimerState.intervalId = setInterval(tickRecipeTimer, 250);
 }
 
 function toggleRecipeTimerPause() {
   if (!recipeTimerState.totalSec || recipeTimerState.remainingSec <= 0) return;
-  recipeTimerState.running = !recipeTimerState.running;
+  if (recipeTimerState.running) {
+    recipeTimerState.remainingSec = Math.max(1, Math.ceil((recipeTimerState.endTime - Date.now()) / 1000));
+    recipeTimerState.endTime = 0;
+    recipeTimerState.running = false;
+    if (recipeTimerState.intervalId) {
+      clearInterval(recipeTimerState.intervalId);
+      recipeTimerState.intervalId = null;
+    }
+  } else {
+    recipeTimerState.endTime = Date.now() + recipeTimerState.remainingSec * 1000;
+    recipeTimerState.running = true;
+    if (!recipeTimerState.intervalId) {
+      recipeTimerState.intervalId = setInterval(tickRecipeTimer, 250);
+    }
+  }
+  triggerHaptic(8);
+  updateRecipeTimerBarDOM();
+}
+
+function adjustRecipeTimer(deltaSec) {
+  if (!recipeTimerState.totalSec || recipeTimerState.remainingSec <= 0) return;
+  const currentRem = recipeTimerState.running && recipeTimerState.endTime
+    ? Math.max(1, Math.ceil((recipeTimerState.endTime - Date.now()) / 1000))
+    : recipeTimerState.remainingSec;
+  const nextRem = Math.max(30, Math.min(180 * 60, currentRem + (parseInt(deltaSec, 10) || 0)));
+  recipeTimerState.remainingSec = nextRem;
+  if (nextRem > recipeTimerState.totalSec) recipeTimerState.totalSec = nextRem;
+  if (recipeTimerState.running) {
+    recipeTimerState.endTime = Date.now() + nextRem * 1000;
+  }
   triggerHaptic(8);
   updateRecipeTimerBarDOM();
 }
@@ -1697,6 +1781,8 @@ function renderRecipeModalContent(preserveScroll) {
         </div>
       </div>
 
+      <div id="recipe-timer-bar" class="${recipeTimerState.totalSec ? '' : 'hidden'}">${buildRecipeTimerBarHtml()}</div>
+
       ${allergenConflicts.length ? `
         <div class="px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 text-xs font-bold">
           ⚠️ Allergie-Warnung: Enthält laut Profil ausgeschlossene Allergene (${escHtml(allergenConflicts.join(', '))}).
@@ -1781,7 +1867,7 @@ function renderRecipeModalContent(preserveScroll) {
                   <div class="flex flex-wrap gap-1.5 pl-6">
                     ${timers.map(t => `
                       <button type="button" onclick="event.stopPropagation(); startRecipeTimer(${t.seconds}, '${escJsAttr(t.label)}');" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 text-[11px] font-extrabold shadow-sm active:scale-95 transition">
-                        ⏱️ ${escHtml(t.label)} starten
+                        ⏱️ ${escHtml(t.label)}
                       </button>
                     `).join('')}
                   </div>
