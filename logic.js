@@ -448,6 +448,7 @@ function sanitizeState(parsed) {
               const slotDef = getActiveSlotDefs(p)[i];
               m.slotId = slotDef ? slotDef.id : ('slot_' + i);
             }
+            m.multiplier = normalizeCustomMultiplier(m.multiplier);
             if (typeof m.isLocked !== 'boolean') m.isLocked = false;
             if (typeof m.isOut !== 'boolean') m.isOut = false;
             if (typeof m.eaten !== 'boolean') m.eaten = false;
@@ -524,6 +525,7 @@ function sanitizeState(parsed) {
     if (typeof parsed.booster.tipIndex !== 'number') parsed.booster.tipIndex = getDayOfYearIndex();
     if (!['supplements', 'funfact', 'tip'].includes(parsed.booster.mode)) parsed.booster.mode = 'supplements';
   }
+  parsed.lastIntegrationReport = null;
   if (!parsed.externalRecipesSource) parsed.externalRecipesSource = fallback.externalRecipesSource;
   return parsed;
 }
@@ -578,11 +580,21 @@ function saveState() {
 
 function resetAppToCleanState() {
   const keepTheme = appState && appState.theme ? appState.theme : undefined;
+  const keepKey = loadDedicatedApiKey() || sanitizeApiKey(appState && appState.apiKey);
+  const keepCustom = mergeCustomRecipeLists(
+    loadDedicatedCustomRecipes(),
+    Array.isArray(appState && appState.customRecipes) ? appState.customRecipes : []
+  );
+  const protectedKeys = new Set([
+    EXTERNAL_RECIPES_CACHE_KEY,
+    API_KEY_STORAGE_KEY,
+    CUSTOM_RECIPES_STORAGE_KEY
+  ]);
   try {
     const keysToRemove = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k !== EXTERNAL_RECIPES_CACHE_KEY && (k === STORAGE_KEY || k.indexOf('prepflow') === 0)) {
+      if (k && !protectedKeys.has(k) && (k === STORAGE_KEY || k.indexOf('prepflow') === 0)) {
         keysToRemove.push(k);
       }
     }
@@ -590,6 +602,8 @@ function resetAppToCleanState() {
   } catch (e) {}
   if (typeof clearGeminiModelCaches === 'function') clearGeminiModelCaches();
   appState = createCleanState(keepTheme);
+  if (keepKey) appState.apiKey = keepKey;
+  if (keepCustom.length) appState.customRecipes = keepCustom;
   saveState();
   return appState;
 }
@@ -841,6 +855,16 @@ function repairAllProfilePlans(rebuildFallbackOnly) {
   return changed;
 }
 
+function isUserCurrentlyInteractingWithUI() {
+  try {
+    const modal = document.getElementById('modal-backdrop');
+    if (modal && !modal.classList.contains('hidden')) return true;
+    const activeEl = document.activeElement;
+    if (activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName)) return true;
+  } catch (e) {}
+  return false;
+}
+
 async function loadExternalRecipes() {
   if (externalRecipesList.length > 0) {
     appState.externalRecipesSource = 'Offline-Cache (' + externalRecipesList.length + ' Rezepte geladen)';
@@ -848,14 +872,14 @@ async function loadExternalRecipes() {
   try {
     if (window.location.protocol === 'file:') {
       lastRecipesDiagnostic = 'Lokal geöffnet (file://): Browser blockiert fetch("./recipes.json") per CORS. Bitte über GitHub Pages/Webserver öffnen oder JSON manuell importieren.';
-      if (typeof renderApp === 'function') renderApp();
+      if (typeof renderApp === 'function' && !isUserCurrentlyInteractingWithUI()) renderApp();
       return;
     }
     const res = await fetch('./recipes.json', { cache: 'no-cache' });
     if (!res.ok) {
       const reason = res.status === 404 ? 'Datei nicht gefunden' : (res.statusText || 'Unbekannter HTTP-Fehler');
       lastRecipesDiagnostic = 'fetch("./recipes.json") fehlgeschlagen: HTTP ' + res.status + ' – ' + reason;
-      if (typeof renderApp === 'function') renderApp();
+      if (typeof renderApp === 'function' && !isUserCurrentlyInteractingWithUI()) renderApp();
       return;
     }
     const rawText = await res.text();
@@ -863,7 +887,7 @@ async function loadExternalRecipes() {
     if (!parsedRes.ok || !parsedRes.validRecipes.length) {
       const preview = rawText.slice(0, 90).replace(/\s+/g, ' ');
       lastRecipesDiagnostic = 'recipes.json geladen, aber Fehler beim Parsen: ' + (parsedRes.error || 'Keine gültigen Rezepte') + ' | Anfang: "' + preview + '"';
-      if (typeof renderApp === 'function') renderApp();
+      if (typeof renderApp === 'function' && !isUserCurrentlyInteractingWithUI()) renderApp();
       return;
     }
 
@@ -884,13 +908,13 @@ async function loadExternalRecipes() {
     appState.externalRecipesSource = 'recipes.json (' + externalRecipesList.length + ' Rezepte geladen)';
     repairAllProfilePlans(true);
     saveState();
-    if (typeof renderApp === 'function') renderApp();
+    if (typeof renderApp === 'function' && !isUserCurrentlyInteractingWithUI()) renderApp();
     if (hasChanged && typeof showToast === 'function') {
       showToast('📚 ' + externalRecipesList.length + ' Rezepte aktualisiert', 'success', 1800);
     }
   } catch (e) {
     lastRecipesDiagnostic = 'fetch("./recipes.json") Netzwerk-/Laufzeitfehler: ' + (e && e.message ? e.message : String(e));
-    if (typeof renderApp === 'function') renderApp();
+    if (typeof renderApp === 'function' && !isUserCurrentlyInteractingWithUI()) renderApp();
   }
 }
 
@@ -2389,8 +2413,26 @@ function pruneOrphanedShoppingChecks(profile, pantryOverride, poolOverride) {
   checkedKeys.forEach(k => {
     if (!validKeys.has(k)) {
       delete profile.checkedShopping[k];
+      const meta = (profile.shopSyncMeta && profile.shopSyncMeta[k]) ? profile.shopSyncMeta[k] : null;
       if (profile.shopSyncMeta && profile.shopSyncMeta[k]) {
         delete profile.shopSyncMeta[k];
+      }
+      if (meta && meta.pantryId) {
+        const stillReferenced = profile.shopSyncMeta
+          ? Object.values(profile.shopSyncMeta).some(m => m && m.pantryId === meta.pantryId)
+          : false;
+        if (!stillReferenced) {
+          if (meta.addedByShop) {
+            const idx = pantry.findIndex(p => p.id === meta.pantryId);
+            if (idx >= 0) pantry.splice(idx, 1);
+          } else {
+            const existing = pantry.find(p => p.id === meta.pantryId);
+            if (existing) {
+              if (meta.prevStatus) existing.status = meta.prevStatus;
+              if (meta.prevUpdatedAt) existing.updatedAt = meta.prevUpdatedAt;
+            }
+          }
+        }
       }
     }
   });
@@ -2580,19 +2622,36 @@ function initPWA() {
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
       const hadController = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if ((hadController || swUserTriggeredUpdate) && !swReloading) {
+        if (swUserTriggeredUpdate && !swReloading) {
           swReloading = true;
           window.location.reload();
         }
       });
 
-      navigator.serviceWorker.register('./sw.js').then(() => {
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
         pwaStatus.swRegistered = true;
+        if (reg && reg.waiting && hadController && typeof showToast === 'function') {
+          showToast('🔄 Neues Update bereit – unter Profil → System aktualisieren.', 'info', 4000);
+        }
       }).catch(() => {
         pwaStatus.swRegistered = false;
       });
     }
   } catch (e) {}
+}
+
+function activateWaitingServiceWorker(worker) {
+  if (!worker) return;
+  swUserTriggeredUpdate = true;
+  try {
+    worker.postMessage({ type: 'SKIP_WAITING' });
+  } catch (e) {}
+  setTimeout(() => {
+    if (!swReloading) {
+      swReloading = true;
+      window.location.reload();
+    }
+  }, 3000);
 }
 
 async function checkForAppUpdate(btnEl) {
@@ -2617,18 +2676,33 @@ async function checkForAppUpdate(btnEl) {
 
     if (reg) {
       await reg.update();
-      if (reg.installing || reg.waiting) {
-        swUserTriggeredUpdate = true;
+
+      if (reg.waiting) {
         willReload = true;
+        if (typeof showToast === 'function') {
+          showToast('🔄 Neues Update wird aktiviert...', 'info', 3500);
+        }
+        activateWaitingServiceWorker(reg.waiting);
+        return;
+      }
+
+      if (reg.installing) {
+        willReload = true;
+        const installingWorker = reg.installing;
         if (typeof showToast === 'function') {
           showToast('🔄 Neues Update wird geladen...', 'info', 3500);
         }
+        installingWorker.addEventListener('statechange', () => {
+          if (installingWorker.state === 'installed') {
+            activateWaitingServiceWorker(reg.waiting || installingWorker);
+          }
+        });
         setTimeout(() => {
           if (!swReloading) {
             swReloading = true;
             window.location.reload();
           }
-        }, 3000);
+        }, 4500);
         return;
       }
 
@@ -3141,6 +3215,75 @@ function runFullIntegrationTests() {
     appState.pantry = savedAppPantry;
   }
   s7.finish('Vorrats-Würfeln (strict + Fallback) & Gericht verschieben (🔒 + Einkaufsliste) bestanden.');
+
+  /* --- SUITE 8: Security, Reset & Edge-Cases --- */
+  const s8 = createSuite('8. Security, Reset & Edge-Cases');
+  const hostileBackup = {
+    activeProfileId: 'sec_1',
+    lastIntegrationReport: { allPassed: true, passed: '1<img src=x>', total: 1, durationMs: 1, suites: [] },
+    profiles: [{
+      id: 'sec_1',
+      name: 'Sec-Test',
+      kcalTarget: 2200,
+      weekPlan: {
+        mon: [{
+          slotId: 'dinner', slotLabel: 'Abend', category: 'main', share: 1,
+          recipeId: livePool[0].id, multiplier: '1); alert(1);//', isOut: false
+        }]
+      }
+    }],
+    pantry: []
+  };
+  const secSanitized = sanitizeState(hostileBackup);
+  s8.assert(secSanitized.lastIntegrationReport === null, 'sanitizeState hat lastIntegrationReport nicht verworfen');
+  s8.assert(secSanitized.profiles[0].weekPlan.mon[0].multiplier === 1, 'sanitizeState hat manipulierten multiplier nicht bereinigt (' + secSanitized.profiles[0].weekPlan.mon[0].multiplier + ')');
+
+  const glutenOnlyProf = { ...JSON.parse(JSON.stringify(baseProfile)), allergies: ['Gluten'] };
+  const maultaschenRec = { id: 'sec_g1', name: 'Pfanne', allergens: [], ingredients: [{ name: 'Vegane Maultaschen', amount: 250, unit: 'g' }] };
+  const spaetzleRec = { id: 'sec_g2', name: 'Käsespätzle', allergens: [], ingredients: [{ name: 'Spätzle', amount: 200, unit: 'g' }] };
+  const pankoRec = { id: 'sec_g3', name: 'Knusper-Tofu', allergens: [], ingredients: [{ name: 'Panko', amount: 40, unit: 'g' }] };
+  s8.assert(isRecipeAllowed(maultaschenRec, glutenOnlyProf) === false, 'Gluten-Filter blockt Maultaschen nicht');
+  s8.assert(isRecipeAllowed(spaetzleRec, glutenOnlyProf) === false, 'Gluten-Filter blockt Spätzle nicht');
+  s8.assert(isRecipeAllowed(pankoRec, glutenOnlyProf) === false, 'Gluten-Filter blockt Panko nicht');
+
+  const prunePool = [
+    {
+      id: 'qa_pr_1', name: 'Gericht A', category: 'main', diet: 'vegan',
+      timeBucket: 'normal', prepMinutes: 15, kcal: 700, protein: 30, carbs: 80, fat: 20,
+      ingredients: [
+        { name: 'Aubergine', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' },
+        { name: 'Rote Linsen', amount: 100, unit: 'g', dept: 'Trockenware & Konserven' }
+      ],
+      steps: ['Test']
+    },
+    {
+      id: 'qa_pr_2', name: 'Gericht B', category: 'main', diet: 'vegan',
+      timeBucket: 'normal', prepMinutes: 15, kcal: 700, protein: 30, carbs: 80, fat: 20,
+      ingredients: [{ name: 'Kartoffeln', amount: 300, unit: 'g', dept: 'Obst & Gemüse' }],
+      steps: ['Test']
+    }
+  ];
+  const pruneProf = {
+    ...JSON.parse(JSON.stringify(baseProfile)),
+    dayModes: { mon: 'normal', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' },
+    checkedShopping: {},
+    shopSyncMeta: {},
+    shopForceBuy: {},
+    customShoppingItems: [],
+    weekPlan: {
+      mon: [{ slotId: 'dinner', slotLabel: 'Abend', category: 'main', share: 1, recipeId: 'qa_pr_1', multiplier: 1, isOut: false }]
+    }
+  };
+  const prunePantry = [{ id: 'pr_p1', name: 'Rote Linsen', dept: 'Trockenware & Konserven', status: 'low', updatedAt: 1000 }];
+  toggleShopItem(pruneProf, 'ing_aubergine', prunePantry, prunePool, 'all');
+  toggleShopItem(pruneProf, 'ing_rote linsen', prunePantry, prunePool, 'all');
+  s8.assert(!!findPantryMatch('Aubergine', prunePantry) && prunePantry.find(p => p.id === 'pr_p1').status === 'full', 'Prune-Test Setup fehlgeschlagen');
+  // Gericht auf Gericht B tauschen -> Aubergine ist verwaist und muss aus Vorrat gerollt werden
+  pruneProf.weekPlan.mon[0].recipeId = 'qa_pr_2';
+  pruneOrphanedShoppingChecks(pruneProf, prunePantry, prunePool);
+  s8.assert(!findPantryMatch('Aubergine', prunePantry), 'pruneOrphanedShoppingChecks hat neu angelegte Aubergine nicht aus Vorrat gerollt');
+  s8.assert(!pruneProf.checkedShopping['ing_aubergine'], 'pruneOrphanedShoppingChecks hat verwaisten Key nicht gelöscht');
+  s8.finish('XSS-Sanitizing, erweiterter Gluten-Schutz & Vorrats-Rollback bei Rezept-Tausch bestanden.');
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));
   const allPassed = passedAssertions === totalAssertions;

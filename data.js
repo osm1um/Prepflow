@@ -3,7 +3,7 @@
 /*************************************************************************
  * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v2.4.2';
+const APP_VERSION = 'PrepFlow v2.4.3';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
@@ -60,7 +60,11 @@ const ALLERGEN_INGREDIENT_KEYWORDS = {
     'weizen', 'dinkel', 'roggen', 'gerste', 'hafer', 'vollkornpasta', 'pasta', 'nudel',
     'ramen', 'udon', 'orzo', 'kritharaki', 'couscous', 'bulgur', 'grieß', 'griess',
     'brot', 'toast', 'wrap', 'knäckebrot', 'knaeckebrot', 'gnocchi', 'seitan',
-    'sojasauce', 'teriyaki', 'müsli', 'muesli', 'granola', 'mehl'
+    'sojasauce', 'teriyaki', 'müsli', 'muesli', 'granola', 'mehl',
+    'spaghetti', 'penne', 'rigatoni', 'fusilli', 'spätzle', 'spaetzle', 'schupfnudeln',
+    'maultaschen', 'tortellini', 'gyoza', 'panko', 'semmelbrösel', 'semmelbroesel',
+    'baguette', 'brötchen', 'broetchen', 'brezel', 'fladenbrot', 'pizzateig',
+    'röstzwiebeln', 'roestzwiebeln', 'gochujang', 'butterkekse'
   ],
   'soja': [
     'soja', 'tofu', 'tempeh', 'edamame', 'miso', 'tamari', 'teriyaki'

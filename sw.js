@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'prepflow-cache-v2.4.2';
+const CACHE_NAME = 'prepflow-cache-v2.4.3';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -68,8 +68,13 @@ self.addEventListener('install', (event) => {
         await cache.addAll(APP_SHELL_ASSETS);
         await precacheOptionalAssets(cache);
       })
-      .then(() => self.skipWaiting())
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -83,6 +88,32 @@ self.addEventListener('activate', (event) => {
       .then(() => self.clients.claim())
   );
 });
+
+function handleNetworkFirstWithCacheFallback(req, fallbackToIndex) {
+  return fetch(req)
+    .then((networkRes) => {
+      if (isCacheableResponse(networkRes)) {
+        const resClone = networkRes.clone();
+        return caches.open(CACHE_NAME)
+          .then((cache) => cache.put(req, resClone))
+          .then(() => networkRes);
+      }
+      return networkRes;
+    })
+    .catch(() => {
+      return caches.match(req).then((cached) => {
+        if (cached) return cached;
+        if (fallbackToIndex && req.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
+        return new Response('Offline – Ressource nicht im Cache.', {
+          status: 503,
+          statusText: 'Service Unavailable',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      });
+    });
+}
 
 function handleCacheFirstWithRevalidate(event, req, fallbackToIndex) {
   return caches.match(req).then((cached) => {
@@ -130,8 +161,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Eigene Origin (App-Shell & recipes.json) Cache-First + stilles Update
+  // Eigene Origin: recipes.json & explizite no-cache Requests Network-First, App-Shell Cache-First + stilles Update
   if (url.origin === self.location.origin) {
+    const isRecipesJson = url.pathname.endsWith('/recipes.json') || url.pathname === '/recipes.json';
+    if (isRecipesJson || req.cache === 'no-cache') {
+      event.respondWith(handleNetworkFirstWithCacheFallback(req, !isRecipesJson));
+      return;
+    }
     event.respondWith(handleCacheFirstWithRevalidate(event, req, true));
     return;
   }

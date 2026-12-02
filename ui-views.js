@@ -12,6 +12,7 @@ let devTapTimer = null;
 let undoSnapshot = null;
 let undoTimer = null;
 let aiChefFeedback = null;
+let pendingAllergenAIRecipe = null;
 let recipePickerContext = null; // { dayKey, slotId, slotLabel, dayLabel }
 let savedRecipeFilterBeforePicker = null;
 let pantrySearchQuery = '';
@@ -479,7 +480,7 @@ function renderMealCard(profile, dayKey, meal, idx) {
                 : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40'))
     }">
       <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0 flex-1 cursor-pointer" onclick="openRecipeModal('${safeId}', ${cookMult}, ${!!meal.isDoublePrep})">
+        <div class="min-w-0 flex-1 cursor-pointer" onclick="openRecipeModal('${safeId}', ${Number(cookMult) || 1}, ${!!meal.isDoublePrep})">
           <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
             <span class="text-brand-600 dark:text-brand-400">${escHtml(meal.slotLabel)}</span>
             <span>•</span>
@@ -561,7 +562,7 @@ function renderAllDaysView(profile) {
                         if (!r) return '';
                         const cookMult = m.isDoublePrep ? (m.multiplier * 2) : m.multiplier;
                         return `
-                          <div onclick="openRecipeModal('${escJsAttr(r.id)}', ${cookMult}, ${!!m.isDoublePrep})" class="py-1.5 flex items-center justify-between gap-2 cursor-pointer text-xs">
+                          <div onclick="openRecipeModal('${escJsAttr(r.id)}', ${Number(cookMult) || 1}, ${!!m.isDoublePrep})" class="py-1.5 flex items-center justify-between gap-2 cursor-pointer text-xs">
                             <span class="truncate ${m.eaten ? 'line-through text-slate-500 dark:text-slate-400' : ''}"><strong class="text-brand-600 dark:text-brand-400">${escHtml(m.slotLabel)}:</strong> ${m.isLocked ? '🔒 ' : ''}${escHtml(r.name)}</span>
                             <span class="text-slate-500 dark:text-slate-400 shrink-0">${r.prepMinutes}m</span>
                           </div>
@@ -1734,14 +1735,39 @@ async function handleAIGeneration(btnId, prompt, sys, apiOptions) {
   try {
     const rec = await callGeminiRecipeAPI(prompt, sys, apiOptions);
     const secStr = ((Date.now() - startedAt) / 1000).toFixed(1).replace('.', ',');
-    appState.customRecipes.unshift(rec);
-    saveState();
+    const conflicts = getRecipeAllergenConflicts(rec, getActiveProfile());
+
     hideAILoadingOverlay();
-    setAIChefFeedback('success', '✅ "' + rec.name + '" in ' + secStr + ' Sek. erstellt & gespeichert!', rec.id);
-    showToast('✨ "' + rec.name + '" gespeichert!', 'success');
-    appState.recipeSubTab = 'db';
-    renderApp(true);
-    openRecipeModal(rec.id, 1, false);
+    if (conflicts.length > 0) {
+      pendingAllergenAIRecipe = { rec, secStr };
+      setAIChefFeedback('error', '⚠️ KI-Rezept "' + rec.name + '" enthält ausgeschlossene Allergene (' + conflicts.join(', ') + ') – noch nicht gespeichert.');
+      openModal(`
+        <div class="p-5 space-y-4">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[11px] font-extrabold text-red-600 dark:text-red-400">⚠️ ALLERGIE-WARNUNG</div>
+              <h2 class="text-base font-extrabold leading-snug mt-0.5 break-words">${escHtml(rec.name)}</h2>
+            </div>
+            <button type="button" onclick="discardPendingAIRecipe()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs leading-relaxed text-red-800 dark:text-red-200 space-y-1.5">
+            <p>Die KI hat Zutaten verwendet, die gegen dein Allergie-Profil verstoßen: <strong>${escHtml(conflicts.join(', '))}</strong>.</p>
+            <p class="text-[11px] opacity-90">Zutaten: ${escHtml((rec.ingredients || []).map(i => i.name).join(', '))}</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="discardPendingAIRecipe()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-extrabold min-h-[42px]">
+              🗑️ Verwerfen
+            </button>
+            <button type="button" onclick="confirmSavePendingAIRecipe()" class="py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold min-h-[42px]">
+              ⚠️ Trotzdem speichern
+            </button>
+          </div>
+        </div>
+      `);
+      return;
+    }
+
+    finalizeSaveAIRecipe(rec, secStr);
   } catch (err) {
     hideAILoadingOverlay();
     if (typeof isGeminiAbortError === 'function' && isGeminiAbortError(err)) {
@@ -1758,6 +1784,33 @@ async function handleAIGeneration(btnId, prompt, sys, apiOptions) {
       btn.textContent = origTxt;
     }
   }
+}
+
+function finalizeSaveAIRecipe(rec, secStr) {
+  if (!rec) return;
+  appState.customRecipes.unshift(rec);
+  saveState();
+  setAIChefFeedback('success', '✅ "' + rec.name + '" in ' + (secStr || '0') + ' Sek. erstellt & gespeichert!', rec.id);
+  showToast('✨ "' + rec.name + '" gespeichert!', 'success');
+  appState.recipeSubTab = 'db';
+  renderApp(true);
+  openRecipeModal(rec.id, 1, false);
+}
+
+function confirmSavePendingAIRecipe() {
+  const pending = pendingAllergenAIRecipe;
+  pendingAllergenAIRecipe = null;
+  closeModal();
+  if (pending && pending.rec) {
+    finalizeSaveAIRecipe(pending.rec, pending.secStr);
+  }
+}
+
+function discardPendingAIRecipe() {
+  pendingAllergenAIRecipe = null;
+  closeModal();
+  setAIChefFeedback('error', '🗑️ KI-Rezept wegen Allergen-Konflikt verworfen.');
+  showToast('Rezept verworfen.', 'info');
 }
 
 function runAIWish(e) {
@@ -2741,8 +2794,8 @@ function renderProfilesAndSystemView(profile) {
           ${report ? `
             <div class="space-y-2 pt-2 border-t border-slate-800">
               <div class="flex items-center justify-between text-xs font-extrabold ${report.allPassed ? 'text-emerald-400' : 'text-red-400'}">
-                <span>${report.allPassed ? '✅ ALLE TESTS BESTANDEN' : '❌ FEHLER GEFUNDEN'} (${report.passed}/${report.total})</span>
-                <span class="text-[11px] text-slate-500 dark:text-slate-400">${report.durationMs} ms</span>
+                <span>${report.allPassed ? '✅ ALLE TESTS BESTANDEN' : '❌ FEHLER GEFUNDEN'} (${Number(report.passed) || 0}/${Number(report.total) || 0})</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">${Number(report.durationMs) || 0} ms</span>
               </div>
               ${report.suites.map(s => `
                 <div class="p-2.5 rounded-xl border text-xs space-y-1 ${s.ok ? 'bg-emerald-950/30 border-emerald-800/60' : 'bg-red-950/40 border-red-800'}">
