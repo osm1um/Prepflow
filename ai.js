@@ -4,7 +4,7 @@
  * GEMINI KI-MODUL (MODELL-RESOLVER, TIMEOUT/ABORT, VORRATS- & DIÄT-KONTEXT)
  *************************************************************************/
 const cachedWorkingGeminiModels = { fast: null, quality: null };
-let activeGeminiAbortController = null;
+const activeGeminiAbortControllers = new Set();
 let geminiUserAborted = false;
 
 function clearGeminiModelCaches() {
@@ -96,12 +96,12 @@ function buildGeminiPantryContext(mode, pantryOverride) {
  *************************************************************************/
 function abortActiveGeminiRequest() {
   geminiUserAborted = true;
-  if (activeGeminiAbortController) {
+  activeGeminiAbortControllers.forEach(ctrl => {
     try {
-      activeGeminiAbortController.abort();
+      ctrl.abort();
     } catch (e) {}
-    activeGeminiAbortController = null;
-  }
+  });
+  activeGeminiAbortControllers.clear();
 }
 
 function isGeminiAbortError(err) {
@@ -177,6 +177,9 @@ function extractGeminiResponseText(data) {
     throw new Error('Anfrage wurde von der KI blockiert (' + data.promptFeedback.blockReason + ').');
   }
   const cand = Array.isArray(data.candidates) ? data.candidates[0] : null;
+  if (cand && cand.finishReason === 'MAX_TOKENS') {
+    throw new Error('Die KI-Antwort war zu lang und wurde abgeschnitten (MAX_TOKENS). Bitte mit kürzerer Eingabe oder erneut probieren.');
+  }
   const parts = cand && cand.content && Array.isArray(cand.content.parts) ? cand.content.parts : [];
   const text = parts.map(p => (p && typeof p.text === 'string' ? p.text : '')).join('\n').trim();
   if (!text) {
@@ -228,7 +231,7 @@ function extractAndParseGeminiJSON(rawText) {
 async function fetchWithTimeout(url, options, timeoutMs, timeoutMsg) {
   const effectiveTimeout = Math.max(500, Number(timeoutMs) || GEMINI_TIMEOUT_MS);
   const controller = new AbortController();
-  activeGeminiAbortController = controller;
+  activeGeminiAbortControllers.add(controller);
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;
@@ -252,9 +255,7 @@ async function fetchWithTimeout(url, options, timeoutMs, timeoutMsg) {
     throw err;
   } finally {
     clearTimeout(timer);
-    if (activeGeminiAbortController === controller) {
-      activeGeminiAbortController = null;
-    }
+    activeGeminiAbortControllers.delete(controller);
   }
 }
 
@@ -473,6 +474,15 @@ async function postGeminiWithAutoModel(apiKey, payload, mode) {
       throw new Error(lastErrorSnippet);
     }
 
+    if (res.status === 400 || res.status === 403) {
+      const errPreview = await res.clone().text().catch(() => '');
+      if (/API_KEY_INVALID|PERMISSION_DENIED/i.test(errPreview)) {
+        const authErr = new Error('🔑 API-Key ungültig oder gesperrt – bitte unter Profil → Einstellungen prüfen.');
+        authErr.isAuthError = true;
+        throw authErr;
+      }
+    }
+
     if (res.status === 400 && adaptedPayload && adaptedPayload.generationConfig && adaptedPayload.generationConfig.thinkingConfig) {
       try {
         res = await sendRequest(clonePayloadWithoutThinkingConfig(adaptedPayload));
@@ -564,9 +574,12 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction, options) {
   const opts = options || {};
   const pantryContext = opts.usePantryMode ? buildGeminiPantryContext(opts.pantryMode) : '';
   const constraints = buildGeminiDietaryConstraints(getActiveProfile());
-  const speedHint = '\nHalte Zutaten (max. 9 normale Supermarkt-Zutaten) und Schritte (3–5 kurze, klare Sätze) praxisnah und kompakt.';
+  const unitHint = '\nVerwende ausschließlich Standard-Einheiten (g, ml, Stk, EL, TL) für alle Zutaten.';
+  const speedHint = opts.disableSpeedHint
+    ? ''
+    : '\nHalte Zutaten (max. 9 normale Supermarkt-Zutaten) und Schritte (3–5 kurze, klare Sätze) praxisnah und kompakt.';
   const fullPrompt = String(userPrompt || '');
-  const fullSys = String(systemInstruction || '') + pantryContext + constraints + speedHint;
+  const fullSys = String(systemInstruction || '') + pantryContext + constraints + unitHint + speedHint;
   const targetMode = (appState && appState.aiSpeedMode === 'quality') ? 'quality' : 'fast';
 
   const payload = {
@@ -575,7 +588,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction, options) {
     generationConfig: {
       responseMimeType: 'application/json',
       temperature: 0.7,
-      maxOutputTokens: 2048,
+      maxOutputTokens: 3072,
       thinkingConfig: { thinkingBudget: 0 },
       responseSchema: {
         type: 'OBJECT',
@@ -621,15 +634,7 @@ async function callGeminiRecipeAPI(userPrompt, systemInstruction, options) {
     throw new Error('KI-Rezept war unvollständig (Name oder Zutaten fehlen). Bitte nochmal probieren.');
   }
 
-  const rec = normalizeImportedRecipe({ ...parsed, id: 'ai_' + Date.now(), isAI: true, isCustom: true }, 0);
-  const activeProf = typeof getActiveProfile === 'function' ? getActiveProfile() : null;
-  if (activeProf && typeof getRecipeAllergenConflicts === 'function') {
-    const conflicts = getRecipeAllergenConflicts(rec, activeProf);
-    if (conflicts.length && typeof showToast === 'function') {
-      showToast('⚠️ Achtung: KI-Rezept enthält evtl. ausgeschlossene Allergene (' + conflicts.join(', ') + '). Bitte Zutaten prüfen!', 'error', 6000);
-    }
-  }
-  return rec;
+  return normalizeImportedRecipe({ ...parsed, id: 'ai_' + Date.now(), isAI: true, isCustom: true }, 0);
 }
 
 async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
@@ -654,7 +659,7 @@ async function callGeminiReceiptScannerAPI(base64Data, mimeType) {
     generationConfig: {
       responseMimeType: 'application/json',
       temperature: 0.1,
-      maxOutputTokens: 1200,
+      maxOutputTokens: 3072,
       thinkingConfig: { thinkingBudget: 0 },
       responseSchema: {
         type: 'OBJECT',

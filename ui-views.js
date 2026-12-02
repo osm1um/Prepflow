@@ -1879,7 +1879,8 @@ function runAIImport(e) {
     return;
   }
   handleAIGeneration('ai-import-btn', 'Wandle diesen Rezepttext in ein 100% veganes, strukturiertes Rezept mit geschätzten Makros und Einkaufszutaten um:\n' + val,
-    'Extrahiere Zutaten, Mengen, Schritte und schätze realistische Makros (kcal, protein, carbs, fat) pro Portion. Antworte strikt im vorgegebenen JSON-Schema auf Deutsch.');
+    'Extrahiere Zutaten, Mengen, Schritte und schätze realistische Makros (kcal, protein, carbs, fat) pro Portion. Antworte strikt im vorgegebenen JSON-Schema auf Deutsch.',
+    { disableSpeedHint: true });
 }
 
 function editCustomRecipe(id) {
@@ -1990,7 +1991,15 @@ function saveCustomRecipe(e) {
     'scheibe', 'scheiben', 'dose', 'dosen', 'becher', 'packung', 'prise', 'bund', 'zehe', 'zehen'
   ]);
   const ingLines = (document.getElementById('cr-ings').value || '').split('\n').map(l => l.trim()).filter(Boolean);
-  const ingredients = ingLines.map(line => {
+  const ingredients = ingLines.map(rawLine => {
+    const line = rawLine
+      .replace(/^½\b|^½(?=\s)/, '0.5')
+      .replace(/^¼\b|^¼(?=\s)/, '0.25')
+      .replace(/^¾\b|^¾(?=\s)/, '0.75')
+      .replace(/^(\d+)\s*\/\s*(\d+)(?=\s|$)/, (_, num, den) => {
+        const d = parseFloat(den);
+        return d > 0 ? String(Math.round((parseFloat(num) / d) * 1000) / 1000) : '1';
+      });
     let amount = 1;
     let unit = 'Stk';
     let ingName = line;
@@ -2257,7 +2266,22 @@ function updateBlacklistIngredients(raw) {
 function updateApiKey(val) {
   appState.apiKey = sanitizeApiKey(val);
   saveState();
-  showToast(appState.apiKey ? 'API-Key bereinigt & gespeichert.' : 'API-Key entfernt.', 'success');
+  renderApp(true);
+  showToast(appState.apiKey ? '🔑 API-Key bereinigt & gespeichert.' : 'API-Key entfernt.', 'success');
+}
+
+function saveApiKeyFromInput() {
+  const el = document.getElementById('profile-api-key-input');
+  const clean = sanitizeApiKey(el ? el.value : '');
+  if (!clean) {
+    showToast('Bitte zuerst einen gültigen API-Key eingeben.', 'info');
+    return;
+  }
+  updateApiKey(clean);
+}
+
+function clearApiKey() {
+  updateApiKey('');
 }
 
 function setPantryStatus(id, status) {
@@ -2516,10 +2540,24 @@ ${isFitnessModeEnabled(profile) ? `
               </div>
             </div>
 
-            <div>
-              <label class="text-xs font-bold text-slate-500">🔑 Gemini API-Key (optional für KI Smart-Chef &amp; Kassenbon-Scanner)</label>
-              <input type="password" value="${escHtml(appState.apiKey || '')}" onchange="updateApiKey(this.value)" placeholder="AIza..."
-                class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-mono" />
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="text-xs font-bold text-slate-500">🔑 Gemini API-Key (optional für KI Smart-Chef &amp; Kassenbon-Scanner)</label>
+                ${sanitizeApiKey(appState.apiKey || loadDedicatedApiKey())
+                  ? '<span class="px-2 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 text-[11px] font-extrabold">✅ Key gespeichert</span>'
+                  : '<span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold">Kein Key hinterlegt</span>'
+                }
+              </div>
+              <div class="flex gap-2">
+                <input id="profile-api-key-input" type="password" value="" autocomplete="off" placeholder="Neuen Gemini API-Key eingeben (AIza...)"
+                  class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-mono" />
+                <button type="button" onclick="saveApiKeyFromInput()" class="px-3.5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shrink-0">Speichern</button>
+              </div>
+              ${sanitizeApiKey(appState.apiKey || loadDedicatedApiKey()) ? `
+                <button type="button" onclick="clearApiKey()" class="px-3 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900 text-xs font-bold">
+                  🗑️ Key löschen
+                </button>
+              ` : ''}
             </div>
           </div>
         ` : ''}

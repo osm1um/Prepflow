@@ -3,7 +3,7 @@
 /*************************************************************************
  * 1. CONSTANTS, MEAL SLOTS, QUOTES, ALLERGEN MAP & 5 FALLBACK RECIPES
  *************************************************************************/
-const APP_VERSION = 'PrepFlow v2.6.2';
+const APP_VERSION = 'PrepFlow v2.7.0';
 const STORAGE_KEY = 'prepflow_state_v4';
 const API_KEY_STORAGE_KEY = 'prepflow_api_key';
 const CUSTOM_RECIPES_STORAGE_KEY = 'prepflow_custom_recipes';
@@ -64,7 +64,9 @@ const ALLERGEN_INGREDIENT_KEYWORDS = {
     'spaghetti', 'penne', 'rigatoni', 'fusilli', 'spätzle', 'spaetzle', 'schupfnudeln',
     'maultaschen', 'tortellini', 'gyoza', 'panko', 'semmelbrösel', 'semmelbroesel',
     'baguette', 'brötchen', 'broetchen', 'brezel', 'fladenbrot', 'pizzateig',
-    'röstzwiebeln', 'roestzwiebeln', 'gochujang', 'butterkekse'
+    'röstzwiebeln', 'roestzwiebeln', 'gochujang', 'butterkekse',
+    'semmelknödel', 'semmelknoedel', 'paniermehl', 'blätterteig', 'blaetterteig',
+    'ciabatta', 'lasagne', 'tagliatelle', 'keks'
   ],
   'soja': [
     'soja', 'tofu', 'tempeh', 'edamame', 'miso', 'tamari', 'teriyaki'

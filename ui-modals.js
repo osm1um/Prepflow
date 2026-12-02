@@ -7,7 +7,7 @@ let scannedReceiptItems = [];
 let wakeLockSentinel = null;
 let activeAIContext = null; // 'chef' | 'receipt' | null
 let activeAIRequestId = 0;
-let recipeTimerState = { intervalId: null, totalSec: 0, remainingSec: 0, endTime: 0, running: false, label: '' };
+let recipeTimerState = { intervalId: null, totalSec: 0, remainingSec: 0, endTime: 0, running: false, label: '', recipeId: null, recipeName: '', multiplier: 1, isDoublePrep: false };
 let loadingOverlayTimer = null;
 let loadingOverlaySecondsTimer = null;
 let lastLoadingQuoteIdx = -1;
@@ -1311,6 +1311,9 @@ function openReceiptScannerModal() {
         <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
       </div>
       <p class="text-xs text-slate-500 dark:text-slate-400">Fotografiere deinen Kassenbon. Die KI erkennt alle Lebensmittel und ignoriert Pfand, Preise &amp; Non-Food.</p>
+      <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+        🔒 Hinweis: Das Foto wird zur Auswertung an Google Gemini übertragen. Zahlungsdaten oder EC-Kartennummern am unteren Bon-Rand vorab abdecken oder abschneiden.
+      </div>
 
       <label class="block w-full p-6 rounded-2xl border-2 border-dashed border-brand-400 dark:border-brand-700 bg-brand-50/50 dark:bg-brand-950/30 text-center cursor-pointer hover:bg-brand-50 transition">
         <div class="text-3xl mb-1">🧾</div>
@@ -1499,6 +1502,55 @@ function playRecipeTimerBeep() {
   } catch (e) {}
 }
 
+function removeFloatingTimerPill() {
+  const pill = document.getElementById('prepflow-floating-timer-pill');
+  if (pill) pill.remove();
+}
+
+function renderFloatingTimerPill() {
+  if (!recipeTimerState.totalSec || isRecipeModalCurrentlyOpen()) {
+    removeFloatingTimerPill();
+    return;
+  }
+  const finished = recipeTimerState.remainingSec <= 0;
+  const rawName = String(recipeTimerState.recipeName || recipeTimerState.label || 'Koch-Timer');
+  const shortName = rawName.length > 22 ? (rawName.slice(0, 21).trim() + '…') : rawName;
+
+  let pill = document.getElementById('prepflow-floating-timer-pill');
+  if (!pill) {
+    pill = document.createElement('div');
+    pill.id = 'prepflow-floating-timer-pill';
+    pill.className = 'fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 right-3 z-30 max-w-[calc(100vw-1.5rem)] pointer-events-auto';
+    document.body.appendChild(pill);
+  }
+
+  pill.innerHTML = `
+    <div class="flex items-center gap-1 pl-3 pr-1 py-1 rounded-2xl shadow-xl border backdrop-blur-md animate-in ${
+      finished
+        ? 'bg-emerald-600 text-white border-emerald-500'
+        : 'bg-slate-900/95 dark:bg-slate-100/95 text-white dark:text-slate-900 border-slate-700/70 dark:border-slate-300'
+    }">
+      <button type="button" onclick="reopenTimerRecipeModal()" class="flex items-center gap-2 py-2 pr-1 text-left min-w-0">
+        <span class="text-sm leading-none shrink-0">${finished ? '⏰' : '⏱️'}</span>
+        <span id="floating-timer-clock" class="text-xs font-extrabold tabular-nums shrink-0">${formatTimerMMSS(recipeTimerState.remainingSec)}</span>
+        <span class="text-xs font-semibold opacity-85 truncate">· ${escHtml(shortName)}</span>
+      </button>
+      <button type="button" onclick="stopRecipeTimer()" aria-label="Timer stoppen" title="Timer stoppen" class="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-xs font-extrabold hover:bg-white/15 dark:hover:bg-slate-900/10 shrink-0">✕</button>
+    </div>
+  `;
+}
+
+function reopenTimerRecipeModal() {
+  if (!recipeTimerState.recipeId) return;
+  removeFloatingTimerPill();
+  openRecipeModal(
+    recipeTimerState.recipeId,
+    recipeTimerState.multiplier || 1,
+    !!recipeTimerState.isDoublePrep,
+    true
+  );
+}
+
 function clearRecipeTimer(skipDomUpdate) {
   if (recipeTimerState.intervalId) {
     clearInterval(recipeTimerState.intervalId);
@@ -1509,6 +1561,11 @@ function clearRecipeTimer(skipDomUpdate) {
   recipeTimerState.endTime = 0;
   recipeTimerState.running = false;
   recipeTimerState.label = '';
+  recipeTimerState.recipeId = null;
+  recipeTimerState.recipeName = '';
+  recipeTimerState.multiplier = 1;
+  recipeTimerState.isDoublePrep = false;
+  removeFloatingTimerPill();
   if (!skipDomUpdate) updateRecipeTimerBarDOM();
 }
 
@@ -1601,8 +1658,11 @@ function tickRecipeTimer() {
   recipeTimerState.remainingSec = nextRem;
 
   if (recipeTimerState.remainingSec > 0) {
+    const formatted = formatTimerMMSS(recipeTimerState.remainingSec);
     const clockEl = document.getElementById('recipe-timer-clock');
-    if (clockEl) clockEl.textContent = formatTimerMMSS(recipeTimerState.remainingSec);
+    if (clockEl) clockEl.textContent = formatted;
+    const pillClockEl = document.getElementById('floating-timer-clock');
+    if (pillClockEl) pillClockEl.textContent = formatted;
     return;
   }
 
@@ -1613,6 +1673,7 @@ function tickRecipeTimer() {
   recipeTimerState.running = false;
   recipeTimerState.endTime = 0;
   updateRecipeTimerBarDOM();
+  renderFloatingTimerPill();
   triggerHaptic('success');
   playRecipeTimerBeep();
   if (typeof showToast === 'function') {
@@ -1622,12 +1683,21 @@ function tickRecipeTimer() {
 
 function startRecipeTimer(seconds, label) {
   const sec = Math.max(60, Math.min(180 * 60, parseInt(seconds, 10) || 300));
+  const curRec = activeModalRecipe && activeModalRecipe.id ? getRecipeById(activeModalRecipe.id) : null;
+  const keepId = (curRec && curRec.id) || recipeTimerState.recipeId || null;
+  const keepName = (curRec && curRec.name) || recipeTimerState.recipeName || '';
+  const keepMult = (activeModalRecipe && activeModalRecipe.multiplier) || recipeTimerState.multiplier || 1;
+  const keepPrep = (activeModalRecipe && !!activeModalRecipe.isDoublePrep) || !!recipeTimerState.isDoublePrep;
   clearRecipeTimer(true);
   recipeTimerState.totalSec = sec;
   recipeTimerState.remainingSec = sec;
   recipeTimerState.endTime = Date.now() + sec * 1000;
   recipeTimerState.running = true;
   recipeTimerState.label = label || (Math.round(sec / 60) + ' Min');
+  recipeTimerState.recipeId = keepId;
+  recipeTimerState.recipeName = keepName;
+  recipeTimerState.multiplier = keepMult;
+  recipeTimerState.isDoublePrep = keepPrep;
   triggerHaptic(12);
   updateRecipeTimerBarDOM();
   recipeTimerState.intervalId = setInterval(tickRecipeTimer, 250);
@@ -1675,12 +1745,16 @@ function resetRecipeTimer() {
 }
 
 function closeModal() {
-  clearRecipeTimer(true);
   const bd = document.getElementById('modal-backdrop');
   if (bd) bd.classList.add('hidden');
   document.body.style.overflow = '';
   activeModalRecipe.id = null;
   releaseScreenWakeLock();
+  if (recipeTimerState.totalSec > 0 && (recipeTimerState.running || recipeTimerState.remainingSec > 0)) {
+    renderFloatingTimerPill();
+  } else {
+    removeFloatingTimerPill();
+  }
 }
 
 function closeModalOnBackdrop(e) {
@@ -1775,6 +1849,7 @@ function renderRecipeModalContent(preserveScroll) {
           ` : `
             <button type="button" onclick="openPlanRecipeModal('${safeId}', ${m}, ${activeModalRecipe.portionChanged ? 'true' : 'false'})" class="px-2.5 h-9 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold">📅 Einplanen</button>
           `}
+          <button type="button" onclick="shareActiveModalRecipe()" title="Rezept teilen (WhatsApp/Text)" aria-label="Rezept teilen" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">📤</button>
           ${r.isCustom ? `<button type="button" onclick="closeModal(); editCustomRecipe('${safeId}');" title="Rezept bearbeiten" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✏️</button>` : ''}
           <button type="button" onclick="toggleFavorite('${safeId}'); renderRecipeModalContent(true);" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">${isFav ? '❤️' : '🤍'}</button>
           <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">✕</button>
@@ -1881,8 +1956,36 @@ function renderRecipeModalContent(preserveScroll) {
   `, !!preserveScroll);
 }
 
-function openRecipeModal(recipeId, multiplier, isDoublePrep) {
-  clearRecipeTimer(true);
+function shareActiveModalRecipe() {
+  const r = activeModalRecipe && activeModalRecipe.id ? getRecipeById(activeModalRecipe.id) : null;
+  if (!r) return;
+  const profile = getActiveProfile();
+  const m = activeModalRecipe.multiplier || 1;
+  const ings = getScaledIngredients(r, m, profile);
+  const multStr = String(m).replace('.', ',') + '×';
+  const lines = [
+    '🥗 *' + r.name + '* (' + multStr + ' • ⏱️ ' + r.prepMinutes + ' Min)',
+    '',
+    '*Zutaten:*'
+  ];
+  ings.forEach(ing => {
+    lines.push('• ' + ing.displayAmount + ' ' + ing.name);
+  });
+  lines.push('');
+  lines.push('*Zubereitung:*');
+  (r.steps || []).forEach((s, idx) => {
+    lines.push((idx + 1) + '. ' + s);
+  });
+  copyTextToClipboard(lines.join('\n'), 'Rezept zum Teilen kopiert! 📤');
+}
+
+function openRecipeModal(recipeId, multiplier, isDoublePrep, keepRunningTimer) {
+  const keepTimer = !!keepRunningTimer || (recipeTimerState.totalSec > 0 && recipeTimerState.recipeId === recipeId);
+  if (!keepTimer) {
+    clearRecipeTimer(true);
+  } else {
+    removeFloatingTimerPill();
+  }
   activeModalRecipe = {
     id: recipeId,
     multiplier: Math.max(0.25, Number(multiplier) || 1),

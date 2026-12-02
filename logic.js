@@ -1542,6 +1542,10 @@ function setMealPortionOnProfile(profile, dayKey, mealIdx, multiplier, lockMeal,
 
   const pool = poolOverride || getAllRecipes();
   meal.multiplier = normalizeCustomMultiplier(multiplier);
+  if (meal.fromPrevDayPrep) {
+    meal.fromPrevDayPrep = false;
+    syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
+  }
   if (isFitnessModeEnabled(profile)) {
     meal.isLocked = lockMeal !== false;
   } else if (lockMeal !== undefined) {

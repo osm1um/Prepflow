@@ -179,16 +179,4 @@ PrepFlow besteht aus statischen HTML-, CSS- und Vanilla-JS-Dateien ohne Build-Sc
 
 ### Lokaler Hinweis & Entwickler-Tests
 * Beim Öffnen über `file://` blockiert der Browser `fetch('./recipes.json')` per CORS; über einen lokalen Server (z. B. `python3 -m http.server`) oder GitHub Pages lädt `./recipes.json` normal.
-* **Entwickler-Modus:** Tippe 5× kurz hintereinander auf die Versionsnummer (`PrepFlow v2.3.0`) unten im Profil-Tab, um im System-Tab JSON-Import/-Export und die integrierten **Integration-Tests** zu öffnen.
-
-## 🔒 Datenschutz, Hinweise & Haftungsausschluss
-
-* **Privates Beta-Projekt:** PrepFlow ist ein nicht-kommerzielles Hobby- und Beta-Projekt für den privaten Gebrauch im Freundeskreis.
-* **Lokale Datenspeicherung:** Alle deine Profile, Wochenpläne, Vorräte, Einkaufslisten, eigenen Rezepte und ein optional hinterlegter Gemini API-Key werden ausschließlich lokal im `localStorage` deines Browsers gespeichert. Es gibt keinen eigenen Server und kein Tracking.
-* **Hosting & externe Dienste:**
-  * Die App wird statisch über **GitHub Pages** (GitHub Inc. / Microsoft) ausgeliefert; beim Aufruf werden technisch bedingt Verbindungsdaten (wie deine IP-Adresse) durch GitHub verarbeitet.
-  * Für Darstellung und Schriftart lädt die App beim ersten Online-Aufruf Ressourcen von **Tailwind CSS (CDN)** und **Google Fonts** nach (danach liegen sie für den Offline-Betrieb im lokalen Browser-Cache).
-  * **Optionale KI-Funktionen:** Nur wenn du aktiv deinen eigenen API-Key einträgst und eine KI-Funktion (Rezept-Generator oder Kassenbon-Scanner) nutzt, werden deine eingegebenen Texte bzw. Kassenbon-Fotos direkt von deinem Gerät an die **Google Gemini API** übertragen.
-* **Keine medizinische Beratung & Allergie-Hinweis:** PrepFlow ist ein reines Planungs- und Einkaufswerkzeug und ersetzt keine medizinische oder ernährungswissenschaftliche Beratung. Kalorien-, Makro- und Mengenangaben sind Richtwerte. Insbesondere bei Allergien oder Unverträglichkeiten prüfe Zutaten und Produktverpackungen im Supermarkt immer eigenverantwortlich – die Nutzung der App sowie von KI-generierten Rezepten erfolgt auf eigene Verantwortung.
-* **Markennamen:** Genannte Supermarkt-Namen (z. B. REWE, Edeka, Lidl, Aldi, Kaufland) dienen ausschließlich der persönlichen Einkaufsplanung; PrepFlow steht in keiner Verbindung zu diesen Unternehmen.
-* 
+* **Entwickler-Modus:** Tippe 5× kurz hintereinander auf die Versionsnummer (`PrepFlow v2.7.0`) unten im Profil-Tab, um im System-Tab JSON-Import/-Export und die integrierten **Integration-Tests** zu öffnen.
