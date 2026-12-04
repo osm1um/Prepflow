@@ -2935,7 +2935,14 @@ async function checkForAppUpdate(btnEl) {
     const reg = canUseSW ? await navigator.serviceWorker.getRegistration() : null;
 
     if (reg) {
+      // Flag schon vor reg.update() setzen, damit ein schnelles skipWaiting() + controllerchange sofort sauber neu lädt
+      swUserTriggeredUpdate = true;
       await reg.update();
+
+      if (swReloading) {
+        waitingForControllerChange = true;
+        return;
+      }
 
       if (reg.waiting) {
         waitingForControllerChange = true;
@@ -2949,12 +2956,13 @@ async function checkForAppUpdate(btnEl) {
       if (reg.installing) {
         waitingForControllerChange = true;
         const installingWorker = reg.installing;
-        let activated = false;
+        let settled = false;
         if (typeof showToast === 'function') {
           showToast('🔄 Neues Update wird geladen...', 'info', 3500);
         }
         const fallbackTimer = setTimeout(() => {
-          if (!swReloading && !activated) {
+          if (!swReloading && !settled) {
+            settled = true;
             swUserTriggeredUpdate = false;
             if (typeof showToast === 'function') {
               showToast('⏳ Update lädt noch im Hintergrund – bitte App gleich kurz neu öffnen.', 'info', 5000);
@@ -2964,13 +2972,24 @@ async function checkForAppUpdate(btnEl) {
         }, 15000);
 
         installingWorker.addEventListener('statechange', () => {
-          if (installingWorker.state === 'installed' && !activated) {
-            activated = true;
+          if (settled) return;
+          if (installingWorker.state === 'installed') {
+            if (reg.waiting) {
+              settled = true;
+              clearTimeout(fallbackTimer);
+              activateWaitingServiceWorker(reg.waiting, restoreBtn);
+            }
+          } else if (installingWorker.state === 'activated') {
+            settled = true;
             clearTimeout(fallbackTimer);
-            activateWaitingServiceWorker(reg.waiting || installingWorker, restoreBtn);
-          } else if (installingWorker.state === 'redundant' && !activated) {
-            activated = true;
+            if (!swReloading) {
+              swReloading = true;
+              window.location.reload();
+            }
+          } else if (installingWorker.state === 'redundant') {
+            settled = true;
             clearTimeout(fallbackTimer);
+            swUserTriggeredUpdate = false;
             restoreBtn();
           }
         });
@@ -2993,6 +3012,7 @@ async function checkForAppUpdate(btnEl) {
     }
   } finally {
     if (!waitingForControllerChange) {
+      swUserTriggeredUpdate = false;
       restoreBtn();
     }
   }

@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'prepflow-cache-v2.7.2';
+const CACHE_NAME = 'prepflow-cache-v2.7.3';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -24,6 +24,18 @@ function isCacheableResponse(res) {
   return !!(res && (res.ok || res.type === 'opaque'));
 }
 
+async function precacheAppShell(cache) {
+  // Mit { cache: 'no-cache' } laden, damit der HTTP-Browsercache (z. B. GitHub Pages max-age=600)
+  // keine veraltete Datei in den neuen atomaren Cache einschleppt.
+  await Promise.all(APP_SHELL_ASSETS.map(async (assetUrl) => {
+    const res = await fetch(assetUrl, { cache: 'no-cache' });
+    if (!res || !res.ok) {
+      throw new Error('Precache fehlgeschlagen für ' + assetUrl + ' (HTTP ' + (res ? res.status : '0') + ')');
+    }
+    await cache.put(assetUrl, res);
+  }));
+}
+
 async function precacheOptionalAssets(cache) {
   const localTasks = OPTIONAL_LOCAL_ASSETS.map(async (assetUrl) => {
     try {
@@ -43,9 +55,10 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(async (cache) => {
-        await cache.addAll(APP_SHELL_ASSETS);
+        await precacheAppShell(cache);
         await precacheOptionalAssets(cache);
       })
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -96,7 +109,7 @@ function handleNetworkFirstWithCacheFallback(req, fallbackToIndex) {
 function handleStrictCacheFirst(req, fallbackToIndex) {
   return caches.match(req).then((cached) => {
     // Strikt Cache-First ohne stilles Hintergrund-Überschreiben:
-    // Verhindert Mixed-Version-Crashes; Updates laufen ausschließlich atomar über neuen CACHE_NAME + SKIP_WAITING.
+    // Verhindert Mixed-Version-Crashes; Updates laufen ausschließlich atomar über neuen CACHE_NAME.
     if (cached) {
       return cached;
     }
