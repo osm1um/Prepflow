@@ -19,6 +19,7 @@ let activeModalRecipe = {
   isDoublePrep: false,
   portionChanged: false,
   editingNote: false,
+  editingMacrosOpen: false,
   checkedIngs: {},
   checkedSteps: {}
 };
@@ -1824,10 +1825,19 @@ function cycleModalIngredientPantryStatus(pantryId) {
   showToast(toastText, 'info', 1800);
 }
 
-function openRecipeNoteEditor() {
+function openRecipeNoteEditor(openMacrosSection) {
   activeModalRecipe.editingNote = true;
+  activeModalRecipe.editingMacrosOpen = !!openMacrosSection;
   renderRecipeModalContent(true);
   setTimeout(() => {
+    if (openMacrosSection) {
+      const kcalEl = document.getElementById('recipe-macro-kcal');
+      if (kcalEl) {
+        kcalEl.focus();
+        try { kcalEl.select(); } catch (e) {}
+      }
+      return;
+    }
     const ta = document.getElementById('recipe-note-input');
     if (ta) {
       ta.focus();
@@ -1838,19 +1848,76 @@ function openRecipeNoteEditor() {
 
 function cancelRecipeNoteEditor() {
   activeModalRecipe.editingNote = false;
+  activeModalRecipe.editingMacrosOpen = false;
   renderRecipeModalContent(true);
 }
 
 function saveRecipeNoteFromModal() {
   if (!activeModalRecipe || !activeModalRecipe.id) return;
+  const recipeId = activeModalRecipe.id;
+  const r = getRecipeById(recipeId);
+  const prevNote = getRecipeNote(recipeId);
   const ta = document.getElementById('recipe-note-input');
-  const saved = setRecipeNote(activeModalRecipe.id, ta ? ta.value : '');
+  const savedNote = setRecipeNote(recipeId, ta ? ta.value : '');
+  const noteChanged = savedNote !== prevNote;
+
+  let macroStatus = 'unchanged'; // 'unchanged' | 'saved' | 'reset'
+  const kcalEl = document.getElementById('recipe-macro-kcal');
+  const pEl = document.getElementById('recipe-macro-p');
+  const cEl = document.getElementById('recipe-macro-c');
+  const fEl = document.getElementById('recipe-macro-f');
+
+  if (r && kcalEl && pEl && cEl && fEl) {
+    const base = r._baseMacros || { kcal: Number(r.kcal) || 0, p: Number(r.protein) || 0, c: Number(r.carbs) || 0, f: Number(r.fat) || 0 };
+    const nKcal = Math.max(0, Math.min(5000, Math.round(Number(kcalEl.value))));
+    const nP = Math.max(0, Math.min(500, Math.round(Number(pEl.value))));
+    const nC = Math.max(0, Math.min(500, Math.round(Number(cEl.value))));
+    const nF = Math.max(0, Math.min(500, Math.round(Number(fEl.value))));
+
+    if (isFinite(nKcal) && isFinite(nP) && isFinite(nC) && isFinite(nF)) {
+      const matchesBase = (nKcal === Math.round(base.kcal) && nP === Math.round(base.p) && nC === Math.round(base.c) && nF === Math.round(base.f));
+      const matchesCurrent = (nKcal === Math.round(Number(r.kcal) || 0) && nP === Math.round(Number(r.protein) || 0) && nC === Math.round(Number(r.carbs) || 0) && nF === Math.round(Number(r.fat) || 0));
+
+      if (matchesBase) {
+        if (r.hasMacroOverride) {
+          clearRecipeMacroOverride(recipeId);
+          macroStatus = 'reset';
+        }
+      } else if (!matchesCurrent || !r.hasMacroOverride) {
+        setRecipeMacroOverride(recipeId, { kcal: nKcal, p: nP, c: nC, f: nF });
+        macroStatus = 'saved';
+      }
+    }
+  }
+
   activeModalRecipe.editingNote = false;
+  activeModalRecipe.editingMacrosOpen = false;
   triggerHaptic(10);
   renderRecipeModalContent(true);
   if (typeof renderApp === 'function') renderApp(true);
   if (typeof showToast === 'function') {
-    showToast(saved ? '📝 Notiz gespeichert' : '🗑️ Notiz gelöscht', saved ? 'success' : 'info', 2000);
+    if (macroStatus === 'saved' && noteChanged) {
+      showToast('📝 Notiz & eigene Nährwerte gespeichert', 'success', 2200);
+    } else if (macroStatus === 'saved') {
+      showToast('⚙️ Eigene Nährwerte gespeichert', 'success', 2200);
+    } else if (macroStatus === 'reset') {
+      showToast('↩️ Standard-Nährwerte wiederhergestellt', 'info', 2200);
+    } else {
+      showToast(savedNote ? '📝 Notiz gespeichert' : '🗑️ Notiz gelöscht', savedNote ? 'success' : 'info', 2000);
+    }
+  }
+}
+
+function resetRecipeMacrosFromModal() {
+  if (!activeModalRecipe || !activeModalRecipe.id) return;
+  clearRecipeMacroOverride(activeModalRecipe.id);
+  activeModalRecipe.editingNote = false;
+  activeModalRecipe.editingMacrosOpen = false;
+  triggerHaptic(10);
+  renderRecipeModalContent(true);
+  if (typeof renderApp === 'function') renderApp(true);
+  if (typeof showToast === 'function') {
+    showToast('↩️ Standard-Nährwerte wiederhergestellt', 'info', 2200);
   }
 }
 
@@ -1858,6 +1925,7 @@ function deleteRecipeNoteFromModal() {
   if (!activeModalRecipe || !activeModalRecipe.id) return;
   setRecipeNote(activeModalRecipe.id, '');
   activeModalRecipe.editingNote = false;
+  activeModalRecipe.editingMacrosOpen = false;
   triggerHaptic(10);
   renderRecipeModalContent(true);
   if (typeof renderApp === 'function') renderApp(true);
@@ -1880,6 +1948,9 @@ function renderRecipeModalContent(preserveScroll) {
   const picker = profile ? recipePickerContext : null;
   const recipeNote = getRecipeNote(r.id);
   const isEditingNote = !!activeModalRecipe.editingNote;
+  const isEditingMacrosOpen = !!activeModalRecipe.editingMacrosOpen;
+  const fitnessOn = isFitnessModeEnabled(profile);
+  const baseMacros = r._baseMacros || { kcal: Number(r.kcal) || 0, p: Number(r.protein) || 0, c: Number(r.carbs) || 0, f: Number(r.fat) || 0 };
 
   openModal(`
     <div class="p-5 space-y-4">
@@ -1907,6 +1978,39 @@ function renderRecipeModalContent(preserveScroll) {
         <div class="p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/70 space-y-2.5">
           <div class="text-xs font-extrabold text-amber-900 dark:text-amber-200">📝 Deine Notiz</div>
           <textarea id="recipe-note-input" rows="3" maxlength="500" placeholder="z. B. Nudeln 1 Min. länger, bei mir ca. 25 Min., extra Knoblauch..." class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-300/90 dark:border-amber-700 text-base sm:text-sm">${escHtml(recipeNote)}</textarea>
+          <details ${isEditingMacrosOpen ? 'open' : ''} class="rounded-xl bg-white/80 dark:bg-slate-900/75 border border-amber-200/80 dark:border-amber-800/60 px-3 py-2">
+            <summary class="text-xs font-extrabold text-slate-700 dark:text-slate-200 cursor-pointer select-none py-1">
+              ⚙️ Eigene Nährwerte anpassen (1 Portion)
+            </summary>
+            <div class="pt-2.5 space-y-2.5 border-t border-amber-200/60 dark:border-amber-800/50 mt-2">
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                Werte für <strong>1 Basis-Portion</strong> (Standard: ${baseMacros.kcal} kcal · ${baseMacros.p}g P / ${baseMacros.c}g C / ${baseMacros.f}g F)
+              </p>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div>
+                  <label for="recipe-macro-kcal" class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Kalorien (kcal)</label>
+                  <input id="recipe-macro-kcal" type="number" inputmode="numeric" min="0" max="5000" value="${Number(r.kcal) || 0}" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold" />
+                </div>
+                <div>
+                  <label for="recipe-macro-p" class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Protein (g)</label>
+                  <input id="recipe-macro-p" type="number" inputmode="numeric" min="0" max="500" value="${Number(r.protein) || 0}" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold" />
+                </div>
+                <div>
+                  <label for="recipe-macro-c" class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Kohlenhydrate (g)</label>
+                  <input id="recipe-macro-c" type="number" inputmode="numeric" min="0" max="500" value="${Number(r.carbs) || 0}" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold" />
+                </div>
+                <div>
+                  <label for="recipe-macro-f" class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Fett (g)</label>
+                  <input id="recipe-macro-f" type="number" inputmode="numeric" min="0" max="500" value="${Number(r.fat) || 0}" class="w-full mt-1 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-bold" />
+                </div>
+              </div>
+              ${r.hasMacroOverride ? `
+                <button type="button" onclick="resetRecipeMacrosFromModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold">
+                  ↩️ Standardwerte
+                </button>
+              ` : ''}
+            </div>
+          </details>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="saveRecipeNoteFromModal()" class="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shadow-sm">💾 Speichern</button>
             <button type="button" onclick="cancelRecipeNoteEditor()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold">Abbrechen</button>
@@ -1945,7 +2049,14 @@ function renderRecipeModalContent(preserveScroll) {
       </div>
 
       <div class="grid grid-cols-4 gap-2 text-center">
-        <div class="p-2 rounded-xl bg-brand-50 dark:bg-brand-950/50"><div class="text-sm font-extrabold text-brand-700 dark:text-brand-300">${sc.kcal}</div><div class="text-[10px] text-slate-500">kcal</div></div>
+        ${(fitnessOn || r.hasMacroOverride) ? `
+          <button type="button" onclick="openRecipeNoteEditor(true)" title="Eigene Nährwerte für 1 Portion anpassen" class="p-2 rounded-xl bg-brand-50 hover:bg-brand-100/80 dark:bg-brand-950/50 dark:hover:bg-brand-950/80 transition text-center">
+            <div class="text-sm font-extrabold text-brand-700 dark:text-brand-300">${sc.kcal}</div>
+            <div class="text-[10px] text-slate-500 dark:text-slate-400 flex items-center justify-center gap-0.5">${r.hasMacroOverride ? '<span class="text-brand-700 dark:text-brand-300 font-bold">✏️ Angepasst</span>' : '<span>kcal ✏️</span>'}</div>
+          </button>
+        ` : `
+          <div class="p-2 rounded-xl bg-brand-50 dark:bg-brand-950/50"><div class="text-sm font-extrabold text-brand-700 dark:text-brand-300">${sc.kcal}</div><div class="text-[10px] text-slate-500">kcal</div></div>
+        `}
         <div class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50"><div class="text-sm font-extrabold text-emerald-700 dark:text-emerald-300">${sc.protein}g</div><div class="text-[10px] text-slate-500">Protein</div></div>
         <div class="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/50"><div class="text-sm font-extrabold text-amber-700 dark:text-amber-300">${sc.carbs}g</div><div class="text-[10px] text-slate-500">Carbs</div></div>
         <div class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50"><div class="text-sm font-extrabold text-indigo-700 dark:text-indigo-300">${sc.fat}g</div><div class="text-[10px] text-slate-500">Fett</div></div>
@@ -2063,6 +2174,7 @@ function openRecipeModal(recipeId, multiplier, isDoublePrep, keepRunningTimer) {
     isDoublePrep: !!isDoublePrep,
     portionChanged: false,
     editingNote: false,
+    editingMacrosOpen: false,
     checkedIngs: {},
     checkedSteps: {}
   };

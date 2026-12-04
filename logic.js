@@ -321,6 +321,7 @@ function createCleanState(themeOverride) {
     profiles: [],
     customRecipes: [],
     recipeNotes: {},
+    recipeMacroOverrides: {},
     pantry: [],
     apiKey: '',
     theme: themeOverride || ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'),
@@ -362,6 +363,7 @@ function createDefaultState() {
     profiles: profiles,
     customRecipes: dedicatedCustom,
     recipeNotes: {},
+    recipeMacroOverrides: {},
     pantry: DEFAULT_PANTRY.map(p => ({ ...p, updatedAt: Date.now() })),
     apiKey: dedicatedKey,
     theme: (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
@@ -545,6 +547,37 @@ function sanitizeState(parsed) {
     });
   }
   parsed.recipeNotes = cleanNotes;
+
+  const cleanMacroOverrides = {};
+  if (parsed.recipeMacroOverrides && typeof parsed.recipeMacroOverrides === 'object' && !Array.isArray(parsed.recipeMacroOverrides)) {
+    const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
+    Object.keys(parsed.recipeMacroOverrides).forEach(k => {
+      if (typeof k !== 'string' || !k || k.length > 120 || forbiddenKeys.has(k)) return;
+      if (!hasOwn(parsed.recipeMacroOverrides, k)) return;
+      const ov = parsed.recipeMacroOverrides[k];
+      if (!ov || typeof ov !== 'object' || Array.isArray(ov)) return;
+      const rawKcal = ov.kcal;
+      const rawP = ov.p !== undefined ? ov.p : ov.protein;
+      const rawC = ov.c !== undefined ? ov.c : ov.carbs;
+      const rawF = ov.f !== undefined ? ov.f : ov.fat;
+      const kcal = Number(rawKcal);
+      const p = Number(rawP);
+      const c = Number(rawC);
+      const f = Number(rawF);
+      if (rawKcal === '' || rawKcal === null || rawP === '' || rawP === null || rawC === '' || rawC === null || rawF === '' || rawF === null) return;
+      if (!isFinite(kcal) || kcal < 0 || kcal > 5000) return;
+      if (!isFinite(p) || p < 0 || p > 500) return;
+      if (!isFinite(c) || c < 0 || c > 500) return;
+      if (!isFinite(f) || f < 0 || f > 500) return;
+      cleanMacroOverrides[k] = {
+        kcal: Math.round(kcal),
+        p: Math.round(p),
+        c: Math.round(c),
+        f: Math.round(f)
+      };
+    });
+  }
+  parsed.recipeMacroOverrides = cleanMacroOverrides;
   parsed.lastIntegrationReport = null;
   if (!parsed.externalRecipesSource) parsed.externalRecipesSource = fallback.externalRecipesSource;
   return parsed;
@@ -778,6 +811,120 @@ function getActiveProfile(stateObj) {
   return st.profiles.find(p => p.id === st.activeProfileId) || st.profiles[0];
 }
 
+function getRecipeMacroOverride(recipeId) {
+  if (!recipeId || typeof recipeId !== 'string') return null;
+  const overrides = (typeof appState !== 'undefined' && appState && appState.recipeMacroOverrides && typeof appState.recipeMacroOverrides === 'object')
+    ? appState.recipeMacroOverrides
+    : null;
+  if (!overrides) return null;
+  if (hasOwn(overrides, recipeId) && overrides[recipeId] && typeof overrides[recipeId] === 'object') {
+    return overrides[recipeId];
+  }
+  if (hasOwn(FALLBACK_TO_EXTERNAL_ID_MAP, recipeId)) {
+    const mappedId = FALLBACK_TO_EXTERNAL_ID_MAP[recipeId];
+    if (hasOwn(overrides, mappedId) && overrides[mappedId] && typeof overrides[mappedId] === 'object') {
+      return overrides[mappedId];
+    }
+  }
+  return null;
+}
+
+function applyRecipeMacroOverride(recipe) {
+  if (!recipe || typeof recipe !== 'object' || !recipe.id) return recipe;
+  if (recipe.hasMacroOverride) return recipe;
+  const ov = getRecipeMacroOverride(recipe.id);
+  if (!ov) return recipe;
+  const baseKcal = Number(recipe.kcal) || 0;
+  const baseP = Number(recipe.protein) || 0;
+  const baseC = Number(recipe.carbs) || 0;
+  const baseF = Number(recipe.fat) || 0;
+  return {
+    ...recipe,
+    kcal: ov.kcal,
+    protein: ov.p,
+    carbs: ov.c,
+    fat: ov.f,
+    p: ov.p,
+    c: ov.c,
+    f: ov.f,
+    hasMacroOverride: true,
+    _baseMacros: {
+      kcal: baseKcal,
+      protein: baseP,
+      carbs: baseC,
+      fat: baseF,
+      p: baseP,
+      c: baseC,
+      f: baseF
+    }
+  };
+}
+
+function rebalanceAffectedDaysForRecipe(recipeId) {
+  const profile = getActiveProfile();
+  if (!profile || !profile.weekPlan || typeof profile.weekPlan !== 'object') return;
+  const mappedId = hasOwn(FALLBACK_TO_EXTERNAL_ID_MAP, recipeId) ? FALLBACK_TO_EXTERNAL_ID_MAP[recipeId] : null;
+  DAYS.forEach(d => {
+    const meals = Array.isArray(profile.weekPlan[d.key]) ? profile.weekPlan[d.key] : [];
+    const usesRecipe = meals.some(m => m && !m.isOut && (
+      m.recipeId === recipeId ||
+      (mappedId && m.recipeId === mappedId) ||
+      (hasOwn(FALLBACK_TO_EXTERNAL_ID_MAP, m.recipeId) && FALLBACK_TO_EXTERNAL_ID_MAP[m.recipeId] === recipeId)
+    ));
+    if (usesRecipe) {
+      rebalanceDayPortionsForProfile(profile, d.key);
+      syncMealPrepAfterDayChange(profile, d.key);
+    }
+  });
+}
+
+function setRecipeMacroOverride(recipeId, macros) {
+  if (!recipeId || typeof recipeId !== 'string' || recipeId.length > 120) return null;
+  if (recipeId === '__proto__' || recipeId === 'constructor' || recipeId === 'prototype') return null;
+  if (!macros || typeof macros !== 'object') return null;
+
+  const rawKcal = macros.kcal;
+  const rawP = macros.p !== undefined ? macros.p : macros.protein;
+  const rawC = macros.c !== undefined ? macros.c : macros.carbs;
+  const rawF = macros.f !== undefined ? macros.f : macros.fat;
+  const kcal = Number(rawKcal);
+  const p = Number(rawP);
+  const c = Number(rawC);
+  const f = Number(rawF);
+
+  if (!isFinite(kcal) || kcal < 0 || kcal > 5000) return null;
+  if (!isFinite(p) || p < 0 || p > 500) return null;
+  if (!isFinite(c) || c < 0 || c > 500) return null;
+  if (!isFinite(f) || f < 0 || f > 500) return null;
+
+  if (!appState.recipeMacroOverrides || typeof appState.recipeMacroOverrides !== 'object' || Array.isArray(appState.recipeMacroOverrides)) {
+    appState.recipeMacroOverrides = {};
+  }
+
+  const entry = {
+    kcal: Math.round(kcal),
+    p: Math.round(p),
+    c: Math.round(c),
+    f: Math.round(f)
+  };
+  appState.recipeMacroOverrides[recipeId] = entry;
+  rebalanceAffectedDaysForRecipe(recipeId);
+  saveState();
+  return entry;
+}
+
+function clearRecipeMacroOverride(recipeId) {
+  if (!recipeId || typeof recipeId !== 'string') return;
+  if (appState.recipeMacroOverrides && typeof appState.recipeMacroOverrides === 'object') {
+    delete appState.recipeMacroOverrides[recipeId];
+    if (hasOwn(FALLBACK_TO_EXTERNAL_ID_MAP, recipeId)) {
+      delete appState.recipeMacroOverrides[FALLBACK_TO_EXTERNAL_ID_MAP[recipeId]];
+    }
+  }
+  rebalanceAffectedDaysForRecipe(recipeId);
+  saveState();
+}
+
 function getAllRecipes(customOverride, externalOverride) {
   const seen = new Set();
   const merged = [];
@@ -786,11 +933,14 @@ function getAllRecipes(customOverride, externalOverride) {
     arr.forEach(r => {
       if (r && r.id && !seen.has(r.id)) {
         seen.add(r.id);
-        merged.push(r);
+        merged.push(applyRecipeMacroOverride(r));
       }
     });
   };
-  addList(customOverride !== undefined ? customOverride : appState.customRecipes);
+  const customList = customOverride !== undefined
+    ? customOverride
+    : (typeof appState !== 'undefined' && appState ? appState.customRecipes : []);
+  addList(customList);
   const ext = externalOverride !== undefined ? externalOverride : externalRecipesList;
   if (ext && ext.length > 0) {
     addList(ext);
@@ -804,10 +954,11 @@ function getRecipeById(id, poolOverride) {
   if (!id || typeof id !== 'string') return null;
   const list = poolOverride || getAllRecipes();
   const direct = list.find(r => r && r.id === id);
-  if (direct) return direct;
+  if (direct) return applyRecipeMacroOverride(direct);
   if (hasOwn(FALLBACK_TO_EXTERNAL_ID_MAP, id)) {
     const mappedId = FALLBACK_TO_EXTERNAL_ID_MAP[id];
-    return list.find(r => r && r.id === mappedId) || null;
+    const mapped = list.find(r => r && r.id === mappedId) || null;
+    return mapped ? applyRecipeMacroOverride(mapped) : null;
   }
   return null;
 }
@@ -3471,7 +3622,59 @@ function runFullIntegrationTests() {
     else if (appState.recipeNotes) delete appState.recipeNotes['qa_note_test_id'];
   }
 
-  s9.finish('Mehrwort-Matching, Pulver-Erkennung, Prototype-/Backup-Schutz, Fallback-IDs & Rezept-Notizen bestanden.');
+  // Nährwert-Overrides: sanitizeState(), setRecipeMacroOverride() & clearRecipeMacroOverride()
+  const hostileOverridesObj = Object.create(null);
+  hostileOverridesObj['__proto__'] = { kcal: 500, p: 20, c: 50, f: 10 };
+  hostileOverridesObj['constructor'] = { kcal: 500, p: 20, c: 50, f: 10 };
+  hostileOverridesObj['prototype'] = { kcal: 500, p: 20, c: 50, f: 10 };
+  hostileOverridesObj['r_nan'] = { kcal: NaN, p: 20, c: 50, f: 10 };
+  hostileOverridesObj['r_neg'] = { kcal: 500, p: -5, c: 50, f: 10 };
+  hostileOverridesObj['r_ok'] = { kcal: 612.6, p: 34.4, c: 71.8, f: 18.2 };
+  const ovSan = sanitizeState({ ...protoBackup, recipeMacroOverrides: hostileOverridesObj });
+  s9.assert(
+    !hasOwn(ovSan.recipeMacroOverrides, '__proto__') &&
+    !hasOwn(ovSan.recipeMacroOverrides, 'constructor') &&
+    !hasOwn(ovSan.recipeMacroOverrides, 'prototype'),
+    'sanitizeState ließ Prototype-Keys in recipeMacroOverrides durch'
+  );
+  s9.assert(
+    !hasOwn(ovSan.recipeMacroOverrides, 'r_nan') && !hasOwn(ovSan.recipeMacroOverrides, 'r_neg'),
+    'sanitizeState filterte NaN/negative Werte in recipeMacroOverrides nicht'
+  );
+  s9.assert(
+    ovSan.recipeMacroOverrides.r_ok &&
+    ovSan.recipeMacroOverrides.r_ok.kcal === 613 &&
+    ovSan.recipeMacroOverrides.r_ok.p === 34 &&
+    ovSan.recipeMacroOverrides.r_ok.c === 72 &&
+    ovSan.recipeMacroOverrides.r_ok.f === 18,
+    'sanitizeState rundete gültigen Override nicht korrekt'
+  );
+
+  const testOvPool = [{ id: 'qa_ov_rec', name: 'QA Override Test', kcal: 700, protein: 35, carbs: 80, fat: 20, ingredients: [], steps: [] }];
+  const prevOv = getRecipeMacroOverride('qa_ov_rec');
+  try {
+    setRecipeMacroOverride('qa_ov_rec', { kcal: 820, p: 42, c: 90, f: 25 });
+    const withOv = getRecipeById('qa_ov_rec', testOvPool);
+    s9.assert(
+      !!withOv && withOv.kcal === 820 && withOv.protein === 42 && withOv.carbs === 90 && withOv.fat === 25 && withOv.hasMacroOverride === true,
+      'setRecipeMacroOverride wirkte nicht auf getRecipeById()'
+    );
+    s9.assert(
+      testOvPool[0].kcal === 700 && testOvPool[0].protein === 35,
+      'applyRecipeMacroOverride mutierte das Original-Rezeptobjekt'
+    );
+    clearRecipeMacroOverride('qa_ov_rec');
+    const restored = getRecipeById('qa_ov_rec', testOvPool);
+    s9.assert(
+      !!restored && restored.kcal === 700 && restored.protein === 35 && !restored.hasMacroOverride,
+      'clearRecipeMacroOverride stellte Originalwerte nicht wieder her'
+    );
+  } finally {
+    if (prevOv) setRecipeMacroOverride('qa_ov_rec', prevOv);
+    else if (appState.recipeMacroOverrides) delete appState.recipeMacroOverrides['qa_ov_rec'];
+  }
+
+  s9.finish('Mehrwort-Matching, Pulver-Erkennung, Prototype-/Backup-Schutz, Notizen & Nährwert-Overrides bestanden.');
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));
   const allPassed = passedAssertions === totalAssertions;
