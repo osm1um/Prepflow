@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'prepflow-cache-v2.7.4';
+const CACHE_NAME = 'prepflow-cache-v2.7.5';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -58,7 +58,6 @@ self.addEventListener('install', (event) => {
         await precacheAppShell(cache);
         await precacheOptionalAssets(cache);
       })
-      .then(() => self.skipWaiting())
   );
 });
 
@@ -140,6 +139,7 @@ function handleStrictCacheFirst(req, fallbackToIndex) {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (!req || req.method !== 'GET') return;
+  if (req.cache === 'no-store') return;
 
   const url = new URL(req.url);
 

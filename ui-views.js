@@ -2050,6 +2050,12 @@ function saveCustomRecipe(e) {
       isAI: !!prev.isAI
     }, 0);
     appState.customRecipes[existingIdx] = updated;
+    if (appState.recipeMacroOverrides && hasOwn(appState.recipeMacroOverrides, prev.id)) {
+      delete appState.recipeMacroOverrides[prev.id];
+    }
+    if (typeof rebalanceAffectedDaysForRecipe === 'function') {
+      rebalanceAffectedDaysForRecipe(prev.id);
+    }
     editingRecipeId = null;
     appState.recipeSubTab = 'db';
     saveState();

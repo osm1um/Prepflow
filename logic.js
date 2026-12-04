@@ -2911,7 +2911,7 @@ function initPWA() {
         }
       });
 
-      navigator.serviceWorker.register('./sw.js').then((reg) => {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
         pwaStatus.swRegistered = true;
         if (reg && reg.waiting && hadController && typeof showToast === 'function') {
           showToast('🔄 Neues Update bereit – unter Profil → System aktualisieren.', 'info', 4000);
@@ -3025,6 +3025,41 @@ async function checkForAppUpdate(btnEl) {
             restoreBtn();
           }
         });
+        return;
+      }
+
+      // iOS-Safari-Fallback: Falls reg.update() keinen waiting/installing SW liefert,
+      // Live-Version direkt vom Server gegen APP_VERSION prüfen.
+      let remoteVersion = null;
+      try {
+        const verRes = await fetch('./data.js?t=' + Date.now(), { cache: 'no-store' });
+        if (verRes && verRes.ok) {
+          const verText = await verRes.text();
+          const verMatch = verText.match(/const\s+APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+          if (verMatch && verMatch[1]) remoteVersion = verMatch[1].trim();
+        }
+      } catch (_) {}
+
+      if (remoteVersion && remoteVersion !== APP_VERSION) {
+        waitingForControllerChange = true;
+        if (typeof showToast === 'function') {
+          showToast('🔄 Neue Version (' + remoteVersion + ') gefunden – lade Update...', 'info', 4000);
+        }
+        try {
+          if (typeof caches !== 'undefined' && caches && typeof caches.keys === 'function') {
+            const cacheKeys = await caches.keys();
+            await Promise.all(
+              cacheKeys
+                .filter(k => typeof k === 'string' && k.indexOf('prepflow-cache-') === 0)
+                .map(k => caches.delete(k))
+            );
+          }
+        } catch (_) {}
+        try {
+          await reg.unregister();
+        } catch (_) {}
+        swReloading = true;
+        setTimeout(() => { window.location.reload(); }, 300);
         return;
       }
 

@@ -1869,10 +1869,16 @@ function saveRecipeNoteFromModal() {
 
   if (r && kcalEl && pEl && cEl && fEl) {
     const base = r._baseMacros || { kcal: Number(r.kcal) || 0, p: Number(r.protein) || 0, c: Number(r.carbs) || 0, f: Number(r.fat) || 0 };
-    const nKcal = Math.max(0, Math.min(5000, Math.round(Number(kcalEl.value))));
-    const nP = Math.max(0, Math.min(500, Math.round(Number(pEl.value))));
-    const nC = Math.max(0, Math.min(500, Math.round(Number(cEl.value))));
-    const nF = Math.max(0, Math.min(500, Math.round(Number(fEl.value))));
+    const parseMacroInput = (el, fallbackVal, maxVal) => {
+      const raw = String(el && el.value != null ? el.value : '').trim();
+      const num = raw === '' ? Number(fallbackVal) : Number(raw);
+      const safe = isFinite(num) ? num : (Number(fallbackVal) || 0);
+      return Math.max(0, Math.min(maxVal, Math.round(safe)));
+    };
+    const nKcal = parseMacroInput(kcalEl, r.kcal, 5000);
+    const nP = parseMacroInput(pEl, r.protein, 500);
+    const nC = parseMacroInput(cEl, r.carbs, 500);
+    const nF = parseMacroInput(fEl, r.fat, 500);
 
     if (isFinite(nKcal) && isFinite(nP) && isFinite(nC) && isFinite(nF)) {
       const matchesBase = (nKcal === Math.round(base.kcal) && nP === Math.round(base.p) && nC === Math.round(base.c) && nF === Math.round(base.f));
