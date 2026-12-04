@@ -494,7 +494,7 @@ function renderMealCard(profile, dayKey, meal, idx) {
             ${meal.fromPrevDayPrep ? '<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">♻️ Reste von gestern</span>' : ''}
             ${allergenConflicts.length ? `<span class="px-1.5 py-0.5 rounded-md bg-red-600 text-white">⚠️ ${escHtml(allergenConflicts.join(', '))}</span>` : ''}
           </div>
-          <h3 class="text-sm sm:text-base font-extrabold leading-snug mt-0.5 break-words ${eaten ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'}">${escHtml(r.name)}</h3>
+          <h3 class="text-sm sm:text-base font-extrabold leading-snug mt-0.5 break-words ${eaten ? 'line-through text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'}">${escHtml(r.name)}${getRecipeNote(r.id) ? ' <span title="Eigene Notiz vorhanden" class="inline-block text-xs align-baseline">📝</span>' : ''}</h3>
           ${fitnessOn ? `
             <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
               <strong>${sc.kcal} kcal</strong> • ${sc.protein}g P • ${sc.carbs}g C • ${sc.fat}g F
@@ -1431,6 +1431,7 @@ function buildRecipeGridHtml(profile) {
           <h3 class="text-sm font-extrabold leading-snug break-words">${escHtml(r.name)}</h3>
           <div class="flex flex-wrap gap-1.5">
             ${badgeHtml}
+            ${getRecipeNote(r.id) ? '<span title="Eigene Notiz vorhanden" class="inline-flex items-center px-1.5 py-0.5 rounded-lg bg-amber-100/90 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-[11px] font-bold">📝</span>' : ''}
             ${allergenConflicts.length ? `<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-red-600 text-white text-[11px] font-extrabold">⚠️ Allergen: ${escHtml(allergenConflicts.join(', '))}</span>` : ''}
           </div>
           <div class="text-[11px] text-slate-500">

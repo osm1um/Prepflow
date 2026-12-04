@@ -18,6 +18,7 @@ let activeModalRecipe = {
   multiplier: 1,
   isDoublePrep: false,
   portionChanged: false,
+  editingNote: false,
   checkedIngs: {},
   checkedSteps: {}
 };
@@ -1823,6 +1824,48 @@ function cycleModalIngredientPantryStatus(pantryId) {
   showToast(toastText, 'info', 1800);
 }
 
+function openRecipeNoteEditor() {
+  activeModalRecipe.editingNote = true;
+  renderRecipeModalContent(true);
+  setTimeout(() => {
+    const ta = document.getElementById('recipe-note-input');
+    if (ta) {
+      ta.focus();
+      try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+    }
+  }, 40);
+}
+
+function cancelRecipeNoteEditor() {
+  activeModalRecipe.editingNote = false;
+  renderRecipeModalContent(true);
+}
+
+function saveRecipeNoteFromModal() {
+  if (!activeModalRecipe || !activeModalRecipe.id) return;
+  const ta = document.getElementById('recipe-note-input');
+  const saved = setRecipeNote(activeModalRecipe.id, ta ? ta.value : '');
+  activeModalRecipe.editingNote = false;
+  triggerHaptic(10);
+  renderRecipeModalContent(true);
+  if (typeof renderApp === 'function') renderApp(true);
+  if (typeof showToast === 'function') {
+    showToast(saved ? '📝 Notiz gespeichert' : '🗑️ Notiz gelöscht', saved ? 'success' : 'info', 2000);
+  }
+}
+
+function deleteRecipeNoteFromModal() {
+  if (!activeModalRecipe || !activeModalRecipe.id) return;
+  setRecipeNote(activeModalRecipe.id, '');
+  activeModalRecipe.editingNote = false;
+  triggerHaptic(10);
+  renderRecipeModalContent(true);
+  if (typeof renderApp === 'function') renderApp(true);
+  if (typeof showToast === 'function') {
+    showToast('🗑️ Notiz gelöscht', 'info', 2000);
+  }
+}
+
 function renderRecipeModalContent(preserveScroll) {
   const r = getRecipeById(activeModalRecipe.id);
   if (!r) return;
@@ -1835,6 +1878,8 @@ function renderRecipeModalContent(preserveScroll) {
   const allergenConflicts = profile ? getRecipeAllergenConflicts(r, profile) : [];
   const safeId = escJsAttr(r.id);
   const picker = profile ? recipePickerContext : null;
+  const recipeNote = getRecipeNote(r.id);
+  const isEditingNote = !!activeModalRecipe.editingNote;
 
   openModal(`
     <div class="p-5 space-y-4">
@@ -1857,6 +1902,26 @@ function renderRecipeModalContent(preserveScroll) {
       </div>
 
       <div id="recipe-timer-bar" class="${recipeTimerState.totalSec ? '' : 'hidden'}">${buildRecipeTimerBarHtml()}</div>
+
+      ${isEditingNote ? `
+        <div class="p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/70 space-y-2.5">
+          <div class="text-xs font-extrabold text-amber-900 dark:text-amber-200">📝 Deine Notiz</div>
+          <textarea id="recipe-note-input" rows="3" maxlength="500" placeholder="z. B. Nudeln 1 Min. länger, bei mir ca. 25 Min., extra Knoblauch..." class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-300/90 dark:border-amber-700 text-base sm:text-sm">${escHtml(recipeNote)}</textarea>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="saveRecipeNoteFromModal()" class="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shadow-sm">💾 Speichern</button>
+            <button type="button" onclick="cancelRecipeNoteEditor()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold">Abbrechen</button>
+            ${recipeNote ? `<button type="button" onclick="deleteRecipeNoteFromModal()" class="min-h-[44px] px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900 text-xs font-bold">🗑️ Löschen</button>` : ''}
+          </div>
+        </div>
+      ` : (recipeNote ? `
+        <div class="p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/70 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-amber-900 dark:text-amber-200">📝 Deine Notiz</span>
+            <button type="button" onclick="openRecipeNoteEditor()" title="Notiz bearbeiten" aria-label="Notiz bearbeiten" class="w-8 h-8 rounded-lg bg-white/90 dark:bg-slate-900/80 border border-amber-200 dark:border-amber-800 text-xs font-bold shrink-0">✏️</button>
+          </div>
+          <p class="text-xs sm:text-sm leading-relaxed text-amber-950/90 dark:text-amber-100/90 whitespace-pre-line break-words">${escHtml(recipeNote)}</p>
+        </div>
+      ` : '')}
 
       ${allergenConflicts.length ? `
         <div class="px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 text-xs font-bold">
@@ -1885,6 +1950,12 @@ function renderRecipeModalContent(preserveScroll) {
         <div class="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/50"><div class="text-sm font-extrabold text-amber-700 dark:text-amber-300">${sc.carbs}g</div><div class="text-[10px] text-slate-500">Carbs</div></div>
         <div class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50"><div class="text-sm font-extrabold text-indigo-700 dark:text-indigo-300">${sc.fat}g</div><div class="text-[10px] text-slate-500">Fett</div></div>
       </div>
+
+      ${(!recipeNote && !isEditingNote) ? `
+        <button type="button" onclick="openRecipeNoteEditor()" class="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-amber-50/70 dark:bg-slate-800/70 dark:hover:bg-amber-950/30 border border-dashed border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1.5 transition">
+          <span>📝 Notiz</span>
+        </button>
+      ` : ''}
 
       <div class="space-y-1.5">
         <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Zutaten (${String(m).replace('.', ',')}×${isHouseholdUnits ? ' • 🥄 TL/EL' : ''} • 🛒 = fehlt im Vorrat)</h3>
@@ -1991,6 +2062,7 @@ function openRecipeModal(recipeId, multiplier, isDoublePrep, keepRunningTimer) {
     multiplier: Math.max(0.25, Number(multiplier) || 1),
     isDoublePrep: !!isDoublePrep,
     portionChanged: false,
+    editingNote: false,
     checkedIngs: {},
     checkedSteps: {}
   };

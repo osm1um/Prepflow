@@ -320,6 +320,7 @@ function createCleanState(themeOverride) {
     activeProfileId: null,
     profiles: [],
     customRecipes: [],
+    recipeNotes: {},
     pantry: [],
     apiKey: '',
     theme: themeOverride || ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'),
@@ -360,6 +361,7 @@ function createDefaultState() {
     activeProfileId: profiles[0].id,
     profiles: profiles,
     customRecipes: dedicatedCustom,
+    recipeNotes: {},
     pantry: DEFAULT_PANTRY.map(p => ({ ...p, updatedAt: Date.now() })),
     apiKey: dedicatedKey,
     theme: (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
@@ -530,6 +532,19 @@ function sanitizeState(parsed) {
     if (typeof parsed.booster.tipIndex !== 'number') parsed.booster.tipIndex = getDayOfYearIndex();
     if (!['supplements', 'funfact', 'tip'].includes(parsed.booster.mode)) parsed.booster.mode = 'supplements';
   }
+  const cleanNotes = {};
+  if (parsed.recipeNotes && typeof parsed.recipeNotes === 'object' && !Array.isArray(parsed.recipeNotes)) {
+    const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
+    Object.keys(parsed.recipeNotes).forEach(k => {
+      if (typeof k !== 'string' || !k || k.length > 120 || forbiddenKeys.has(k)) return;
+      if (!hasOwn(parsed.recipeNotes, k)) return;
+      const rawVal = parsed.recipeNotes[k];
+      if (typeof rawVal !== 'string') return;
+      const trimmed = rawVal.trim().slice(0, 500);
+      if (trimmed) cleanNotes[k] = trimmed;
+    });
+  }
+  parsed.recipeNotes = cleanNotes;
   parsed.lastIntegrationReport = null;
   if (!parsed.externalRecipesSource) parsed.externalRecipesSource = fallback.externalRecipesSource;
   return parsed;
@@ -795,6 +810,40 @@ function getRecipeById(id, poolOverride) {
     return list.find(r => r && r.id === mappedId) || null;
   }
   return null;
+}
+
+function getRecipeNote(recipeId) {
+  if (!recipeId || typeof recipeId !== 'string') return '';
+  const notes = (appState && appState.recipeNotes && typeof appState.recipeNotes === 'object')
+    ? appState.recipeNotes
+    : null;
+  if (!notes) return '';
+  if (hasOwn(notes, recipeId) && typeof notes[recipeId] === 'string') {
+    return notes[recipeId];
+  }
+  if (hasOwn(FALLBACK_TO_EXTERNAL_ID_MAP, recipeId)) {
+    const mappedId = FALLBACK_TO_EXTERNAL_ID_MAP[recipeId];
+    if (hasOwn(notes, mappedId) && typeof notes[mappedId] === 'string') {
+      return notes[mappedId];
+    }
+  }
+  return '';
+}
+
+function setRecipeNote(recipeId, rawText) {
+  if (!recipeId || typeof recipeId !== 'string' || recipeId.length > 120) return '';
+  if (recipeId === '__proto__' || recipeId === 'constructor' || recipeId === 'prototype') return '';
+  if (!appState.recipeNotes || typeof appState.recipeNotes !== 'object' || Array.isArray(appState.recipeNotes)) {
+    appState.recipeNotes = {};
+  }
+  const cleaned = String(rawText == null ? '' : rawText).trim().slice(0, 500);
+  if (!cleaned) {
+    delete appState.recipeNotes[recipeId];
+  } else {
+    appState.recipeNotes[recipeId] = cleaned;
+  }
+  saveState();
+  return cleaned;
 }
 
 function migrateFallbackIdsInProfile(profile, pool) {
@@ -3399,7 +3448,30 @@ function runFullIntegrationTests() {
   const extPoolMock = [{ id: 'r01', name: 'Externes Overnight-Oats', kcal: 700, protein: 35, carbs: 80, fat: 20, ingredients: [], steps: [] }];
   const fbResolved = getRecipeById('fb01', extPoolMock);
   s9.assert(!!fbResolved && fbResolved.id === 'r01', 'getRecipeById("fb01", externalPool) löste nicht auf r01 auf');
-  s9.finish('Mehrwort-Matching, Pulver-Erkennung, Prototype-/Backup-Schutz & Fallback-ID-Mapping bestanden.');
+  // Rezept-Notizen: sanitizeState() & setRecipeNote() / getRecipeNote()
+  const hostileNotesObj = Object.create(null);
+  hostileNotesObj['__proto__'] = 'evil';
+  hostileNotesObj['constructor'] = 'evil2';
+  hostileNotesObj['prototype'] = 'evil3';
+  hostileNotesObj['r01'] = '  ' + 'A'.repeat(600) + '  ';
+  hostileNotesObj['r02'] = '   ';
+  const notesSan = sanitizeState({ ...protoBackup, recipeNotes: hostileNotesObj });
+  s9.assert(!hasOwn(notesSan.recipeNotes, '__proto__') && !hasOwn(notesSan.recipeNotes, 'constructor') && !hasOwn(notesSan.recipeNotes, 'prototype'), 'sanitizeState ließ Prototype-Keys in recipeNotes durch');
+  s9.assert(notesSan.recipeNotes.r01 && notesSan.recipeNotes.r01.length === 500, 'sanitizeState kürzte überlange Notiz nicht auf 500 Zeichen');
+  s9.assert(!hasOwn(notesSan.recipeNotes, 'r02'), 'sanitizeState ließ leere Notiz stehen');
+
+  const prevTestNote = getRecipeNote('qa_note_test_id');
+  try {
+    setRecipeNote('qa_note_test_id', '  Nudeln 1 Min. länger  ');
+    s9.assert(getRecipeNote('qa_note_test_id') === 'Nudeln 1 Min. länger', 'setRecipeNote/getRecipeNote speicherte Notiz nicht korrekt');
+    setRecipeNote('qa_note_test_id', '   ');
+    s9.assert(getRecipeNote('qa_note_test_id') === '' && !hasOwn(appState.recipeNotes, 'qa_note_test_id'), 'setRecipeNote löschte leere Notiz nicht sauber');
+  } finally {
+    if (prevTestNote) setRecipeNote('qa_note_test_id', prevTestNote);
+    else if (appState.recipeNotes) delete appState.recipeNotes['qa_note_test_id'];
+  }
+
+  s9.finish('Mehrwort-Matching, Pulver-Erkennung, Prototype-/Backup-Schutz, Fallback-IDs & Rezept-Notizen bestanden.');
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));
   const allPassed = passedAssertions === totalAssertions;
