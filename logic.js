@@ -607,17 +607,49 @@ function loadState() {
   let raw = null;
   try {
     raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createDefaultState();
-    const parsed = JSON.parse(raw);
-    return sanitizeState(parsed);
+  } catch (e) {
+    return createDefaultState();
+  }
+
+  // Falls STORAGE_KEY leer ist, aber ein gültiges Notfall-Backup unter prepflow_state_corrupted liegt
+  // (z. B. nach einem früheren Startup-Fehler), automatisch & verlustfrei wiederherstellen.
+  if (!raw) {
+    try {
+      const rescuedRaw = localStorage.getItem('prepflow_state_corrupted');
+      if (rescuedRaw) {
+        const rescuedParsed = JSON.parse(rescuedRaw);
+        if (rescuedParsed && typeof rescuedParsed === 'object' && Array.isArray(rescuedParsed.profiles)) {
+          const restored = sanitizeState(rescuedParsed);
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
+            localStorage.removeItem('prepflow_state_corrupted');
+          } catch (_) {}
+          return restored;
+        }
+      }
+    } catch (_) {}
+    return createDefaultState();
+  }
+
+  // Schritt 1: JSON parsen – NUR bei echtem JSON-Syntaxfehler den Key als beschädigt auslagern
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw);
   } catch (e) {
     try {
-      if (raw) localStorage.setItem('prepflow_state_corrupted', raw);
+      localStorage.setItem('prepflow_state_corrupted', raw);
       localStorage.removeItem(STORAGE_KEY);
     } catch (_) {}
     if (typeof window !== 'undefined') {
       window.__pfCorruptedBackupRecovered = true;
     }
+    return createDefaultState();
+  }
+
+  // Schritt 2: sanitizeState separat absichern – bei einem Code-Fehler niemals STORAGE_KEY löschen!
+  try {
+    return sanitizeState(parsed);
+  } catch (e) {
     return createDefaultState();
   }
 }

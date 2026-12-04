@@ -58,6 +58,10 @@
       <button onclick="document.getElementById('fatal-error-banner').style.display='none'" style="background:rgba(255,255,255,0.2); border:none; color:#fff; padding:2px 8px; border-radius:6px; cursor:pointer;">✕</button>
     </div>
     <div id="fatal-error-text" style="white-space:pre-wrap; word-break:break-word;"></div>
+    <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+      <button type="button" onclick="recoverFromFatalError(this)" style="background:#ffffff; color:#991b1b; border:none; padding:6px 10px; border-radius:8px; font-family:system-ui,sans-serif; font-size:12px; font-weight:700; cursor:pointer;">🔄 Update laden &amp; neu starten</button>
+      <span style="font-family:system-ui,sans-serif; font-size:11px; opacity:0.9;">Deine gespeicherten Daten bleiben erhalten.</span>
+    </div>
   </div>
 
   <!-- ==================== TOP HEADER (MOBILE-SAFE) ==================== -->
@@ -158,6 +162,47 @@
       showFatalError(message, source, lineno, colno);
       return false;
     };
+
+    function recoverFromFatalError(btn) {
+      try {
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '⏳ Prüfe Update...';
+        }
+        var reloaded = false;
+        var doReload = function() {
+          if (reloaded) return;
+          reloaded = true;
+          window.location.reload();
+        };
+        if ('serviceWorker' in navigator && navigator.serviceWorker) {
+          navigator.serviceWorker.addEventListener('controllerchange', doReload);
+          navigator.serviceWorker.getRegistration().then(function(reg) {
+            if (!reg) return doReload();
+            return reg.update().then(function() {
+              if (reg.waiting) {
+                try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+                setTimeout(doReload, 2000);
+              } else if (reg.installing) {
+                reg.installing.addEventListener('statechange', function() {
+                  if (reg.waiting) {
+                    try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+                  }
+                  if (reg.installing && reg.installing.state === 'activated') doReload();
+                });
+                setTimeout(doReload, 3000);
+              } else {
+                doReload();
+              }
+            });
+          }).catch(doReload);
+        } else {
+          doReload();
+        }
+      } catch (e) {
+        window.location.reload();
+      }
+    }
 
     window.addEventListener('unhandledrejection', function(event) {
       var reason = event && event.reason ? (event.reason.message || String(event.reason)) : 'Promise abgelehnt';
