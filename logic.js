@@ -622,7 +622,8 @@ function loadState() {
   }
 }
 
-let appState = loadState();
+let appState = null;
+appState = loadState();
 
 function saveState() {
   try {
