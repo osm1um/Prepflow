@@ -3395,6 +3395,7 @@ function runFullIntegrationTests() {
   const suites = [];
   let totalAssertions = 0;
   let passedAssertions = 0;
+  const savedWeekOffset = appState.activeWeekOffset;
 
   function createSuite(title) {
     const failures = [];
@@ -3449,6 +3450,8 @@ function runFullIntegrationTests() {
     customShoppingItems: []
   };
 
+  appState.activeWeekOffset = 0;
+  try {
   /* --- SUITE 1: Daten-, Duplikat-, Allergie- & Clean-State-Integrität --- */
   const s1 = createSuite('1. Daten-, Duplikat-, Allergie- & Clean-State-Integrität');
   const seenIds = new Set();
@@ -4232,6 +4235,9 @@ function runFullIntegrationTests() {
     'Migration ohne weekStartIso veränderte bestehenden weekPlan'
   );
   s11.finish('Lazy-NextWeek-Plan, Wochen-Einkauf, Montags-Rollover & v2.8-Migration bestanden.');
+  } finally {
+    appState.activeWeekOffset = savedWeekOffset;
+  }
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));
   const allPassed = passedAssertions === totalAssertions;

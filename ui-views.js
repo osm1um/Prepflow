@@ -2398,11 +2398,18 @@ function setProfileFitnessMode(enabled) {
       profile.nextWeekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 1);
     }
   } else {
-    // Im freien Modus bestehende Gerichte behalten, aber nicht-fixierte auf 1× setzen
-    DAYS.forEach(d => {
-      const meals = (profile.weekPlan && profile.weekPlan[d.key]) || [];
-      meals.forEach(m => {
-        if (m && !m.isLocked && !m.isOut) m.multiplier = 1;
+    // Im freien Modus bestehende Gerichte behalten, aber nicht-fixierte auf 1× setzen (beide Wochen)
+    const plansToReset = [profile.weekPlan];
+    if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') {
+      plansToReset.push(profile.nextWeekPlan);
+    }
+    plansToReset.forEach(plan => {
+      if (!plan || typeof plan !== 'object') return;
+      DAYS.forEach(d => {
+        const meals = Array.isArray(plan[d.key]) ? plan[d.key] : [];
+        meals.forEach(m => {
+          if (m && !m.isLocked && !m.isOut) m.multiplier = 1;
+        });
       });
     });
   }

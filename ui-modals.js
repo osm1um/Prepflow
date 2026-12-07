@@ -2323,7 +2323,7 @@ function openShopAmountModal(key) {
         <label for="shop-amount-override-input" class="text-xs font-bold text-slate-500 dark:text-slate-400">Menge für den Einkauf (auch Freitext wie „1 Netz“):</label>
         <div class="flex items-center gap-2">
           <button type="button" onclick="stepShopAmountInput(-1)" aria-label="Menge verringern" class="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-lg font-extrabold flex items-center justify-center shrink-0 active:scale-95 transition">−</button>
-          <input id="shop-amount-override-input" type="text" maxlength="40" value="${escHtml(item.displayAmount)}" placeholder="z. B. 2 Stk, 500 g, 1 Netz" class="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-extrabold text-center" />
+          <input id="shop-amount-override-input" type="text" maxlength="40" value="${escHtml(item.displayAmount)}" placeholder="z. B. 2 Stk, 500 g, 1 Netz" onkeydown="if(event.key==='Enter'){event.preventDefault();saveShopAmountFromModal();}" class="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-extrabold text-center" />
           <button type="button" onclick="stepShopAmountInput(1)" aria-label="Menge erhöhen" class="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-lg font-extrabold flex items-center justify-center shrink-0 active:scale-95 transition">+</button>
         </div>
       </div>
