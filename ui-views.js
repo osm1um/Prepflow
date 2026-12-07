@@ -22,10 +22,11 @@ let pantryStatusFilter = 'all'; // 'all' | 'restock' | 'have'
 /*************************************************************************
  * 4. UNDO-BALKEN (6 SEKUNDEN RÜCKGÄNGIG, INKL. BLACKLIST & DAYMODES)
  *************************************************************************/
-function showUndoBar(label, prevWeekPlan, profileId, prevBlacklistedRecipes, prevDayModes, extraAction) {
+function showUndoBar(label, prevWeekPlan, profileId, prevBlacklistedRecipes, prevDayModes, extraAction, weekOffsetOverride) {
   clearUndoBar();
   undoSnapshot = {
     profileId: profileId,
+    weekOffset: getActiveWeekOffset(weekOffsetOverride),
     weekPlan: prevWeekPlan,
     blacklistedRecipes: Array.isArray(prevBlacklistedRecipes) ? prevBlacklistedRecipes : null,
     dayModes: (prevDayModes && typeof prevDayModes === 'object') ? prevDayModes : null
@@ -74,12 +75,13 @@ function performUndo() {
   if (!undoSnapshot) return;
   const targetProf = appState.profiles.find(p => p.id === undoSnapshot.profileId);
   if (targetProf && undoSnapshot.weekPlan) {
-    targetProf.weekPlan = undoSnapshot.weekPlan;
+    const targetOff = undoSnapshot.weekOffset === 1 ? 1 : 0;
+    setProfileWeekPlan(targetProf, undoSnapshot.weekPlan, targetOff);
     if (Array.isArray(undoSnapshot.blacklistedRecipes)) {
       targetProf.blacklistedRecipes = undoSnapshot.blacklistedRecipes;
     }
     if (undoSnapshot.dayModes && typeof undoSnapshot.dayModes === 'object') {
-      targetProf.dayModes = undoSnapshot.dayModes;
+      setProfileDayModes(targetProf, undoSnapshot.dayModes, targetOff);
     }
     saveState();
     clearUndoBar();
@@ -309,11 +311,65 @@ function renderApp(skipAnim) {
 /*************************************************************************
  * 7. TAB 1: PLANER (MIT ERSTSTART-BANNER & 📖 WÄHLEN -> PICKER-MODUS)
  *************************************************************************/
+function setActiveWeekOffset(offset) {
+  const nextOff = offset === 1 ? 1 : 0;
+  const prevOff = getActiveWeekOffset();
+  const profile = getActiveProfile();
+  appState.activeWeekOffset = nextOff;
+  if (profile && nextOff === 1) {
+    getProfileWeekPlan(profile, 1);
+  }
+  if (nextOff !== prevOff) {
+    appState.selectedDay = nextOff === 1 ? 'mon' : getTodayDayKey();
+    if (nextOff === 1 && appState.shopRange === 'custom') {
+      const todayIdx = Math.max(0, DAYS.findIndex(d => d.key === getTodayDayKey()));
+      const fromTodayKeys = DAYS.slice(todayIdx).map(d => d.key);
+      const curKeys = getEffectiveShopDayKeys();
+      const wasFromToday = curKeys.length === fromTodayKeys.length && fromTodayKeys.every((k, i) => curKeys[i] === k);
+      if (wasFromToday) {
+        appState.shopRange = 'all';
+        appState.shopCustomDays = DAYS.map(d => d.key);
+      }
+    }
+  }
+  triggerHaptic(8);
+  saveState();
+  renderApp(true);
+}
+
+function renderWeekSwitchHtml(weekOffset) {
+  const off = getActiveWeekOffset(weekOffset);
+  const thisRange = formatWeekDateRange(0);
+  const nextRange = formatWeekDateRange(1);
+  return `
+    <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+      <button type="button" onclick="setActiveWeekOffset(0)" class="py-2 px-2 rounded-lg text-xs font-extrabold transition flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[40px] ${
+        off === 0
+          ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 shadow-sm'
+          : 'text-slate-500 dark:text-slate-400'
+      }">
+        <span>📅 Diese Woche</span>
+        <span class="text-[10px] font-semibold opacity-75">${escHtml(thisRange)}</span>
+      </button>
+      <button type="button" onclick="setActiveWeekOffset(1)" class="py-2 px-2 rounded-lg text-xs font-extrabold transition flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[40px] ${
+        off === 1
+          ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 shadow-sm'
+          : 'text-slate-500 dark:text-slate-400'
+      }">
+        <span>➡️ Nächste Woche</span>
+        <span class="text-[10px] font-semibold opacity-75">${escHtml(nextRange)}</span>
+      </button>
+    </div>
+  `;
+}
+
 function renderPlannerTab(profile, skipAnim) {
-  const dayKey = appState.selectedDay || getTodayDayKey();
+  const weekOffset = getActiveWeekOffset();
+  const dayModes = getProfileDayModes(profile, weekOffset);
+  const dayKey = appState.selectedDay || (weekOffset === 1 ? 'mon' : getTodayDayKey());
   const todayKey = getTodayDayKey();
-  const targets = getDayMacroTargets(profile, dayKey);
-  const dayMacros = getDayMacros(profile, dayKey);
+  const targets = getDayMacroTargets(profile, dayKey, weekOffset);
+  const dayMacros = getDayMacros(profile, dayKey, undefined, weekOffset);
   const pct = (v, m) => Math.min(100, Math.round((v / Math.max(1, m)) * 100));
   const allowedCount = getAllRecipes().filter(r => isRecipeAllowed(r, profile)).length;
 
@@ -322,8 +378,13 @@ function renderPlannerTab(profile, skipAnim) {
       ${renderWelcomeBanner()}
 
       <section class="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2.5">
+        ${renderWeekSwitchHtml(weekOffset)}
+
         <div class="flex items-center justify-between gap-2">
-          <h1 class="text-sm sm:text-base font-extrabold truncate">📅 Wochenplan</h1>
+          <div class="flex items-center gap-1.5 min-w-0">
+            <h1 class="text-sm sm:text-base font-extrabold truncate">📅 Wochenplan</h1>
+            ${weekOffset === 1 ? '<span class="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 text-[10px] font-extrabold shrink-0">Nächste Woche</span>' : ''}
+          </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" onclick="toggleShowAllDays()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold min-h-[36px]">
               ${appState.showAllDays ? '1 Tag' : 'Alle 7'}
@@ -336,12 +397,13 @@ function renderPlannerTab(profile, skipAnim) {
 
         <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
           ${DAYS.map(d => {
-            const mode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
+            const mode = (dayModes && dayModes[d.key]) || 'normal';
             const tm = hasOwn(TIME_MODES, mode) ? TIME_MODES[mode] : TIME_MODES.normal;
             const active = !appState.showAllDays && dayKey === d.key;
-            const isToday = d.key === todayKey;
+            const isToday = weekOffset === 0 && d.key === todayKey;
+            const dateStr = formatShortDeDate(getCurrentWeekDateForDayKey(d.key, undefined, weekOffset));
             return `
-              <button type="button" onclick="selectDay('${d.key}')" title="${d.label}: ${tm.label}" class="relative py-2 px-0.5 rounded-xl text-center transition border flex flex-col items-center justify-center gap-0.5 min-h-[50px] active:scale-95 ${
+              <button type="button" onclick="selectDay('${d.key}')" title="${d.label} ${dateStr}: ${tm.label}" class="relative py-2 px-0.5 rounded-xl text-center transition border flex flex-col items-center justify-center gap-0.5 min-h-[54px] active:scale-95 ${
                 active
                   ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
                   : (mode === 'out'
@@ -349,6 +411,7 @@ function renderPlannerTab(profile, skipAnim) {
                       : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200/70 dark:border-slate-700/70')
               }">
                 <span class="text-xs font-extrabold leading-none">${d.short}</span>
+                ${weekOffset === 1 ? `<span class="text-[9px] font-semibold leading-none ${active ? 'text-brand-100' : 'text-slate-400 dark:text-slate-500'}">${dateStr}</span>` : ''}
                 <span class="text-xs leading-none mt-0.5">${tm.icon}</span>
                 ${isToday ? `<span title="Heute" class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : 'bg-brand-500'}"></span>` : ''}
               </button>
@@ -375,11 +438,15 @@ function renderPlannerTab(profile, skipAnim) {
 }
 
 function renderSingleDayView(profile, dayKey, dayMacros, targets, pct, allowedCount) {
+  const weekOffset = getActiveWeekOffset();
   const dayObj = DAYS.find(d => d.key === dayKey) || DAYS[0];
-  const isToday = dayKey === getTodayDayKey();
-  const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+  const isToday = weekOffset === 0 && dayKey === getTodayDayKey();
+  const dayDateStr = formatShortDeDate(getCurrentWeekDateForDayKey(dayKey, undefined, weekOffset));
+  const dayModes = getProfileDayModes(profile, weekOffset);
+  const mode = (dayModes && dayModes[dayKey]) || 'normal';
   const tm = hasOwn(TIME_MODES, mode) ? TIME_MODES[mode] : TIME_MODES.normal;
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const weekPlan = getProfileWeekPlan(profile, weekOffset);
+  const meals = (weekPlan && weekPlan[dayKey]) || [];
   const fitnessOn = isFitnessModeEnabled(profile);
   const fmtNum = (n) => Number(n || 0).toLocaleString('de-DE');
 
@@ -387,7 +454,7 @@ function renderSingleDayView(profile, dayKey, dayMacros, targets, pct, allowedCo
     <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
-          <h2 class="text-base font-extrabold">${dayObj.label}</h2>
+          <h2 class="text-base font-extrabold">${dayObj.label}${weekOffset === 1 ? (', ' + escHtml(dayDateStr)) : ''}</h2>
           ${isToday ? '<span class="px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 text-[10px] font-extrabold">Heute</span>' : ''}
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
@@ -532,20 +599,25 @@ function renderMealCard(profile, dayKey, meal, idx) {
 }
 
 function renderAllDaysView(profile) {
+  const weekOffset = getActiveWeekOffset();
   const todayKey = getTodayDayKey();
   const fitnessOn = isFitnessModeEnabled(profile);
+  const dayModes = getProfileDayModes(profile, weekOffset);
+  const weekPlan = getProfileWeekPlan(profile, weekOffset);
   return `
     <div class="space-y-3">
       ${DAYS.map(d => {
-        const mode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
+        const mode = (dayModes && dayModes[d.key]) || 'normal';
         const tm = hasOwn(TIME_MODES, mode) ? TIME_MODES[mode] : TIME_MODES.normal;
-        const meals = (profile.weekPlan && profile.weekPlan[d.key]) || [];
-        const macros = getDayMacros(profile, d.key);
+        const meals = (weekPlan && weekPlan[d.key]) || [];
+        const macros = getDayMacros(profile, d.key, undefined, weekOffset);
+        const isToday = weekOffset === 0 && d.key === todayKey;
+        const dateStr = formatShortDeDate(getCurrentWeekDateForDayKey(d.key, undefined, weekOffset));
         return `
-          <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border ${d.key === todayKey ? 'border-brand-400 dark:border-brand-700' : 'border-slate-200/80 dark:border-slate-800'} shadow-sm space-y-2">
+          <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border ${isToday ? 'border-brand-400 dark:border-brand-700' : 'border-slate-200/80 dark:border-slate-800'} shadow-sm space-y-2">
             <div class="flex items-center justify-between gap-2">
               <button type="button" onclick="selectDay('${d.key}')" class="text-sm font-extrabold hover:text-brand-600 flex items-center gap-1.5">
-                ${d.label} ${d.key === todayKey ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300">Heute</span>' : ''}
+                ${d.label}${weekOffset === 1 ? (', ' + escHtml(dateStr)) : ''} ${isToday ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300">Heute</span>' : ''}
               </button>
               <div class="flex items-center gap-2 text-[11px]">
                 ${(fitnessOn && mode !== 'out' && meals.length) ? `<span class="font-bold text-slate-500 dark:text-slate-400">${macros.kcal} kcal • ${macros.protein}g P</span>` : ''}
@@ -719,8 +791,9 @@ function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy, customMultiplier)
   }
 
   const ctx = { ...recipePickerContext };
-  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
-  const prevModes = JSON.parse(JSON.stringify(profile.dayModes || {}));
+  const activeOff = getActiveWeekOffset();
+  const prevPlan = JSON.parse(JSON.stringify(getProfileWeekPlan(profile, activeOff)));
+  const prevModes = JSON.parse(JSON.stringify(getProfileDayModes(profile, activeOff) || {}));
   const opts = hasCustom ? { multiplier: Number(customMultiplier), isLocked: true } : undefined;
   const res = assignRecipeToWeekSlot(profile, ctx.dayKey, ctx.slotId, recipeId, undefined, opts);
   if (!res.ok) {
@@ -744,9 +817,12 @@ function applyPickedRecipeToSlot(recipeId, forceIgnoreAllergy, customMultiplier)
 function setDayMode(dayKey, mode) {
   const profile = getActiveProfile();
   if (!profile) return;
-  profile.dayModes[dayKey] = mode;
-  profile.weekPlan[dayKey] = buildDayPlanForProfile(profile, dayKey, getAllRecipes(), false, true);
-  syncMealPrepAfterDayChange(profile, dayKey);
+  const off = getActiveWeekOffset();
+  const modes = getProfileDayModes(profile, off);
+  const plan = getProfileWeekPlan(profile, off);
+  modes[dayKey] = mode;
+  plan[dayKey] = buildDayPlanForProfile(profile, dayKey, getAllRecipes(), false, true, undefined, undefined, undefined, off);
+  syncMealPrepAfterDayChange(profile, dayKey, off);
   pruneOrphanedShoppingChecks(profile);
   saveState();
   renderApp(true);
@@ -756,7 +832,8 @@ function cycleDayMode(dayKey) {
   const order = ['normal', 'quick', 'long', 'out'];
   const profile = getActiveProfile();
   if (!profile) return;
-  const cur = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+  const modes = getProfileDayModes(profile);
+  const cur = (modes && modes[dayKey]) || 'normal';
   const next = order[(order.indexOf(cur) + 1) % order.length];
   setDayMode(dayKey, next);
   showToast(DAYS.find(d => d.key === dayKey).label + ': ' + TIME_MODES[next].icon + ' ' + TIME_MODES[next].label, 'info');
@@ -778,16 +855,22 @@ function toggleShowAllDays() {
 function executeRemixWeek(pantryMode) {
   const profile = getActiveProfile();
   if (!profile) return;
+  const off = getActiveWeekOffset();
   const pMode = ['any', 'prefer', 'strict'].includes(pantryMode)
     ? pantryMode
     : (['any', 'prefer', 'strict'].includes(appState.plannerPantryMode) ? appState.plannerPantryMode : 'any');
   const stats = { readyCount: 0, fallbackCount: 0 };
 
-  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, pMode, stats);
-  profile.checkedShopping = {};
-  profile.shopSyncMeta = {};
-  profile.shopForceBuy = {};
-  profile.shopAmountOverrides = {};
+  const rebuilt = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, pMode, stats, off);
+  setProfileWeekPlan(profile, rebuilt, off);
+  if (off === 0) {
+    profile.checkedShopping = {};
+    profile.shopSyncMeta = {};
+    profile.shopForceBuy = {};
+    profile.shopAmountOverrides = {};
+  } else {
+    pruneOrphanedShoppingChecks(profile);
+  }
   saveState();
   renderApp(true);
 
@@ -805,13 +888,15 @@ function executeRemixWeek(pantryMode) {
 function executeRemixDay(dayKey, pantryMode) {
   const profile = getActiveProfile();
   if (!profile) return;
+  const off = getActiveWeekOffset();
+  const plan = getProfileWeekPlan(profile, off);
   const pMode = ['any', 'prefer', 'strict'].includes(pantryMode)
     ? pantryMode
     : (['any', 'prefer', 'strict'].includes(appState.plannerPantryMode) ? appState.plannerPantryMode : 'any');
   const stats = { readyCount: 0, fallbackCount: 0 };
 
-  profile.weekPlan[dayKey] = buildDayPlanForProfile(profile, dayKey, getAllRecipes(), false, true, new Set(), pMode, stats);
-  syncMealPrepAfterDayChange(profile, dayKey);
+  plan[dayKey] = buildDayPlanForProfile(profile, dayKey, getAllRecipes(), false, true, new Set(), pMode, stats, off);
+  syncMealPrepAfterDayChange(profile, dayKey, off);
   pruneOrphanedShoppingChecks(profile);
   saveState();
   renderApp(true);
@@ -832,13 +917,14 @@ function executeRemixDay(dayKey, pantryMode) {
 function swapMeal(dayKey, mealIdx, forceQuick) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
-  const newRec = swapMealOnProfile(profile, dayKey, mealIdx, undefined, !!forceQuick);
+  const off = getActiveWeekOffset();
+  const prevPlan = JSON.parse(JSON.stringify(getProfileWeekPlan(profile, off)));
+  const newRec = swapMealOnProfile(profile, dayKey, mealIdx, undefined, !!forceQuick, off);
   closeModal();
   if (newRec) {
     saveState();
     renderApp(true);
-    showUndoBar((forceQuick ? '⚡ Schnell-Tausch: ' : '🔄 Getauscht: ') + newRec.name, prevPlan, profile.id);
+    showUndoBar((forceQuick ? '⚡ Schnell-Tausch: ' : '🔄 Getauscht: ') + newRec.name, prevPlan, profile.id, null, null, null, off);
   } else {
     showToast('Kein alternatives Rezept mit aktuellen Filtern gefunden.', 'info');
   }
@@ -847,23 +933,25 @@ function swapMeal(dayKey, mealIdx, forceQuick) {
 function toggleMealOut(dayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const off = getActiveWeekOffset();
+  const plan = getProfileWeekPlan(profile, off);
+  const meals = (plan && plan[dayKey]) || [];
   const meal = meals[mealIdx];
   if (!meal) return;
 
-  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
+  const prevPlan = JSON.parse(JSON.stringify(plan));
   meal.isOut = !meal.isOut;
   if (meal.isOut) {
     meal.isDoublePrep = false;
     meal.eaten = false;
   }
-  rebalanceDayPortionsForProfile(profile, dayKey);
-  syncMealPrepAfterDayChange(profile, dayKey);
+  rebalanceDayPortionsForProfile(profile, dayKey, undefined, off);
+  syncMealPrepAfterDayChange(profile, dayKey, off);
   pruneOrphanedShoppingChecks(profile);
   saveState();
   renderApp(true);
   if (meal.isOut) {
-    showUndoBar('🍽️ ' + meal.slotLabel + ' weggelassen (Auswärts)', prevPlan, profile.id);
+    showUndoBar('🍽️ ' + meal.slotLabel + ' weggelassen (Auswärts)', prevPlan, profile.id, null, null, null, off);
   } else {
     showToast('🍳 ' + meal.slotLabel + ' wieder im Plan.', 'info');
   }
@@ -872,12 +960,14 @@ function toggleMealOut(dayKey, mealIdx) {
 function stepMealPortion(dayKey, mealIdx, direction) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const off = getActiveWeekOffset();
+  const plan = getProfileWeekPlan(profile, off);
+  const meals = (plan && plan[dayKey]) || [];
   const meal = meals[mealIdx];
   if (!meal || meal.isOut) return;
 
-  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
-  const res = stepMealPortionOnProfile(profile, dayKey, mealIdx, direction);
+  const prevPlan = JSON.parse(JSON.stringify(plan));
+  const res = stepMealPortionOnProfile(profile, dayKey, mealIdx, direction, undefined, off);
   if (!res.ok) {
     showToast(res.reason || 'Portion kann nicht weiter geändert werden.', 'info', 1600);
     return;
@@ -887,29 +977,31 @@ function stepMealPortion(dayKey, mealIdx, direction) {
   renderApp(true);
   const multStr = String(res.multiplier).replace('.', ',') + '×';
   const suffix = isFitnessModeEnabled(profile) ? ' (Tag ausbalanciert)' : ' (Einkaufsliste aktualisiert)';
-  showUndoBar(meal.slotLabel + ' auf ' + multStr + suffix, prevPlan, profile.id);
+  showUndoBar(meal.slotLabel + ' auf ' + multStr + suffix, prevPlan, profile.id, null, null, null, off);
 }
 
 function setMealFullPortion(dayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const off = getActiveWeekOffset();
+  const plan = getProfileWeekPlan(profile, off);
+  const meals = (plan && plan[dayKey]) || [];
   const meal = meals[mealIdx];
   if (!meal || meal.isOut) return;
 
-  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
+  const prevPlan = JSON.parse(JSON.stringify(plan));
   if (meal.isLocked && meal.multiplier === 1) {
     meal.isLocked = false;
-    rebalanceDayPortionsForProfile(profile, dayKey);
-    syncMealPrepAfterDayChange(profile, dayKey);
+    rebalanceDayPortionsForProfile(profile, dayKey, undefined, off);
+    syncMealPrepAfterDayChange(profile, dayKey, off);
     triggerHaptic(10);
     saveState();
     renderApp(true);
-    showUndoBar('🔓 ' + meal.slotLabel + ' wieder automatisch skaliert', prevPlan, profile.id);
+    showUndoBar('🔓 ' + meal.slotLabel + ' wieder automatisch skaliert', prevPlan, profile.id, null, null, null, off);
     return;
   }
 
-  const res = setMealPortionOnProfile(profile, dayKey, mealIdx, 1, true);
+  const res = setMealPortionOnProfile(profile, dayKey, mealIdx, 1, true, undefined, off);
   if (!res.ok) {
     showToast(res.reason || 'Portion konnte nicht geändert werden.', 'info');
     return;
@@ -917,17 +1009,19 @@ function setMealFullPortion(dayKey, mealIdx) {
   triggerHaptic(12);
   saveState();
   renderApp(true);
-  showUndoBar('🍽️ ' + meal.slotLabel + ' auf 1× fixiert & Tag ausbalanciert', prevPlan, profile.id);
+  showUndoBar('🍽️ ' + meal.slotLabel + ' auf 1× fixiert & Tag ausbalanciert', prevPlan, profile.id, null, null, null, off);
 }
 
 function toggleMealLock(dayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const off = getActiveWeekOffset();
+  const plan = getProfileWeekPlan(profile, off);
+  const meals = (plan && plan[dayKey]) || [];
   if (!meals[mealIdx]) return;
   meals[mealIdx].isLocked = !meals[mealIdx].isLocked;
   if (!meals[mealIdx].isLocked) {
-    rebalanceDayPortionsForProfile(profile, dayKey);
+    rebalanceDayPortionsForProfile(profile, dayKey, undefined, off);
   }
   triggerHaptic(10);
   saveState();
@@ -938,7 +1032,9 @@ function toggleMealLock(dayKey, mealIdx) {
 function toggleMealEaten(dayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const off = getActiveWeekOffset();
+  const plan = getProfileWeekPlan(profile, off);
+  const meals = (plan && plan[dayKey]) || [];
   if (!meals[mealIdx]) return;
   meals[mealIdx].eaten = !meals[mealIdx].eaten;
   triggerHaptic(10);
@@ -949,8 +1045,9 @@ function toggleMealEaten(dayKey, mealIdx) {
 function toggleMealPrep(dayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
-  const res = toggleMealPrepOnProfile(profile, dayKey, mealIdx);
+  const off = getActiveWeekOffset();
+  const prevPlan = JSON.parse(JSON.stringify(getProfileWeekPlan(profile, off)));
+  const res = toggleMealPrepOnProfile(profile, dayKey, mealIdx, undefined, off);
   if (!res.ok) {
     showToast(res.reason, 'info');
     return;
@@ -960,7 +1057,11 @@ function toggleMealPrep(dayKey, mealIdx) {
   showUndoBar(
     res.active ? ('🍱 2× Prep für ' + res.nextDayLabel + ' aktiviert') : 'Meal-Prep deaktiviert',
     prevPlan,
-    profile.id
+    profile.id,
+    null,
+    null,
+    null,
+    off
   );
 }
 
@@ -990,21 +1091,23 @@ function toggleFavorite(recipeId) {
 function blockRecipe(recipeId, dayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
+  const off = getActiveWeekOffset();
+  const plan = getProfileWeekPlan(profile, off);
+  const prevPlan = JSON.parse(JSON.stringify(plan));
   const prevBlacklist = [...(profile.blacklistedRecipes || [])];
   if (!profile.blacklistedRecipes.includes(recipeId)) {
     profile.blacklistedRecipes.push(recipeId);
   }
   if (dayKey !== undefined && mealIdx !== undefined) {
-    const swapped = swapMealOnProfile(profile, dayKey, mealIdx, undefined, false);
-    if (!swapped && profile.weekPlan[dayKey]) {
-      profile.weekPlan[dayKey].splice(mealIdx, 1);
-      syncMealPrepAfterDayChange(profile, dayKey);
+    const swapped = swapMealOnProfile(profile, dayKey, mealIdx, undefined, false, off);
+    if (!swapped && plan[dayKey]) {
+      plan[dayKey].splice(mealIdx, 1);
+      syncMealPrepAfterDayChange(profile, dayKey, off);
     }
   }
   saveState();
   renderApp(true);
-  showUndoBar('🚫 Rezept ausgeblendet', prevPlan, profile.id, prevBlacklist);
+  showUndoBar('🚫 Rezept ausgeblendet', prevPlan, profile.id, prevBlacklist, null, null, off);
 }
 
 function unblockRecipe(recipeId) {
@@ -1062,24 +1165,26 @@ function toggleShopDay(dayKey) {
   renderApp(true);
 }
 
-function formatShopDaysTransparencyText(activeDayKeys, countedMealsCount) {
+function formatShopDaysTransparencyText(activeDayKeys, countedMealsCount, weekOffset) {
+  const off = getActiveWeekOffset(weekOffset);
   const keys = Array.isArray(activeDayKeys) ? activeDayKeys : [];
   const mealWord = countedMealsCount === 1 ? 'Gericht' : 'Gerichte';
   if (keys.length === 0) {
     return '📅 Kein Tag gewählt – tippe oben auf mindestens einen Wochentag';
   }
   if (keys.length === 7) {
-    const monDate = formatShortDeDate(getCurrentWeekDateForDayKey('mon'));
-    const sunDate = formatShortDeDate(getCurrentWeekDateForDayKey('sun'));
-    return '📅 Ganze Woche (' + monDate + '–' + sunDate + ' · ' + countedMealsCount + ' ' + mealWord + ')';
+    const monDate = formatShortDeDate(getCurrentWeekDateForDayKey('mon', undefined, off));
+    const sunDate = formatShortDeDate(getCurrentWeekDateForDayKey('sun', undefined, off));
+    return '📅 ' + (off === 1 ? 'Nächste Woche' : 'Ganze Woche') + ' (' + monDate + '–' + sunDate + ' · ' + countedMealsCount + ' ' + mealWord + ')';
   }
   const parts = DAYS
     .filter(d => keys.includes(d.key))
-    .map(d => d.short + ' ' + formatShortDeDate(getCurrentWeekDateForDayKey(d.key)));
+    .map(d => d.short + ' ' + formatShortDeDate(getCurrentWeekDateForDayKey(d.key, undefined, off)));
   return '📅 Zählt mit: ' + parts.join(', ') + ' (' + countedMealsCount + ' ' + mealWord + ')';
 }
 
-function formatShopRangeShortLabel(activeDayKeys, rangeKey) {
+function formatShopRangeShortLabel(activeDayKeys, rangeKey, weekOffset) {
+  const off = getActiveWeekOffset(weekOffset);
   const keys = Array.isArray(activeDayKeys) ? activeDayKeys : [];
   if (rangeKey !== 'custom' && hasOwn(SHOP_RANGES, rangeKey)) {
     return SHOP_RANGES[rangeKey].label;
@@ -1088,7 +1193,7 @@ function formatShopRangeShortLabel(activeDayKeys, rangeKey) {
   if (!keys.length) return 'Kein Tag';
   return DAYS
     .filter(d => keys.includes(d.key))
-    .map(d => d.short + ' ' + formatShortDeDate(getCurrentWeekDateForDayKey(d.key)))
+    .map(d => d.short + ' ' + formatShortDeDate(getCurrentWeekDateForDayKey(d.key, undefined, off)))
     .join(', ');
 }
 
@@ -1107,11 +1212,13 @@ function renderShoppingTab(profile, shopData, skipAnim) {
   const todayKey = getTodayDayKey();
   const todayIdx = Math.max(0, DAYS.findIndex(d => d.key === todayKey));
   const fromTodayKeys = DAYS.slice(todayIdx).map(d => d.key);
-  const isFromTodayActive = activeRange === 'custom'
+  const weekOffset = getActiveWeekOffset(shopData.weekOffset);
+  const isFromTodayActive = weekOffset === 0
+    && activeRange === 'custom'
     && activeDayKeys.length === fromTodayKeys.length
     && fromTodayKeys.every((k, i) => activeDayKeys[i] === k);
-  const transparencyText = formatShopDaysTransparencyText(activeDayKeys, countedMealsCount);
-  const emptyRangeLabel = formatShopRangeShortLabel(activeDayKeys, activeRange);
+  const transparencyText = formatShopDaysTransparencyText(activeDayKeys, countedMealsCount, weekOffset);
+  const emptyRangeLabel = formatShopRangeShortLabel(activeDayKeys, activeRange, weekOffset);
 
   return `
     <div class="space-y-4 ${skipAnim ? '' : 'animate-in'}">
@@ -1132,7 +1239,9 @@ function renderShoppingTab(profile, shopData, skipAnim) {
         </div>
 
         <div class="space-y-2">
-          <div class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+          ${renderWeekSwitchHtml(weekOffset)}
+
+          <div class="grid ${weekOffset === 0 ? 'grid-cols-4' : 'grid-cols-3'} gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
             ${Object.values(SHOP_RANGES).map(rg => `
               <button type="button" onclick="setShopRange('${rg.id}')" class="py-2 px-1 rounded-lg text-[11px] sm:text-xs font-extrabold transition truncate ${
                 activeRange === rg.id
@@ -1140,18 +1249,20 @@ function renderShoppingTab(profile, shopData, skipAnim) {
                   : 'text-slate-500 dark:text-slate-400'
               }">${rg.label}</button>
             `).join('')}
-            <button type="button" onclick="setShopRangeFromToday()" class="py-2 px-1 rounded-lg text-[11px] sm:text-xs font-extrabold transition truncate ${
-              isFromTodayActive
-                ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 shadow-sm'
-                : 'text-slate-500 dark:text-slate-400'
-            }">Ab heute</button>
+            ${weekOffset === 0 ? `
+              <button type="button" onclick="setShopRangeFromToday()" class="py-2 px-1 rounded-lg text-[11px] sm:text-xs font-extrabold transition truncate ${
+                isFromTodayActive
+                  ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400'
+              }">Ab heute</button>
+            ` : ''}
           </div>
 
           <div class="grid grid-cols-7 gap-1">
             ${DAYS.map(d => {
               const on = activeDaySet.has(d.key);
-              const isToday = d.key === todayKey;
-              const dateStr = formatShortDeDate(getCurrentWeekDateForDayKey(d.key));
+              const isToday = weekOffset === 0 && d.key === todayKey;
+              const dateStr = formatShortDeDate(getCurrentWeekDateForDayKey(d.key, undefined, weekOffset));
               return `
                 <button type="button" onclick="toggleShopDay('${d.key}')" title="${d.label} ${dateStr} an-/abwählen" class="relative py-1.5 px-0.5 rounded-xl border text-center transition flex flex-col items-center justify-center gap-0.5 min-h-[44px] active:scale-95 ${
                   on
@@ -1391,8 +1502,10 @@ function copyShoppingListWhatsApp() {
   if (!profile) return;
   const shopData = buildShoppingList(profile);
   const checkedMap = profile.checkedShopping || {};
-  const rangeLabel = formatShopRangeShortLabel(shopData.activeDayKeys, shopData.rangeKey);
-  const lines = ['🛒 *Einkaufsliste (' + profile.supermarket + ' • ' + rangeLabel + ')*', ''];
+  const weekOffset = getActiveWeekOffset(shopData.weekOffset);
+  const rangeLabel = formatShopRangeShortLabel(shopData.activeDayKeys, shopData.rangeKey, weekOffset);
+  const weekPrefix = weekOffset === 1 ? ('Nächste Woche • ' + formatWeekDateRange(1) + ' • ') : '';
+  const lines = ['🛒 *Einkaufsliste (' + profile.supermarket + ' • ' + weekPrefix + rangeLabel + ')*', ''];
   let count = 0;
   DEPARTMENTS.forEach(dept => {
     const open = (shopData.byDept[dept] || []).filter(it => !checkedMap[it.key]);
@@ -2250,7 +2363,10 @@ function toggleProfileSlot(slotId) {
   }
   profile.activeSlots = MEAL_SLOT_DEFS.map(s => s.id).filter(id => active.includes(id));
   profile.mealsCount = profile.activeSlots.length;
-  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 0);
+  if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') {
+    profile.nextWeekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 1);
+  }
   pruneOrphanedShoppingChecks(profile);
   appState.welcomeBannerDismissed = true;
   saveState();
@@ -2261,7 +2377,10 @@ function toggleMensaDeduction() {
   const profile = getActiveProfile();
   if (!profile) return;
   profile.mensaDeductionEnabled = !(profile.mensaDeductionEnabled !== false);
-  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 0);
+  if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') {
+    profile.nextWeekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 1);
+  }
   pruneOrphanedShoppingChecks(profile);
   saveState();
   renderApp(true);
@@ -2274,7 +2393,10 @@ function setProfileFitnessMode(enabled) {
   if (isFitnessModeEnabled(profile) === next) return;
   profile.fitnessMode = next;
   if (profile.fitnessMode) {
-    profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+    profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 0);
+    if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') {
+      profile.nextWeekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 1);
+    }
   } else {
     // Im freien Modus bestehende Gerichte behalten, aber nicht-fixierte auf 1× setzen
     DAYS.forEach(d => {
@@ -2317,7 +2439,10 @@ function setProfileBudgetMode(mode) {
   const nextMode = ['normal', 'student', 'schwaben'].includes(mode) ? mode : 'normal';
   profile.budgetMode = nextMode;
   profile.budget = nextMode === 'normal' ? 'normal' : 'sparsam';
-  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 0);
+  if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') {
+    profile.nextWeekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 1);
+  }
   pruneOrphanedShoppingChecks(profile);
   appState.welcomeBannerDismissed = true;
   saveState();
@@ -2345,7 +2470,10 @@ function updateProfileField(field, value, rebuildPlan) {
     profile[field] = value;
   }
   if (rebuildPlan) {
-    profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+    profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 0);
+    if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') {
+      profile.nextWeekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 1);
+    }
     pruneOrphanedShoppingChecks(profile);
   }
   appState.welcomeBannerDismissed = true;
@@ -2362,7 +2490,10 @@ function toggleProfileArrayItem(field, item, rebuildOnChange) {
   else profile[field].push(item);
 
   if (rebuildOnChange) {
-    profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+    profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 0);
+    if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') {
+      profile.nextWeekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 1);
+    }
     pruneOrphanedShoppingChecks(profile);
   }
   saveState();
@@ -2373,7 +2504,10 @@ function updateBlacklistIngredients(raw) {
   const profile = getActiveProfile();
   if (!profile) return;
   profile.blacklistIngredients = String(raw || '').split(',').map(s => s.trim()).filter(Boolean);
-  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true);
+  profile.weekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 0);
+  if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') {
+    profile.nextWeekPlan = buildWeekPlanForProfile(profile, getAllRecipes(), false, true, undefined, undefined, 1);
+  }
   pruneOrphanedShoppingChecks(profile);
   saveState();
   renderApp(true);
@@ -3136,8 +3270,9 @@ function handleTwoClickAction(actionType, btnEl, extraParam) {
       showToast('Kein aktives Profil vorhanden.', 'info');
       return;
     }
+    const resetPlan = getProfileWeekPlan(profile);
     DAYS.forEach(d => {
-      profile.weekPlan[d.key] = [];
+      resetPlan[d.key] = [];
     });
     profile.checkedShopping = {};
     profile.shopSyncMeta = {};
@@ -3375,6 +3510,10 @@ window.addEventListener('DOMContentLoaded', function() {
     if (typeof window !== 'undefined' && window.__pfCorruptedBackupRecovered) {
       window.__pfCorruptedBackupRecovered = false;
       showToast('⚠️ Gespeicherte Daten waren beschädigt – Rohdaten unter "prepflow_state_corrupted" gesichert & App neu gestartet.', 'error', 6500);
+    }
+    if (typeof window !== 'undefined' && window.__pfWeekRolledOver) {
+      window.__pfWeekRolledOver = false;
+      showToast('📅 Neue Woche gestartet – dein vorgeplanter Plan ist jetzt aktiv!', 'success', 4500);
     }
     loadExternalRecipes();
   } catch (err) {

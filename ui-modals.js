@@ -11,7 +11,7 @@ let recipeTimerState = { intervalId: null, totalSec: 0, remainingSec: 0, endTime
 let loadingOverlayTimer = null;
 let loadingOverlaySecondsTimer = null;
 let lastLoadingQuoteIdx = -1;
-let planModalState = { recipeId: null, dayKeys: ['mon'], slotId: 'dinner', customMultiplier: 1, lockPortion: false };
+let planModalState = { recipeId: null, weekOffset: 0, dayKeys: ['mon'], slotId: 'dinner', customMultiplier: 1, lockPortion: false };
 let remixModalState = { scope: 'week', dayKey: null };
 let shopAmountModalState = { key: null, calculatedDisplayAmount: '', isCustom: false, customId: null };
 let activeModalRecipe = {
@@ -565,11 +565,17 @@ function openPlanRecipeModal(recipeId, customMultiplier, lockPortion) {
   const startDay = appState.selectedDay || getTodayDayKey();
   planModalState = {
     recipeId: recipeId,
+    weekOffset: getActiveWeekOffset(),
     dayKeys: [startDay],
     slotId: getDefaultSlotIdForRecipe(r, profile),
     customMultiplier: hasCustom ? normalizeCustomMultiplier(customMultiplier) : 1,
     lockPortion: lockPortion !== undefined ? !!lockPortion : hasCustom
   };
+  renderPlanRecipeModalContent();
+}
+
+function setPlanModalWeekOffset(offset) {
+  planModalState.weekOffset = offset === 1 ? 1 : 0;
   renderPlanRecipeModalContent();
 }
 
@@ -673,6 +679,19 @@ function renderPlanRecipeModalContent() {
           ⚠️ Allergie-Hinweis: Dieses Rezept enthält ausgeschlossene Allergene (<strong>${escHtml(allergenConflicts.join(', '))}</strong>).
         </div>
       ` : ''}
+
+      <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+        <button type="button" onclick="setPlanModalWeekOffset(0)" class="py-2 px-2 rounded-lg text-xs font-extrabold transition ${
+          (planModalState.weekOffset || 0) === 0
+            ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 shadow-sm'
+            : 'text-slate-500 dark:text-slate-400'
+        }">📅 Diese Woche</button>
+        <button type="button" onclick="setPlanModalWeekOffset(1)" class="py-2 px-2 rounded-lg text-xs font-extrabold transition ${
+          planModalState.weekOffset === 1
+            ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 shadow-sm'
+            : 'text-slate-500 dark:text-slate-400'
+        }">➡️ Nächste Woche</button>
+      </div>
 
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
@@ -780,14 +799,15 @@ function confirmPlanRecipeToDays() {
     : [appState.selectedDay || getTodayDayKey()];
   const slotId = planModalState.slotId || getDefaultSlotIdForRecipe(getRecipeById(planModalState.recipeId), profile);
 
-  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
-  const prevModes = JSON.parse(JSON.stringify(profile.dayModes || {}));
+  const targetOff = planModalState.weekOffset === 1 ? 1 : 0;
+  const prevPlan = JSON.parse(JSON.stringify(getProfileWeekPlan(profile, targetOff)));
+  const prevModes = JSON.parse(JSON.stringify(getProfileDayModes(profile, targetOff) || {}));
   const fitnessOn = isFitnessModeEnabled(profile);
   const opts = fitnessOn
     ? (planModalState.lockPortion ? { multiplier: planModalState.customMultiplier || 1, isLocked: true } : { isLocked: false })
     : { multiplier: planModalState.customMultiplier || 1, isLocked: false };
 
-  const res = assignRecipeToMultipleDays(profile, dayKeys, slotId, planModalState.recipeId, undefined, opts);
+  const res = assignRecipeToMultipleDays(profile, dayKeys, slotId, planModalState.recipeId, undefined, opts, targetOff);
   if (!res.ok) {
     showToast(res.reason || 'Fehler beim Einplanen.', 'error');
     return;
@@ -796,10 +816,11 @@ function confirmPlanRecipeToDays() {
   closeModal();
   renderApp(true);
   const multSuffix = res.isLocked ? (' (' + String(res.multiplier).replace('.', ',') + '× 🔒)') : '';
+  const weekTag = targetOff === 1 ? 'Nächste Woche · ' : '';
   const scopeText = res.count === 7
     ? 'Ganze Woche'
     : (res.count === 1 ? ('Am ' + res.dayLabels[0]) : (res.count + ' Tage'));
-  showUndoBar(scopeText + ' (' + res.slotLabel + ')' + multSuffix + ' eingeplant', prevPlan, profile.id, null, prevModes);
+  showUndoBar(weekTag + scopeText + ' (' + res.slotLabel + ')' + multSuffix + ' eingeplant', prevPlan, profile.id, null, prevModes, null, targetOff);
 }
 
 function openRemixModal(scope, dayKey) {
@@ -849,10 +870,12 @@ function renderRemixModal() {
   // Ermittle benötigte offene (nicht fixierte) Slots für die Warn-Logik
   let neededSlots = 0;
   const activeSlotCount = getActiveSlotDefs(profile).length;
+  const activeDayModes = getProfileDayModes(profile);
+  const activeWeekPlan = getProfileWeekPlan(profile);
   const countOpenForDay = (dk) => {
-    const dMode = (profile.dayModes && profile.dayModes[dk]) || 'normal';
+    const dMode = (activeDayModes && activeDayModes[dk]) || 'normal';
     if (dMode === 'out') return 0;
-    const meals = (profile.weekPlan && Array.isArray(profile.weekPlan[dk])) ? profile.weekPlan[dk] : [];
+    const meals = (activeWeekPlan && Array.isArray(activeWeekPlan[dk])) ? activeWeekPlan[dk] : [];
     const lockedCount = meals.filter(m => m && m.isLocked).length;
     return Math.max(0, activeSlotCount - lockedCount);
   };
@@ -933,7 +956,8 @@ function renderRemixModal() {
 function openMealOutChoiceModal(dayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const activePlan = getProfileWeekPlan(profile);
+  const meals = (activePlan && activePlan[dayKey]) || [];
   const meal = meals[mealIdx];
   if (!meal || meal.isOut) return;
   const rec = getRecipeById(meal.recipeId);
@@ -973,7 +997,9 @@ function openMealOutChoiceModal(dayKey, mealIdx) {
 function openMoveMealModal(fromDayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const meals = (profile.weekPlan && profile.weekPlan[fromDayKey]) || [];
+  const activePlan = getProfileWeekPlan(profile);
+  const activeModes = getProfileDayModes(profile);
+  const meals = (activePlan && activePlan[fromDayKey]) || [];
   const meal = meals[mealIdx];
   if (!meal) return;
   const rec = getRecipeById(meal.recipeId);
@@ -994,9 +1020,9 @@ function openMoveMealModal(fromDayKey, mealIdx) {
 
       <div class="space-y-2">
         ${otherDays.map(d => {
-          const dMode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
+          const dMode = (activeModes && activeModes[d.key]) || 'normal';
           const isOutDay = dMode === 'out';
-          const dMeals = (profile.weekPlan && Array.isArray(profile.weekPlan[d.key])) ? profile.weekPlan[d.key] : [];
+          const dMeals = (activePlan && Array.isArray(activePlan[d.key])) ? activePlan[d.key] : [];
           const matchSlot = dMeals.find(m => m && m.slotId === meal.slotId) || dMeals.find(m => m && m.category === meal.category);
           const isTargetLocked = !!(matchSlot && matchSlot.isLocked);
           const targetRec = matchSlot && !matchSlot.isOut ? getRecipeById(matchSlot.recipeId) : null;
@@ -1027,8 +1053,9 @@ function openMoveMealModal(fromDayKey, mealIdx) {
 function confirmMoveMealToDay(fromDayKey, mealIdx, toDayKey) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
-  const prevModes = JSON.parse(JSON.stringify(profile.dayModes || {}));
+  const off = getActiveWeekOffset();
+  const prevPlan = JSON.parse(JSON.stringify(getProfileWeekPlan(profile, off)));
+  const prevModes = JSON.parse(JSON.stringify(getProfileDayModes(profile, off) || {}));
 
   const res = moveMealToDayOnProfile(profile, fromDayKey, mealIdx, toDayKey);
   if (!res || !res.ok) {
@@ -1047,7 +1074,8 @@ function openDayTimeModeModal(dayKey) {
   const profile = getActiveProfile();
   if (!profile) return;
   const dayObj = DAYS.find(d => d.key === dayKey) || DAYS[0];
-  const currentMode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+  const activeModes = getProfileDayModes(profile);
+  const currentMode = (activeModes && activeModes[dayKey]) || 'normal';
 
   openModal(`
     <div class="p-5 space-y-4">
@@ -1087,7 +1115,8 @@ function openDayTimeModeModal(dayKey) {
 function openMealActionsModal(dayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const activePlan = getProfileWeekPlan(profile);
+  const meals = (activePlan && activePlan[dayKey]) || [];
   const meal = meals[mealIdx];
   if (!meal || meal.isOut) return;
   const r = getRecipeById(meal.recipeId);
@@ -1169,13 +1198,15 @@ function openMealActionsModal(dayKey, mealIdx) {
 function openSwapModal(dayKey, mealIdx) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const activePlan = getProfileWeekPlan(profile);
+  const meals = (activePlan && activePlan[dayKey]) || [];
   const meal = meals[mealIdx];
   if (!meal) return;
 
   const pool = getAllRecipes();
   const favSet = new Set(profile.favorites || []);
-  const dayMode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+  const activeModes = getProfileDayModes(profile);
+  const dayMode = (activeModes && activeModes[dayKey]) || 'normal';
   const dayUsedIds = new Set(meals.map(m => m && m.recipeId).filter(Boolean));
   const fitnessOn = isFitnessModeEnabled(profile);
 
@@ -1261,12 +1292,13 @@ function openSwapModal(dayKey, mealIdx) {
 function pickSpecificSwapRecipe(dayKey, mealIdx, recipeId) {
   const profile = getActiveProfile();
   if (!profile) return;
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const activePlan = getProfileWeekPlan(profile);
+  const meals = (activePlan && activePlan[dayKey]) || [];
   const current = meals[mealIdx];
   const rec = getRecipeById(recipeId);
   if (!current || !rec) return;
 
-  const prevPlan = JSON.parse(JSON.stringify(profile.weekPlan));
+  const prevPlan = JSON.parse(JSON.stringify(activePlan));
   const effectiveKcal = getMensaDeductionInfo(profile).effectiveKcal;
   current.recipeId = rec.id;
   current.multiplier = isFitnessModeEnabled(profile) ? calcPortionMultiplier(rec, effectiveKcal * (current.share || 0.25)) : 1;
@@ -2274,7 +2306,7 @@ function openShopAmountModal(key) {
           <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Gebraucht für</div>
           <div class="space-y-1 max-h-32 overflow-y-auto">
             ${sources.map(s => {
-              const dStr = formatShortDeDate(getCurrentWeekDateForDayKey(s.dayKey));
+              const dStr = formatShortDeDate(getCurrentWeekDateForDayKey(s.dayKey, undefined, getActiveWeekOffset()));
               return `
                 <div class="text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-baseline gap-1.5">
                   <span class="font-extrabold text-brand-700 dark:text-brand-400 shrink-0">${escHtml(s.dayShort)} ${escHtml(dStr)}</span>

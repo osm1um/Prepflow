@@ -42,18 +42,138 @@ function getDayOfYearIndex() {
   return Math.floor((now - start) / 86400000);
 }
 
-function getCurrentWeekDateForDayKey(dayKey, refDate) {
+function getActiveWeekOffset(weekOffsetOverride) {
+  if (weekOffsetOverride === 0 || weekOffsetOverride === 1) return weekOffsetOverride;
+  return (typeof appState !== 'undefined' && appState && appState.activeWeekOffset === 1) ? 1 : 0;
+}
+
+function getCurrentWeekDateForDayKey(dayKey, refDate, weekOffset) {
   const base = (refDate instanceof Date && !isNaN(refDate.getTime())) ? new Date(refDate.getTime()) : new Date();
   const jsDay = base.getDay(); // 0=So, 1=Mo ... 6=Sa
   const diffToMonday = jsDay === 0 ? -6 : (1 - jsDay);
   const idx = DAYS.findIndex(d => d.key === dayKey);
   const offset = idx >= 0 ? idx : 0;
-  return new Date(base.getFullYear(), base.getMonth(), base.getDate() + diffToMonday + offset, 12, 0, 0);
+  const extraDays = weekOffset === 1 ? 7 : 0;
+  return new Date(base.getFullYear(), base.getMonth(), base.getDate() + diffToMonday + offset + extraDays, 12, 0, 0);
+}
+
+function getWeekDateForDayKey(dayKey, weekOffset, refDate) {
+  const off = getActiveWeekOffset(weekOffset);
+  return getCurrentWeekDateForDayKey(dayKey, refDate, off);
+}
+
+function getWeekMondayIso(weekOffset, refDate) {
+  const off = weekOffset === 1 ? 1 : 0;
+  const mon = getCurrentWeekDateForDayKey('mon', refDate, off);
+  return mon.getFullYear() + '-' + String(mon.getMonth() + 1).padStart(2, '0') + '-' + String(mon.getDate()).padStart(2, '0');
 }
 
 function formatShortDeDate(date) {
   if (!(date instanceof Date) || isNaN(date.getTime())) return '';
   return date.getDate() + '.' + (date.getMonth() + 1) + '.';
+}
+
+function formatWeekDateRange(weekOffset, refDate) {
+  const off = weekOffset === 1 ? 1 : 0;
+  const mon = getCurrentWeekDateForDayKey('mon', refDate, off);
+  const sun = getCurrentWeekDateForDayKey('sun', refDate, off);
+  return formatShortDeDate(mon) + '–' + formatShortDeDate(sun);
+}
+
+function getProfileDayModes(profile, weekOffsetOverride) {
+  if (!profile || typeof profile !== 'object') return {};
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  if (!profile.dayModes || typeof profile.dayModes !== 'object') {
+    profile.dayModes = { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'normal', sat: 'long', sun: 'normal' };
+  }
+  if (off === 0) return profile.dayModes;
+  if (!profile.nextDayModes || typeof profile.nextDayModes !== 'object') {
+    profile.nextDayModes = { ...profile.dayModes };
+  }
+  return profile.nextDayModes;
+}
+
+function setProfileDayModes(profile, modes, weekOffsetOverride) {
+  if (!profile || typeof profile !== 'object') return;
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  if (off === 1) profile.nextDayModes = modes;
+  else profile.dayModes = modes;
+}
+
+function getProfileWeekPlan(profile, weekOffsetOverride, poolOverride) {
+  if (!profile || typeof profile !== 'object') return {};
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  if (off === 0) {
+    if (!profile.weekPlan || typeof profile.weekPlan !== 'object') {
+      profile.weekPlan = {};
+    }
+    return profile.weekPlan;
+  }
+  if (!profile.nextWeekPlan || typeof profile.nextWeekPlan !== 'object') {
+    getProfileDayModes(profile, 1);
+    const pool = (poolOverride && poolOverride.length) ? poolOverride : getAllRecipes();
+    profile.nextWeekPlan = buildWeekPlanForProfile(profile, pool, false, false, undefined, undefined, 1);
+  }
+  return profile.nextWeekPlan;
+}
+
+function setProfileWeekPlan(profile, plan, weekOffsetOverride) {
+  if (!profile || typeof profile !== 'object') return;
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  if (off === 1) profile.nextWeekPlan = plan;
+  else profile.weekPlan = plan;
+}
+
+function hasAnyMealsInWeekPlan(plan) {
+  if (!plan || typeof plan !== 'object') return false;
+  return DAYS.some(d => Array.isArray(plan[d.key]) && plan[d.key].some(m => m && typeof m === 'object'));
+}
+
+function parseIsoDateLocalNoon(isoStr) {
+  if (typeof isoStr !== 'string') return null;
+  const m = isoStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const y = parseInt(m[1], 10);
+  const mo = parseInt(m[2], 10);
+  const d = parseInt(m[3], 10);
+  const dt = new Date(y, mo - 1, d, 12, 0, 0);
+  if (dt.getFullYear() !== y || dt.getMonth() !== (mo - 1) || dt.getDate() !== d) return null;
+  return dt;
+}
+
+function rolloverProfileWeekIfNeeded(profile, refDate) {
+  if (!profile || typeof profile !== 'object') return { rolledOver: false };
+  const currentMondayIso = getWeekMondayIso(0, refDate);
+  const storedDate = parseIsoDateLocalNoon(profile.weekStartIso);
+
+  // Migration von v2.8.0 (fehlende weekStartIso): sauber setzen, nichts löschen
+  if (!storedDate) {
+    profile.weekStartIso = currentMondayIso;
+    return { rolledOver: false, migrated: true };
+  }
+
+  const currentMondayDate = parseIsoDateLocalNoon(currentMondayIso);
+  const diffDays = Math.round((currentMondayDate.getTime() - storedDate.getTime()) / 86400000);
+
+  if (diffDays === 7 && hasAnyMealsInWeekPlan(profile.nextWeekPlan)) {
+    profile.weekPlan = profile.nextWeekPlan;
+    if (profile.nextDayModes && typeof profile.nextDayModes === 'object') {
+      profile.dayModes = profile.nextDayModes;
+    }
+    profile.nextWeekPlan = null;
+    profile.nextDayModes = null;
+    profile.weekStartIso = currentMondayIso;
+    return { rolledOver: true };
+  }
+
+  if (diffDays >= 7 || diffDays < 0) {
+    profile.weekStartIso = currentMondayIso;
+    profile.nextWeekPlan = null;
+    profile.nextDayModes = null;
+    return { rolledOver: false, resetNext: true };
+  }
+
+  return { rolledOver: false };
 }
 
 function getEffectiveShopDayKeys(rangeOverride, customDaysOverride) {
@@ -300,7 +420,10 @@ function createDefaultProfiles() {
       dayModes: { mon: 'normal', tue: 'quick', wed: 'normal', thu: 'normal', fri: 'quick', sat: 'long', sun: 'long' },
       favorites: ['r15', 'r01'],
       blacklistedRecipes: [],
+      weekStartIso: getWeekMondayIso(0),
       weekPlan: {},
+      nextWeekPlan: null,
+      nextDayModes: null,
       checkedShopping: {},
       shopSyncMeta: {},
       shopForceBuy: {},
@@ -333,7 +456,10 @@ function createDefaultProfiles() {
       dayModes: { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'out', sat: 'long', sun: 'normal' },
       favorites: [],
       blacklistedRecipes: [],
+      weekStartIso: getWeekMondayIso(0),
       weekPlan: {},
+      nextWeekPlan: null,
+      nextDayModes: null,
       checkedShopping: {},
       shopSyncMeta: {},
       shopForceBuy: {},
@@ -363,6 +489,7 @@ function createCleanState(themeOverride) {
     aiSpeedMode: 'fast',
     aiPantryMode: 'prefer',
     plannerPantryMode: 'any',
+    activeWeekOffset: 0,
     selectedDay: getTodayDayKey(),
     showAllDays: false,
     shopHideChecked: false,
@@ -406,6 +533,7 @@ function createDefaultState() {
     aiSpeedMode: 'fast',
     aiPantryMode: 'prefer',
     plannerPantryMode: 'any',
+    activeWeekOffset: 0,
     selectedDay: getTodayDayKey(),
     showAllDays: false,
     shopHideChecked: false,
@@ -474,13 +602,11 @@ function sanitizeState(parsed) {
     if (!p.dayModes || typeof p.dayModes !== 'object') {
       p.dayModes = { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'normal', sat: 'long', sun: 'normal' };
     }
-    if (!p.weekPlan || typeof p.weekPlan !== 'object') {
-      p.weekPlan = buildWeekPlanForProfile(p, pool, false, false);
-    } else {
+    const sanitizePlanObj = (planObj) => {
       DAYS.forEach(d => {
-        if (Array.isArray(p.weekPlan[d.key])) {
-          p.weekPlan[d.key] = p.weekPlan[d.key].filter(m => m && typeof m === 'object' && !Array.isArray(m));
-          p.weekPlan[d.key].forEach((m, i) => {
+        if (Array.isArray(planObj[d.key])) {
+          planObj[d.key] = planObj[d.key].filter(m => m && typeof m === 'object' && !Array.isArray(m));
+          planObj[d.key].forEach((m, i) => {
             if (!m.slotId || typeof m.slotId !== 'string') {
               const slotDef = getActiveSlotDefs(p)[i];
               m.slotId = slotDef ? slotDef.id : ('slot_' + i);
@@ -492,6 +618,21 @@ function sanitizeState(parsed) {
           });
         }
       });
+    };
+    if (!p.weekPlan || typeof p.weekPlan !== 'object' || Array.isArray(p.weekPlan)) {
+      p.weekPlan = buildWeekPlanForProfile(p, pool, false, false, undefined, undefined, 0);
+    } else {
+      sanitizePlanObj(p.weekPlan);
+    }
+    if (p.nextDayModes && typeof p.nextDayModes === 'object' && !Array.isArray(p.nextDayModes)) {
+      // gültig behalten
+    } else {
+      p.nextDayModes = null;
+    }
+    if (p.nextWeekPlan && typeof p.nextWeekPlan === 'object' && !Array.isArray(p.nextWeekPlan)) {
+      sanitizePlanObj(p.nextWeekPlan);
+    } else {
+      p.nextWeekPlan = null;
     }
     p.favorites = Array.isArray(p.favorites) ? p.favorites.filter(x => typeof x === 'string' && x.trim().length > 0) : [];
     p.blacklistedRecipes = Array.isArray(p.blacklistedRecipes) ? p.blacklistedRecipes.filter(x => typeof x === 'string' && x.trim().length > 0) : [];
@@ -570,6 +711,18 @@ function sanitizeState(parsed) {
         item.updatedAt = migNow;
       }
     });
+  }
+  parsed.activeWeekOffset = parsed.activeWeekOffset === 1 ? 1 : 0;
+  let anyWeekRolledOver = false;
+  validProfiles.forEach(p => {
+    const rollRes = rolloverProfileWeekIfNeeded(p);
+    if (rollRes && rollRes.rolledOver) anyWeekRolledOver = true;
+  });
+  if (anyWeekRolledOver) {
+    parsed.activeWeekOffset = 0;
+    if (typeof window !== 'undefined') {
+      window.__pfWeekRolledOver = true;
+    }
   }
   if (!parsed.activeTab) parsed.activeTab = 'planner';
   if (!parsed.selectedDay || !DAYS.some(d => d.key === parsed.selectedDay)) parsed.selectedDay = getTodayDayKey();
@@ -811,7 +964,10 @@ function createProfileFromWizardData(data) {
     dayModes: { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'normal', sat: 'long', sun: 'normal' },
     favorites: [],
     blacklistedRecipes: [],
+    weekStartIso: getWeekMondayIso(0),
     weekPlan: {},
+    nextWeekPlan: null,
+    nextDayModes: null,
     checkedShopping: {},
     shopSyncMeta: {},
     shopForceBuy: {},
@@ -873,7 +1029,10 @@ function createProfileFromPreset(presetId, supermarketOverride) {
     dayModes: { mon: 'normal', tue: 'normal', wed: 'quick', thu: 'normal', fri: 'normal', sat: 'long', sun: 'normal' },
     favorites: [],
     blacklistedRecipes: [],
+    weekStartIso: getWeekMondayIso(0),
     weekPlan: {},
+    nextWeekPlan: null,
+    nextDayModes: null,
     checkedShopping: {},
     shopSyncMeta: {},
     shopForceBuy: {},
@@ -948,19 +1107,25 @@ function applyRecipeMacroOverride(recipe) {
 
 function rebalanceAffectedDaysForRecipe(recipeId) {
   const profile = getActiveProfile();
-  if (!profile || !profile.weekPlan || typeof profile.weekPlan !== 'object') return;
+  if (!profile) return;
   const mappedId = hasOwn(FALLBACK_TO_EXTERNAL_ID_MAP, recipeId) ? FALLBACK_TO_EXTERNAL_ID_MAP[recipeId] : null;
-  DAYS.forEach(d => {
-    const meals = Array.isArray(profile.weekPlan[d.key]) ? profile.weekPlan[d.key] : [];
-    const usesRecipe = meals.some(m => m && !m.isOut && (
-      m.recipeId === recipeId ||
-      (mappedId && m.recipeId === mappedId) ||
-      (hasOwn(FALLBACK_TO_EXTERNAL_ID_MAP, m.recipeId) && FALLBACK_TO_EXTERNAL_ID_MAP[m.recipeId] === recipeId)
-    ));
-    if (usesRecipe) {
-      rebalanceDayPortionsForProfile(profile, d.key);
-      syncMealPrepAfterDayChange(profile, d.key);
-    }
+  const offsets = [0];
+  if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') offsets.push(1);
+  offsets.forEach(off => {
+    const plan = off === 1 ? profile.nextWeekPlan : profile.weekPlan;
+    if (!plan || typeof plan !== 'object') return;
+    DAYS.forEach(d => {
+      const meals = Array.isArray(plan[d.key]) ? plan[d.key] : [];
+      const usesRecipe = meals.some(m => m && !m.isOut && (
+        m.recipeId === recipeId ||
+        (mappedId && m.recipeId === mappedId) ||
+        (hasOwn(FALLBACK_TO_EXTERNAL_ID_MAP, m.recipeId) && FALLBACK_TO_EXTERNAL_ID_MAP[m.recipeId] === recipeId)
+      ));
+      if (usesRecipe) {
+        rebalanceDayPortionsForProfile(profile, d.key, undefined, off);
+        syncMealPrepAfterDayChange(profile, d.key, off);
+      }
+    });
   });
 }
 
@@ -1107,17 +1272,21 @@ function migrateFallbackIdsInProfile(profile, pool) {
       changed = true;
     }
   }
-  const plan = profile.weekPlan || {};
-  DAYS.forEach(d => {
-    const items = plan[d.key] || [];
-    items.forEach(m => {
-      if (m && m.recipeId) {
-        const nextId = mapId(m.recipeId);
-        if (nextId !== m.recipeId) {
-          m.recipeId = nextId;
-          changed = true;
+  const plansToMigrate = [profile.weekPlan];
+  if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') plansToMigrate.push(profile.nextWeekPlan);
+  plansToMigrate.forEach(plan => {
+    if (!plan || typeof plan !== 'object') return;
+    DAYS.forEach(d => {
+      const items = plan[d.key] || [];
+      items.forEach(m => {
+        if (m && m.recipeId) {
+          const nextId = mapId(m.recipeId);
+          if (nextId !== m.recipeId) {
+            m.recipeId = nextId;
+            changed = true;
+          }
         }
-      }
+      });
     });
   });
 
@@ -1129,23 +1298,32 @@ function repairWeekPlanForProfile(profile, pool, rebuildFallbackOnly) {
   let changed = migrateFallbackIdsInProfile(profile, pool);
   const fallbackIds = new Set(FALLBACK_RECIPES.map(r => r.id));
   const externalMappedIds = new Set(Object.values(FALLBACK_TO_EXTERNAL_ID_MAP));
-  const plan = profile.weekPlan || {};
-  let usesOnlyStarterSet = true;
-  let hasAnyMeal = false;
-  let hasInvalidId = false;
 
-  DAYS.forEach(d => {
-    const items = plan[d.key] || [];
-    items.forEach(m => {
-      hasAnyMeal = true;
-      if (!getRecipeById(m.recipeId, pool)) hasInvalidId = true;
-      if (!fallbackIds.has(m.recipeId) && !externalMappedIds.has(m.recipeId)) usesOnlyStarterSet = false;
+  const checkAndRepairOffset = (off) => {
+    const plan = off === 1 ? profile.nextWeekPlan : profile.weekPlan;
+    if (!plan || typeof plan !== 'object') return;
+    let usesOnlyStarterSet = true;
+    let hasAnyMeal = false;
+    let hasInvalidId = false;
+
+    DAYS.forEach(d => {
+      const items = plan[d.key] || [];
+      items.forEach(m => {
+        hasAnyMeal = true;
+        if (!getRecipeById(m.recipeId, pool)) hasInvalidId = true;
+        if (!fallbackIds.has(m.recipeId) && !externalMappedIds.has(m.recipeId)) usesOnlyStarterSet = false;
+      });
     });
-  });
 
-  if (hasInvalidId || (rebuildFallbackOnly && hasAnyMeal && usesOnlyStarterSet && pool.length > FALLBACK_RECIPES.length)) {
-    profile.weekPlan = buildWeekPlanForProfile(profile, pool, false, true);
-    changed = true;
+    if (hasInvalidId || (rebuildFallbackOnly && hasAnyMeal && usesOnlyStarterSet && pool.length > FALLBACK_RECIPES.length)) {
+      setProfileWeekPlan(profile, buildWeekPlanForProfile(profile, pool, false, true, undefined, undefined, off), off);
+      changed = true;
+    }
+  };
+
+  checkAndRepairOffset(0);
+  if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') {
+    checkAndRepairOffset(1);
   }
   return changed;
 }
@@ -1274,11 +1452,12 @@ function isMainMealSlot(meal) {
   return meal.category === 'breakfast' || meal.category === 'main';
 }
 
-function getDayOutDeductionInfo(profile, dayKey, mealsOverride) {
+function getDayOutDeductionInfo(profile, dayKey, mealsOverride, weekOffsetOverride) {
   const mensa = getMensaDeductionInfo(profile);
+  const plan = !Array.isArray(mealsOverride) && profile ? getProfileWeekPlan(profile, weekOffsetOverride) : null;
   const meals = Array.isArray(mealsOverride)
     ? mealsOverride
-    : ((profile && profile.weekPlan && Array.isArray(profile.weekPlan[dayKey])) ? profile.weekPlan[dayKey] : []);
+    : ((plan && Array.isArray(plan[dayKey])) ? plan[dayKey] : []);
 
   const outMeals = meals.filter(m => m && m.isOut);
   const outMainCount = outMeals.filter(m => isMainMealSlot(m)).length;
@@ -1341,9 +1520,9 @@ function getDayOutDeductionInfo(profile, dayKey, mealsOverride) {
   };
 }
 
-function getDayMacroTargets(profile, dayKey) {
+function getDayMacroTargets(profile, dayKey, weekOffsetOverride) {
   const baseTargets = getMacroTargets(profile);
-  const dayInfo = getDayOutDeductionInfo(profile, dayKey);
+  const dayInfo = getDayOutDeductionInfo(profile, dayKey, undefined, weekOffsetOverride);
   if (!dayInfo.outCount) {
     return {
       ...baseTargets,
@@ -1784,20 +1963,24 @@ function rebalanceDayMeals(meals, profile, poolOverride) {
   return meals;
 }
 
-function rebalanceDayPortionsForProfile(profile, dayKey, poolOverride) {
-  if (!profile || !profile.weekPlan || !Array.isArray(profile.weekPlan[dayKey])) return;
-  const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+function rebalanceDayPortionsForProfile(profile, dayKey, poolOverride, weekOffsetOverride) {
+  if (!profile) return;
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  const plan = off === 1 ? profile.nextWeekPlan : profile.weekPlan;
+  if (!plan || !Array.isArray(plan[dayKey])) return;
+  const modes = getProfileDayModes(profile, off);
+  const mode = (modes && modes[dayKey]) || 'normal';
   if (mode === 'out') return;
 
   const pool = poolOverride || getAllRecipes();
-  const meals = profile.weekPlan[dayKey];
+  const meals = plan[dayKey];
   rebalanceDayMeals(meals, profile, pool);
 
   const dayIdx = DAYS.findIndex(d => d.key === dayKey);
   if (dayIdx >= 0 && dayIdx < DAYS.length - 1) {
     const nextKey = DAYS[dayIdx + 1].key;
-    const nextMode = (profile.dayModes && profile.dayModes[nextKey]) || 'normal';
-    const nextMeals = (nextMode !== 'out' && Array.isArray(profile.weekPlan[nextKey])) ? profile.weekPlan[nextKey] : [];
+    const nextMode = (modes && modes[nextKey]) || 'normal';
+    const nextMeals = (nextMode !== 'out' && Array.isArray(plan[nextKey])) ? plan[nextKey] : [];
     let nextDayChanged = false;
 
     meals.forEach((m, i) => {
@@ -1818,19 +2001,22 @@ function rebalanceDayPortionsForProfile(profile, dayKey, poolOverride) {
   }
 }
 
-function setMealPortionOnProfile(profile, dayKey, mealIdx, multiplier, lockMeal, poolOverride) {
-  if (!profile || !profile.weekPlan) return { ok: false, reason: 'Kein Wochenplan vorhanden.' };
-  const meals = profile.weekPlan[dayKey];
+function setMealPortionOnProfile(profile, dayKey, mealIdx, multiplier, lockMeal, poolOverride, weekOffsetOverride) {
+  if (!profile) return { ok: false, reason: 'Kein Wochenplan vorhanden.' };
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  const pool = poolOverride || getAllRecipes();
+  const plan = getProfileWeekPlan(profile, off, pool);
+  const modes = getProfileDayModes(profile, off);
+  const meals = plan[dayKey];
   if (!Array.isArray(meals) || !meals[mealIdx]) return { ok: false, reason: 'Mahlzeit nicht gefunden.' };
 
   const meal = meals[mealIdx];
   if (meal.isOut) return { ok: false, reason: 'Mahlzeit steht auf Auswärts.' };
 
-  const pool = poolOverride || getAllRecipes();
   meal.multiplier = normalizeCustomMultiplier(multiplier);
   if (meal.fromPrevDayPrep) {
     meal.fromPrevDayPrep = false;
-    syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
+    syncMealPrepInPlan(plan, modes);
   }
   if (isFitnessModeEnabled(profile)) {
     meal.isLocked = lockMeal !== false;
@@ -1838,15 +2024,18 @@ function setMealPortionOnProfile(profile, dayKey, mealIdx, multiplier, lockMeal,
     meal.isLocked = !!lockMeal;
   }
 
-  rebalanceDayPortionsForProfile(profile, dayKey, pool);
-  syncMealPrepAfterDayChange(profile, dayKey);
+  rebalanceDayPortionsForProfile(profile, dayKey, pool, off);
+  syncMealPrepAfterDayChange(profile, dayKey, off);
   pruneOrphanedShoppingChecks(profile, undefined, pool);
   return { ok: true, multiplier: meal.multiplier, isLocked: meal.isLocked };
 }
 
-function stepMealPortionOnProfile(profile, dayKey, mealIdx, direction, poolOverride) {
-  if (!profile || !profile.weekPlan) return { ok: false, reason: 'Kein Wochenplan vorhanden.' };
-  const meals = profile.weekPlan[dayKey];
+function stepMealPortionOnProfile(profile, dayKey, mealIdx, direction, poolOverride, weekOffsetOverride) {
+  if (!profile) return { ok: false, reason: 'Kein Wochenplan vorhanden.' };
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  const pool = poolOverride || getAllRecipes();
+  const plan = getProfileWeekPlan(profile, off, pool);
+  const meals = plan[dayKey];
   if (!Array.isArray(meals) || !meals[mealIdx]) return { ok: false, reason: 'Mahlzeit nicht gefunden.' };
 
   const meal = meals[mealIdx];
@@ -1859,7 +2048,7 @@ function stepMealPortionOnProfile(profile, dayKey, mealIdx, direction, poolOverr
 
   const fitnessOn = isFitnessModeEnabled(profile);
   const lockFlag = fitnessOn ? true : !!meal.isLocked;
-  return setMealPortionOnProfile(profile, dayKey, mealIdx, nextMult, lockFlag, poolOverride);
+  return setMealPortionOnProfile(profile, dayKey, mealIdx, nextMult, lockFlag, pool, off);
 }
 
 function pickBestRecipe(pool, profile, category, timeMode, usedIds, excludeIds, deterministic, pantryMode, statsOut) {
@@ -1971,15 +2160,22 @@ function syncMealPrepInPlan(plan, dayModes) {
   });
 }
 
-function syncMealPrepAfterDayChange(profile, changedDayKey) {
-  if (!profile || !profile.weekPlan) return;
-  syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
+function syncMealPrepAfterDayChange(profile, changedDayKey, weekOffsetOverride) {
+  if (!profile) return;
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  const plan = off === 1 ? profile.nextWeekPlan : profile.weekPlan;
+  if (!plan || typeof plan !== 'object') return;
+  const modes = getProfileDayModes(profile, off);
+  syncMealPrepInPlan(plan, modes);
 }
 
-function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, preserveLocked, usedWeekIds, pantryMode, statsOut) {
+function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, preserveLocked, usedWeekIds, pantryMode, statsOut, weekOffsetOverride) {
   const pool = (recipePool && recipePool.length) ? recipePool : getAllRecipes();
-  const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
-  const existingMeals = (profile.weekPlan && Array.isArray(profile.weekPlan[dayKey])) ? profile.weekPlan[dayKey] : [];
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  const modes = getProfileDayModes(profile, off);
+  const mode = (modes && modes[dayKey]) || 'normal';
+  const existingPlan = off === 1 ? profile.nextWeekPlan : profile.weekPlan;
+  const existingMeals = (existingPlan && Array.isArray(existingPlan[dayKey])) ? existingPlan[dayKey] : [];
 
   if (mode === 'out') {
     if (!preserveLocked) return [];
@@ -2042,10 +2238,11 @@ function buildDayPlanForProfile(profile, dayKey, recipePool, deterministic, pres
   return built;
 }
 
-function applyAutoSchwabenPrep(plan, profile, pool) {
+function applyAutoSchwabenPrep(plan, profile, pool, weekOffsetOverride) {
   if (!plan || !profile || getEffectiveBudgetMode(profile) !== 'schwaben') return;
-  const modes = profile.dayModes || {};
-  const tempProfile = { ...profile, weekPlan: plan };
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  const modes = getProfileDayModes(profile, off) || {};
+  const tempProfile = { ...profile, weekPlan: plan, dayModes: modes, nextWeekPlan: null, nextDayModes: null };
   const preferredStartDays = ['mon', 'wed', 'fri', 'tue', 'thu'];
   const maxPrepPairs = 3;
   let appliedPairs = 0;
@@ -2061,14 +2258,12 @@ function applyAutoSchwabenPrep(plan, profile, pool) {
     const nextMeals = Array.isArray(plan[nextDayKey]) ? plan[nextDayKey] : [];
     if (!todayMeals.length || !nextMeals.length) continue;
 
-    // Bevorzugt Abendessen oder Mittagessen (category === 'main')
     const candidateIndices = [];
     todayMeals.forEach((m, idx) => {
       if (!m || m.category !== 'main' || m.isOut || m.isLocked || m.isDoublePrep || m.fromPrevDayPrep) return;
       const nextSlotIdx = findMatchingMealSlotIndex(nextMeals, m.slotId, idx);
       if (nextSlotIdx < 0) return;
       const nextMeal = nextMeals[nextSlotIdx];
-      // Fixierte (🔒) oder bereits belegte Prep-/Auswärts-Slots am Folgetag niemals überschreiben
       if (!nextMeal || nextMeal.isOut || nextMeal.isLocked || nextMeal.isDoublePrep || nextMeal.fromPrevDayPrep) return;
       candidateIndices.push(idx);
     });
@@ -2080,37 +2275,42 @@ function applyAutoSchwabenPrep(plan, profile, pool) {
       return bDinner - aDinner;
     });
 
-    const res = toggleMealPrepOnProfile(tempProfile, dayKey, candidateIndices[0], pool);
+    const res = toggleMealPrepOnProfile(tempProfile, dayKey, candidateIndices[0], pool, 0);
     if (res && res.ok && res.active) {
       appliedPairs++;
     }
   }
 }
 
-function buildWeekPlanForProfile(profile, recipePool, deterministic, preserveLocked, pantryMode, statsOut) {
+function buildWeekPlanForProfile(profile, recipePool, deterministic, preserveLocked, pantryMode, statsOut, weekOffsetOverride) {
   const pool = (recipePool && recipePool.length) ? recipePool : getAllRecipes();
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  const modes = getProfileDayModes(profile, off);
   const plan = {};
   const usedWeekIds = new Set();
 
   DAYS.forEach(d => {
-    plan[d.key] = buildDayPlanForProfile(profile, d.key, pool, deterministic, !!preserveLocked, usedWeekIds, pantryMode, statsOut);
+    plan[d.key] = buildDayPlanForProfile(profile, d.key, pool, deterministic, !!preserveLocked, usedWeekIds, pantryMode, statsOut, off);
   });
 
   if (getEffectiveBudgetMode(profile) === 'schwaben') {
-    applyAutoSchwabenPrep(plan, profile, pool);
+    applyAutoSchwabenPrep(plan, profile, pool, off);
   }
 
-  syncMealPrepInPlan(plan, profile.dayModes);
+  syncMealPrepInPlan(plan, modes);
   return plan;
 }
 
-function getDayMacros(profile, dayKey, poolOverride) {
+function getDayMacros(profile, dayKey, poolOverride, weekOffsetOverride) {
   if (!profile) return { kcal: 0, protein: 0, carbs: 0, fat: 0 };
-  const mode = (profile.dayModes && profile.dayModes[dayKey]) || 'normal';
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  const modes = getProfileDayModes(profile, off);
+  const mode = (modes && modes[dayKey]) || 'normal';
   if (mode === 'out') return { kcal: 0, protein: 0, carbs: 0, fat: 0 };
 
   const pool = poolOverride || getAllRecipes();
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const plan = getProfileWeekPlan(profile, off, pool);
+  const meals = (plan && plan[dayKey]) || [];
   return meals.reduce((acc, m) => {
     if (m.isOut) return acc;
     const r = getRecipeById(m.recipeId, pool);
@@ -2124,13 +2324,16 @@ function getDayMacros(profile, dayKey, poolOverride) {
   }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
 }
 
-function swapMealOnProfile(profile, dayKey, mealIdx, poolOverride, forceQuick) {
+function swapMealOnProfile(profile, dayKey, mealIdx, poolOverride, forceQuick, weekOffsetOverride) {
   const pool = poolOverride || getAllRecipes();
-  const meals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  const plan = getProfileWeekPlan(profile, off, pool);
+  const modes = getProfileDayModes(profile, off);
+  const meals = (plan && plan[dayKey]) || [];
   const current = meals[mealIdx];
   if (!current) return null;
 
-  const mode = forceQuick ? 'quick' : ((profile.dayModes && profile.dayModes[dayKey]) || 'normal');
+  const mode = forceQuick ? 'quick' : ((modes && modes[dayKey]) || 'normal');
   const exclude = new Set([current.recipeId]);
   meals.forEach(m => exclude.add(m.recipeId));
   const newRec = pickBestRecipe(pool, profile, current.category, mode, new Set(), exclude, false);
@@ -2144,13 +2347,13 @@ function swapMealOnProfile(profile, dayKey, mealIdx, poolOverride, forceQuick) {
   current.isLocked = false;
   current.isOut = false;
   current.eaten = false;
-  rebalanceDayPortionsForProfile(profile, dayKey, pool);
-  syncMealPrepAfterDayChange(profile, dayKey);
+  rebalanceDayPortionsForProfile(profile, dayKey, pool, off);
+  syncMealPrepAfterDayChange(profile, dayKey, off);
   pruneOrphanedShoppingChecks(profile, undefined, pool);
   return newRec;
 }
 
-function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride, options) {
+function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride, options, weekOffsetOverride) {
   const pool = poolOverride || getAllRecipes();
   const rec = getRecipeById(recipeId, pool);
   if (!profile || !rec) return { ok: false, reason: 'Rezept nicht gefunden.' };
@@ -2158,12 +2361,13 @@ function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride,
   const dayObj = DAYS.find(d => d.key === dayKey);
   if (!dayObj) return { ok: false, reason: 'Ungültiger Wochentag.' };
 
-  if (!profile.dayModes) profile.dayModes = {};
-  if (profile.dayModes[dayKey] === 'out') {
-    profile.dayModes[dayKey] = 'normal';
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  const modes = getProfileDayModes(profile, off);
+  if (modes[dayKey] === 'out') {
+    modes[dayKey] = 'normal';
   }
-  if (!profile.weekPlan) profile.weekPlan = {};
-  if (!Array.isArray(profile.weekPlan[dayKey])) profile.weekPlan[dayKey] = [];
+  const plan = getProfileWeekPlan(profile, off, pool);
+  if (!Array.isArray(plan[dayKey])) plan[dayKey] = [];
 
   const normSlots = getNormalizedSlotsForProfile(profile);
   const slotDef = normSlots.find(s => s.slotId === slotId)
@@ -2179,7 +2383,7 @@ function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride,
     : (isFitnessModeEnabled(profile) ? calcPortionMultiplier(rec, effectiveKcal * share) : 1);
   const shouldLock = opts.isLocked !== undefined ? !!opts.isLocked : (isFitnessModeEnabled(profile) && hasCustomMult);
 
-  const dayMeals = profile.weekPlan[dayKey];
+  const dayMeals = plan[dayKey];
   const existingIdx = dayMeals.findIndex(m => m.slotId === slotId);
   const targetSlotLabel = (slotDef && (slotDef.slotLabel || slotDef.label)) || 'Mahlzeit';
 
@@ -2210,8 +2414,8 @@ function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride,
     dayMeals.sort((a, b) => (orderMap[a.slotId] ?? 99) - (orderMap[b.slotId] ?? 99));
   }
 
-  rebalanceDayPortionsForProfile(profile, dayKey, pool);
-  syncMealPrepAfterDayChange(profile, dayKey);
+  rebalanceDayPortionsForProfile(profile, dayKey, pool, off);
+  syncMealPrepAfterDayChange(profile, dayKey, off);
   pruneOrphanedShoppingChecks(profile, undefined, pool);
   return {
     ok: true,
@@ -2223,7 +2427,7 @@ function assignRecipeToWeekSlot(profile, dayKey, slotId, recipeId, poolOverride,
   };
 }
 
-function assignRecipeToMultipleDays(profile, dayKeys, slotId, recipeId, poolOverride, options) {
+function assignRecipeToMultipleDays(profile, dayKeys, slotId, recipeId, poolOverride, options, weekOffsetOverride) {
   const pool = poolOverride || getAllRecipes();
   const rec = getRecipeById(recipeId, pool);
   if (!profile || !rec) return { ok: false, reason: 'Rezept nicht gefunden.' };
@@ -2233,11 +2437,12 @@ function assignRecipeToMultipleDays(profile, dayKeys, slotId, recipeId, poolOver
   ));
   if (!validDayKeys.length) return { ok: false, reason: 'Bitte mindestens einen Wochentag auswählen.' };
 
+  const off = getActiveWeekOffset(weekOffsetOverride);
   const appliedDays = [];
   let lastRes = null;
 
   validDayKeys.forEach(dk => {
-    const res = assignRecipeToWeekSlot(profile, dk, slotId, recipeId, pool, options);
+    const res = assignRecipeToWeekSlot(profile, dk, slotId, recipeId, pool, options, off);
     if (res && res.ok) {
       appliedDays.push(res.dayLabel);
       lastRes = res;
@@ -2248,7 +2453,7 @@ function assignRecipeToMultipleDays(profile, dayKeys, slotId, recipeId, poolOver
     return { ok: false, reason: 'Rezept konnte für keinen Tag eingeplant werden.' };
   }
 
-  syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
+  syncMealPrepInPlan(getProfileWeekPlan(profile, off, pool), getProfileDayModes(profile, off));
   return {
     ok: true,
     recipe: rec,
@@ -2260,15 +2465,18 @@ function assignRecipeToMultipleDays(profile, dayKeys, slotId, recipeId, poolOver
   };
 }
 
-function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
+function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride, weekOffsetOverride) {
   const dayIdx = DAYS.findIndex(d => d.key === dayKey);
   if (dayIdx < 0 || dayIdx >= DAYS.length - 1) return { ok: false, reason: 'Sonntag hat keinen Folgetag in dieser Woche.' };
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  const modes = getProfileDayModes(profile, off);
   const nextDayKey = DAYS[dayIdx + 1].key;
-  const nextMode = (profile.dayModes && profile.dayModes[nextDayKey]) || 'normal';
+  const nextMode = (modes && modes[nextDayKey]) || 'normal';
   if (nextMode === 'out') return { ok: false, reason: 'Am Folgetag ist "Auswärts" eingestellt.' };
 
-  const todayMeals = (profile.weekPlan && profile.weekPlan[dayKey]) || [];
-  const nextMeals = (profile.weekPlan && profile.weekPlan[nextDayKey]) || [];
+  const plan = getProfileWeekPlan(profile, off, poolOverride);
+  const todayMeals = (plan && plan[dayKey]) || [];
+  const nextMeals = (plan && plan[nextDayKey]) || [];
   const meal = todayMeals[mealIdx];
   if (!meal) return { ok: false, reason: 'Mahlzeit nicht gefunden.' };
 
@@ -2288,29 +2496,33 @@ function toggleMealPrepOnProfile(profile, dayKey, mealIdx, poolOverride) {
     nextMeals[nextSlotIdx].fromPrevDayPrep = true;
     nextMeals[nextSlotIdx].isDoublePrep = false;
     nextMeals[nextSlotIdx].isOut = false;
-    rebalanceDayPortionsForProfile(profile, nextDayKey, poolOverride);
+    rebalanceDayPortionsForProfile(profile, nextDayKey, poolOverride, off);
   } else {
     nextMeals[nextSlotIdx].fromPrevDayPrep = false;
-    swapMealOnProfile(profile, nextDayKey, nextSlotIdx, poolOverride, false);
+    swapMealOnProfile(profile, nextDayKey, nextSlotIdx, poolOverride, false, off);
   }
-  syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
+  syncMealPrepInPlan(plan, modes);
   pruneOrphanedShoppingChecks(profile, undefined, poolOverride);
   return { ok: true, active: turningOn, nextDayLabel: DAYS[dayIdx + 1].label };
 }
 
-function moveMealToDayOnProfile(profile, fromDayKey, mealIdx, toDayKey, poolOverride) {
-  if (!profile || !profile.weekPlan) return { ok: false, reason: 'Kein Wochenplan vorhanden.' };
+function moveMealToDayOnProfile(profile, fromDayKey, mealIdx, toDayKey, poolOverride, weekOffsetOverride) {
+  if (!profile) return { ok: false, reason: 'Kein Wochenplan vorhanden.' };
   if (!fromDayKey || !toDayKey || fromDayKey === toDayKey) {
     return { ok: false, reason: 'Bitte einen anderen Zieltag wählen.' };
   }
   const targetDayObj = DAYS.find(d => d.key === toDayKey);
   if (!targetDayObj) return { ok: false, reason: 'Ungültiger Zieltag.' };
 
-  const sourceMeals = Array.isArray(profile.weekPlan[fromDayKey]) ? profile.weekPlan[fromDayKey] : [];
+  const off = getActiveWeekOffset(weekOffsetOverride);
+  const pool = poolOverride || getAllRecipes();
+  const plan = getProfileWeekPlan(profile, off, pool);
+  const modes = getProfileDayModes(profile, off);
+
+  const sourceMeals = Array.isArray(plan[fromDayKey]) ? plan[fromDayKey] : [];
   const sourceMeal = sourceMeals[mealIdx];
   if (!sourceMeal) return { ok: false, reason: 'Quell-Mahlzeit nicht gefunden.' };
 
-  const pool = poolOverride || getAllRecipes();
   const rec = getRecipeById(sourceMeal.recipeId, pool);
   if (!rec) return { ok: false, reason: 'Rezept nicht gefunden.' };
 
@@ -2318,18 +2530,15 @@ function moveMealToDayOnProfile(profile, fromDayKey, mealIdx, toDayKey, poolOver
   const srcSlotId = sourceMeal.slotId;
   const srcCategory = sourceMeal.category || rec.category || 'main';
 
-  // 1. Quell-Mahlzeit auf Auswärts setzen und Quelltag rebalancieren
   sourceMeal.isOut = true;
   sourceMeal.isDoublePrep = false;
   sourceMeal.eaten = false;
-  rebalanceDayPortionsForProfile(profile, fromDayKey, pool);
+  rebalanceDayPortionsForProfile(profile, fromDayKey, pool, off);
 
-  // 2. Zieltag ggf. aus "Auswärts" holen und passenden Slot bestimmen
-  if (!profile.dayModes) profile.dayModes = {};
-  if (profile.dayModes[toDayKey] === 'out') {
-    profile.dayModes[toDayKey] = 'normal';
+  if (modes[toDayKey] === 'out') {
+    modes[toDayKey] = 'normal';
   }
-  const targetMeals = Array.isArray(profile.weekPlan[toDayKey]) ? profile.weekPlan[toDayKey] : [];
+  const targetMeals = Array.isArray(plan[toDayKey]) ? plan[toDayKey] : [];
   const activeSlots = getActiveSlotDefs(profile);
 
   let targetSlotId = null;
@@ -2342,17 +2551,16 @@ function moveMealToDayOnProfile(profile, fromDayKey, mealIdx, toDayKey, poolOver
     targetSlotId = (catMatch && (catMatch.slotId || catMatch.id)) || srcSlotId || 'dinner';
   }
 
-  // 3. Rezept fixiert (🔒) am Zieltag einplanen
   const assignRes = assignRecipeToWeekSlot(profile, toDayKey, targetSlotId, rec.id, pool, {
     multiplier: savedMult,
     isLocked: true
-  });
+  }, off);
   if (!assignRes || !assignRes.ok) {
     return { ok: false, reason: (assignRes && assignRes.reason) || 'Konnte am Zieltag nicht eingeplant werden.' };
   }
 
-  rebalanceDayPortionsForProfile(profile, toDayKey, pool);
-  syncMealPrepInPlan(profile.weekPlan, profile.dayModes);
+  rebalanceDayPortionsForProfile(profile, toDayKey, pool, off);
+  syncMealPrepInPlan(plan, modes);
   pruneOrphanedShoppingChecks(profile, undefined, pool);
 
   return {
@@ -2561,17 +2769,20 @@ function formatAmountsByUnit(amountsByUnit, ingredientName) {
     .join(' + ');
 }
 
-function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride, customDaysOverride) {
+function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride, customDaysOverride, weekOffsetOverride) {
+  const weekOffset = getActiveWeekOffset(weekOffsetOverride);
   const rangeKey = rangeOverride || (appState && appState.shopRange) || 'all';
   const activeDayKeys = getEffectiveShopDayKeys(rangeKey, customDaysOverride);
   const emptyByDept = {};
   DEPARTMENTS.forEach(d => { emptyByDept[d] = []; });
   if (!profile) {
-    return { items: [], deducted: [], byDept: emptyByDept, rangeKey, activeDayKeys, countedMealsCount: 0 };
+    return { items: [], deducted: [], byDept: emptyByDept, rangeKey, activeDayKeys, countedMealsCount: 0, weekOffset };
   }
 
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
   const pool = poolOverride || getAllRecipes();
+  const plan = getProfileWeekPlan(profile, weekOffset, pool);
+  const modes = getProfileDayModes(profile, weekOffset);
   const allowedDayKeys = activeDayKeys;
   const checkedMap = (profile && profile.checkedShopping) || {};
   const forceBuyMap = (profile && profile.shopForceBuy) || {};
@@ -2583,17 +2794,17 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride,
 
   DAYS.forEach((d, dayIdx) => {
     if (!allowedDayKeys.includes(d.key)) return;
-    const mode = (profile.dayModes && profile.dayModes[d.key]) || 'normal';
+    const mode = (modes && modes[d.key]) || 'normal';
     if (mode === 'out') return;
-    const meals = (profile.weekPlan && profile.weekPlan[d.key]) || [];
+    const meals = (plan && plan[d.key]) || [];
 
     const prevKey = dayIdx > 0 ? DAYS[dayIdx - 1].key : null;
-    const prevMode = prevKey ? ((profile.dayModes && profile.dayModes[prevKey]) || 'normal') : 'out';
-    const prevMeals = (prevKey && prevMode !== 'out' && profile.weekPlan && Array.isArray(profile.weekPlan[prevKey])) ? profile.weekPlan[prevKey] : [];
+    const prevMode = prevKey ? ((modes && modes[prevKey]) || 'normal') : 'out';
+    const prevMeals = (prevKey && prevMode !== 'out' && plan && Array.isArray(plan[prevKey])) ? plan[prevKey] : [];
 
     const nextKey = dayIdx < DAYS.length - 1 ? DAYS[dayIdx + 1].key : null;
-    const nextMode = nextKey ? ((profile.dayModes && profile.dayModes[nextKey]) || 'normal') : 'out';
-    const nextMeals = (nextKey && nextMode !== 'out' && profile.weekPlan && Array.isArray(profile.weekPlan[nextKey])) ? profile.weekPlan[nextKey] : [];
+    const nextMode = nextKey ? ((modes && modes[nextKey]) || 'normal') : 'out';
+    const nextMeals = (nextKey && nextMode !== 'out' && plan && Array.isArray(plan[nextKey])) ? plan[nextKey] : [];
 
     meals.forEach((m, mealIdx) => {
       if (!m || m.isOut) return;
@@ -2757,7 +2968,7 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride,
     byDept[d].sort((a, b) => a.name.localeCompare(b.name, 'de'));
   });
 
-  return { items, deducted, byDept, rangeKey, activeDayKeys, countedMealsCount };
+  return { items, deducted, byDept, rangeKey, activeDayKeys, countedMealsCount, weekOffset };
 }
 
 function isDurablePantryDept(dept) {
@@ -2771,8 +2982,12 @@ function pruneOrphanedShoppingChecks(profile, pantryOverride, poolOverride) {
   const checkedKeys = Object.keys(profile.checkedShopping).filter(k => profile.checkedShopping[k]);
   if (!checkedKeys.length) return;
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
-  const allShopData = buildShoppingList(profile, pantry, poolOverride, 'all');
-  const validKeys = new Set(allShopData.items.map(it => it.key));
+  const allShopData0 = buildShoppingList(profile, pantry, poolOverride, 'all', undefined, 0);
+  const validKeys = new Set(allShopData0.items.map(it => it.key));
+  if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') {
+    const allShopData1 = buildShoppingList(profile, pantry, poolOverride, 'all', undefined, 1);
+    allShopData1.items.forEach(it => validKeys.add(it.key));
+  }
 
   checkedKeys.forEach(k => {
     if (!validKeys.has(k)) {
@@ -2878,12 +3093,20 @@ function completeShopping(profile, pantryOverride, poolOverride, rangeOverride) 
   if (!profile) return { syncedCount: 0, checkedCount: 0 };
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
   const checkedMap = profile.checkedShopping || {};
-  const allShopData = buildShoppingList(profile, pantry, poolOverride, 'all');
+  const allShopData0 = buildShoppingList(profile, pantry, poolOverride, 'all', undefined, 0);
+  const combinedItemsMap = new Map();
+  allShopData0.items.forEach(it => combinedItemsMap.set(it.key, it));
+  if (profile.nextWeekPlan && typeof profile.nextWeekPlan === 'object') {
+    const allShopData1 = buildShoppingList(profile, pantry, poolOverride, 'all', undefined, 1);
+    allShopData1.items.forEach(it => {
+      if (!combinedItemsMap.has(it.key)) combinedItemsMap.set(it.key, it);
+    });
+  }
   const now = Date.now();
   let syncedCount = 0;
   let checkedCount = 0;
 
-  allShopData.items.forEach(it => {
+  combinedItemsMap.forEach(it => {
     if (!checkedMap[it.key]) return;
     checkedCount++;
     if (it.isCustom) {
@@ -3215,7 +3438,10 @@ function runFullIntegrationTests() {
     dayModes: { mon: 'normal', tue: 'normal', wed: 'normal', thu: 'normal', fri: 'normal', sat: 'normal', sun: 'normal' },
     favorites: [],
     blacklistedRecipes: [],
+    weekStartIso: getWeekMondayIso(0),
     weekPlan: {},
+    nextWeekPlan: null,
+    nextDayModes: null,
     checkedShopping: {},
     shopSyncMeta: {},
     shopForceBuy: {},
@@ -3421,7 +3647,10 @@ function runFullIntegrationTests() {
   const syncProf = {
     ...JSON.parse(JSON.stringify(baseProfile)),
     dayModes: { mon: 'out', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' },
+    weekStartIso: getWeekMondayIso(0),
     weekPlan: {},
+    nextWeekPlan: null,
+    nextDayModes: null,
     checkedShopping: {},
     shopSyncMeta: {},
     shopForceBuy: {},
@@ -3931,6 +4160,78 @@ function runFullIntegrationTests() {
   completeShopping(sanProf10, [], customShopPool, 'all');
   s10.assert(Object.keys(sanProf10.shopAmountOverrides).length === 0, 'completeShopping leerte shopAmountOverrides nicht');
   s10.finish('Kalenderdaten (Mo–So), freie Tages-Auswahl, Quellen-Transparenz & Mengen-Overrides bestanden.');
+
+  /* --- SUITE 11: v2.9.0 Zwei-Wochen-Planung & Montags-Rollover --- */
+  const s11 = createSuite('11. v2.9.0 Zwei-Wochen-Planung & Montags-Rollover');
+  const w2Pool = [
+    {
+      id: 'qa_w0_rec', name: 'Woche0-Gericht', category: 'main', diet: 'vegan',
+      timeBucket: 'normal', prepMinutes: 15, kcal: 700, protein: 35, carbs: 80, fat: 20,
+      ingredients: [{ name: 'Woche0-Zutat', amount: 150, unit: 'g', dept: 'Obst & Gemüse' }],
+      steps: ['Test']
+    },
+    {
+      id: 'qa_w1_rec', name: 'Woche1-Gericht', category: 'main', diet: 'vegan',
+      timeBucket: 'normal', prepMinutes: 15, kcal: 700, protein: 35, carbs: 80, fat: 20,
+      ingredients: [{ name: 'Woche1-Zutat', amount: 200, unit: 'g', dept: 'Obst & Gemüse' }],
+      steps: ['Test']
+    }
+  ];
+  const w2Prof = {
+    ...JSON.parse(JSON.stringify(baseProfile)),
+    activeSlots: ['dinner'],
+    mealsCount: 1,
+    dayModes: { mon: 'normal', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' },
+    weekStartIso: '2026-12-07',
+    weekPlan: {
+      mon: [{ slotId: 'dinner', slotLabel: 'Abendessen', category: 'main', share: 1, recipeId: 'qa_w0_rec', multiplier: 1, isOut: false }]
+    },
+    nextWeekPlan: null,
+    nextDayModes: null,
+    checkedShopping: {},
+    shopSyncMeta: {},
+    shopForceBuy: {},
+    shopAmountOverrides: {},
+    customShoppingItems: []
+  };
+  const w0Snapshot = JSON.stringify(w2Prof.weekPlan);
+  const lazyNext = getProfileWeekPlan(w2Prof, 1, w2Pool);
+  s11.assert(!!lazyNext && Array.isArray(lazyNext.mon) && lazyNext.mon.length === 1, 'getProfileWeekPlan(prof, 1) erzeugte keinen eigenen Plan für nächste Woche');
+  s11.assert(JSON.stringify(w2Prof.weekPlan) === w0Snapshot, 'getProfileWeekPlan(prof, 1) veränderte prof.weekPlan (Woche 0)');
+
+  w2Prof.nextWeekPlan = {
+    mon: [{ slotId: 'dinner', slotLabel: 'Abendessen', category: 'main', share: 1, recipeId: 'qa_w1_rec', multiplier: 1, isOut: false }]
+  };
+  w2Prof.nextDayModes = { mon: 'normal', tue: 'out', wed: 'out', thu: 'out', fri: 'out', sat: 'out', sun: 'out' };
+  const nextWeekShop = buildShoppingList(w2Prof, [], w2Pool, 'all', undefined, 1);
+  s11.assert(
+    nextWeekShop.items.some(it => it.key === 'ing_woche1-zutat') &&
+    !nextWeekShop.items.some(it => it.key === 'ing_woche0-zutat'),
+    'buildShoppingList(..., 1) rechnete nicht ausschließlich nextWeekPlan ein'
+  );
+
+  // Montags-Rollover nach exakt 7 Tagen (Mo 14.12.2026)
+  const nextMondayRef = new Date(2026, 11, 14, 10, 0, 0);
+  const rollRes = rolloverProfileWeekIfNeeded(w2Prof, nextMondayRef);
+  s11.assert(
+    rollRes.rolledOver === true &&
+    w2Prof.weekPlan.mon[0].recipeId === 'qa_w1_rec' &&
+    w2Prof.nextWeekPlan === null &&
+    w2Prof.nextDayModes === null &&
+    w2Prof.weekStartIso === '2026-12-14',
+    'rolloverProfileWeekIfNeeded() übernahm nextWeekPlan beim Montags-Wechsel nicht sauber'
+  );
+
+  // Migration eines Profils ohne weekStartIso: darf nichts löschen
+  const legacyNoIso = { ...JSON.parse(JSON.stringify(baseProfile)), weekStartIso: undefined, weekPlan: { mon: [{ slotId: 'dinner', recipeId: 'qa_w0_rec', multiplier: 1 }] }, nextWeekPlan: null };
+  const migRoll = rolloverProfileWeekIfNeeded(legacyNoIso, nextMondayRef);
+  s11.assert(
+    migRoll.rolledOver === false &&
+    legacyNoIso.weekStartIso === '2026-12-14' &&
+    legacyNoIso.weekPlan.mon[0].recipeId === 'qa_w0_rec',
+    'Migration ohne weekStartIso veränderte bestehenden weekPlan'
+  );
+  s11.finish('Lazy-NextWeek-Plan, Wochen-Einkauf, Montags-Rollover & v2.8-Migration bestanden.');
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));
   const allPassed = passedAssertions === totalAssertions;
