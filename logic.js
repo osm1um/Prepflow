@@ -42,6 +42,33 @@ function getDayOfYearIndex() {
   return Math.floor((now - start) / 86400000);
 }
 
+function getCurrentWeekDateForDayKey(dayKey, refDate) {
+  const base = (refDate instanceof Date && !isNaN(refDate.getTime())) ? new Date(refDate.getTime()) : new Date();
+  const jsDay = base.getDay(); // 0=So, 1=Mo ... 6=Sa
+  const diffToMonday = jsDay === 0 ? -6 : (1 - jsDay);
+  const idx = DAYS.findIndex(d => d.key === dayKey);
+  const offset = idx >= 0 ? idx : 0;
+  return new Date(base.getFullYear(), base.getMonth(), base.getDate() + diffToMonday + offset, 12, 0, 0);
+}
+
+function formatShortDeDate(date) {
+  if (!(date instanceof Date) || isNaN(date.getTime())) return '';
+  return date.getDate() + '.' + (date.getMonth() + 1) + '.';
+}
+
+function getEffectiveShopDayKeys(rangeOverride, customDaysOverride) {
+  const rangeKey = rangeOverride || (typeof appState !== 'undefined' && appState && appState.shopRange) || 'all';
+  const validOrder = DAYS.map(d => d.key);
+  if (rangeKey === 'custom') {
+    const raw = Array.isArray(customDaysOverride)
+      ? customDaysOverride
+      : (typeof appState !== 'undefined' && appState && Array.isArray(appState.shopCustomDays) ? appState.shopCustomDays : validOrder);
+    const set = new Set(raw.filter(k => validOrder.includes(k)));
+    return validOrder.filter(k => set.has(k));
+  }
+  return (hasOwn(SHOP_RANGES, rangeKey) ? SHOP_RANGES[rangeKey] : SHOP_RANGES.all).days.slice();
+}
+
 function defaultSlotsFromCount(mealsCount) {
   const n = Math.max(1, Math.min(5, parseInt(mealsCount, 10) || 4));
   if (n === 1) return ['dinner'];
@@ -277,6 +304,7 @@ function createDefaultProfiles() {
       checkedShopping: {},
       shopSyncMeta: {},
       shopForceBuy: {},
+      shopAmountOverrides: {},
       customShoppingItems: []
     },
     {
@@ -309,6 +337,7 @@ function createDefaultProfiles() {
       checkedShopping: {},
       shopSyncMeta: {},
       shopForceBuy: {},
+      shopAmountOverrides: {},
       customShoppingItems: []
     }
   ];
@@ -338,6 +367,7 @@ function createCleanState(themeOverride) {
     showAllDays: false,
     shopHideChecked: false,
     shopRange: 'all',
+    shopCustomDays: DAYS.map(d => d.key),
     recipeFilter: { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false },
     lastIntegrationReport: null,
     booster: {
@@ -380,6 +410,7 @@ function createDefaultState() {
     showAllDays: false,
     shopHideChecked: false,
     shopRange: 'all',
+    shopCustomDays: DAYS.map(d => d.key),
     recipeFilter: { search: '', category: 'all', cuisine: 'all', time: 'all', favOnly: false, pantryReadyOnly: false },
     lastIntegrationReport: null,
     booster: {
@@ -471,6 +502,19 @@ function sanitizeState(parsed) {
     if (!p.checkedShopping || typeof p.checkedShopping !== 'object') p.checkedShopping = {};
     if (!p.shopSyncMeta || typeof p.shopSyncMeta !== 'object') p.shopSyncMeta = {};
     if (!p.shopForceBuy || typeof p.shopForceBuy !== 'object') p.shopForceBuy = {};
+    const cleanShopAmtOv = {};
+    if (p.shopAmountOverrides && typeof p.shopAmountOverrides === 'object' && !Array.isArray(p.shopAmountOverrides)) {
+      const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
+      Object.keys(p.shopAmountOverrides).forEach(k => {
+        if (typeof k !== 'string' || !k || k.length > 160 || forbiddenKeys.has(k)) return;
+        if (!hasOwn(p.shopAmountOverrides, k)) return;
+        const rawVal = p.shopAmountOverrides[k];
+        if (typeof rawVal !== 'string') return;
+        const trimmed = rawVal.trim().slice(0, 40);
+        if (trimmed) cleanShopAmtOv[k] = trimmed;
+      });
+    }
+    p.shopAmountOverrides = cleanShopAmtOv;
     Object.keys(p.checkedShopping).forEach(k => {
       if (k.includes('||')) delete p.checkedShopping[k];
     });
@@ -498,7 +542,14 @@ function sanitizeState(parsed) {
     parsed.activeProfileId = validProfiles[0].id;
   }
   if (typeof parsed.shopHideChecked !== 'boolean') parsed.shopHideChecked = false;
-  if (!hasOwn(SHOP_RANGES, parsed.shopRange)) parsed.shopRange = 'all';
+  if (parsed.shopRange !== 'custom' && !hasOwn(SHOP_RANGES, parsed.shopRange)) parsed.shopRange = 'all';
+  const allDayKeys = DAYS.map(d => d.key);
+  if (Array.isArray(parsed.shopCustomDays)) {
+    const validCustomSet = new Set(parsed.shopCustomDays.filter(k => typeof k === 'string' && allDayKeys.includes(k)));
+    parsed.shopCustomDays = validCustomSet.size ? allDayKeys.filter(k => validCustomSet.has(k)) : allDayKeys.slice();
+  } else {
+    parsed.shopCustomDays = allDayKeys.slice();
+  }
   if (typeof parsed.devModeUnlocked !== 'boolean') parsed.devModeUnlocked = false;
   if (!['fast', 'quality'].includes(parsed.aiSpeedMode)) parsed.aiSpeedMode = 'fast';
   if (!['strict', 'prefer', 'any'].includes(parsed.aiPantryMode)) parsed.aiPantryMode = 'prefer';
@@ -764,6 +815,7 @@ function createProfileFromWizardData(data) {
     checkedShopping: {},
     shopSyncMeta: {},
     shopForceBuy: {},
+    shopAmountOverrides: {},
     customShoppingItems: []
   };
 
@@ -825,6 +877,7 @@ function createProfileFromPreset(presetId, supermarketOverride) {
     checkedShopping: {},
     shopSyncMeta: {},
     shopForceBuy: {},
+    shopAmountOverrides: {},
     customShoppingItems: []
   };
 
@@ -2508,20 +2561,25 @@ function formatAmountsByUnit(amountsByUnit, ingredientName) {
     .join(' + ');
 }
 
-function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride) {
-  const rangeKey = rangeOverride || appState.shopRange || 'all';
+function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride, customDaysOverride) {
+  const rangeKey = rangeOverride || (appState && appState.shopRange) || 'all';
+  const activeDayKeys = getEffectiveShopDayKeys(rangeKey, customDaysOverride);
   const emptyByDept = {};
   DEPARTMENTS.forEach(d => { emptyByDept[d] = []; });
   if (!profile) {
-    return { items: [], deducted: [], byDept: emptyByDept, rangeKey };
+    return { items: [], deducted: [], byDept: emptyByDept, rangeKey, activeDayKeys, countedMealsCount: 0 };
   }
 
   const pantry = pantryOverride !== undefined ? pantryOverride : (appState.pantry || []);
   const pool = poolOverride || getAllRecipes();
-  const allowedDayKeys = (hasOwn(SHOP_RANGES, rangeKey) ? SHOP_RANGES[rangeKey] : SHOP_RANGES.all).days;
+  const allowedDayKeys = activeDayKeys;
   const checkedMap = (profile && profile.checkedShopping) || {};
   const forceBuyMap = (profile && profile.shopForceBuy) || {};
+  const amountOverrides = (profile && profile.shopAmountOverrides && typeof profile.shopAmountOverrides === 'object')
+    ? profile.shopAmountOverrides
+    : {};
   const totalsMap = new Map();
+  let countedMealsCount = 0;
 
   DAYS.forEach((d, dayIdx) => {
     if (!allowedDayKeys.includes(d.key)) return;
@@ -2559,6 +2617,9 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
         }
       }
 
+      countedMealsCount++;
+      const srcDedupKey = d.key + '|' + rec.name;
+
       (rec.ingredients || []).forEach(ing => {
         if (!ing || !ing.name || isBasicIgnoredSpice(ing.name)) return;
         const cleanName = String(ing.name || '').trim();
@@ -2571,11 +2632,17 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
             name: cleanName,
             amountsByUnit: {},
             dept: DEPARTMENTS.includes(ing.dept) ? ing.dept : 'Trockenware & Konserven',
-            source: 'plan'
+            source: 'plan',
+            sources: [],
+            sourceKeys: new Set()
           });
         }
         const entry = totalsMap.get(key);
         entry.amountsByUnit[norm.unit] = (entry.amountsByUnit[norm.unit] || 0) + norm.amount;
+        if (!entry.sourceKeys.has(srcDedupKey)) {
+          entry.sourceKeys.add(srcDedupKey);
+          entry.sources.push({ dayKey: d.key, dayShort: d.short, recipeName: rec.name });
+        }
       });
     });
   });
@@ -2588,7 +2655,9 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
 
   totalsMap.forEach(entry => {
     const match = findPantryMatch(entry.name, pantry);
-    const displayAmount = formatAmountsByUnit(entry.amountsByUnit, entry.name);
+    const calculatedDisplayAmount = formatAmountsByUnit(entry.amountsByUnit, entry.name);
+    const hasOv = hasOwn(amountOverrides, entry.key) && typeof amountOverrides[entry.key] === 'string' && amountOverrides[entry.key].trim().length > 0;
+    const displayAmount = hasOv ? amountOverrides[entry.key].trim() : calculatedDisplayAmount;
     const unitsList = Object.keys(entry.amountsByUnit).filter(u => Number(entry.amountsByUnit[u]) > 0);
     const primaryUnit = unitsList[0] || 'Stk';
     const primaryAmount = Number(entry.amountsByUnit[primaryUnit]) || 0;
@@ -2599,7 +2668,7 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
       deducted.push({
         key: entry.key,
         name: entry.name,
-        displayAmount: displayAmount,
+        displayAmount: calculatedDisplayAmount,
         pantryName: match.name
       });
       return;
@@ -2615,7 +2684,10 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
       amount: primaryAmount,
       unit: primaryUnit,
       amountsByUnit: entry.amountsByUnit,
+      calculatedDisplayAmount: calculatedDisplayAmount,
       displayAmount: displayAmount,
+      hasAmountOverride: hasOv,
+      sources: entry.sources,
       packHint: getPackHintFromUnits(entry.name, entry.amountsByUnit),
       dept: entry.dept,
       pantryWarning: (!isCheckedInCart && match && (match.status === 'low' || match.status === 'empty'))
@@ -2637,13 +2709,18 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
       if (!alreadyCovered) {
         addedLowerNames.add(lowName);
         addedPantryIds.add(p.id);
+        const calcAmt = '1× nachkaufen';
+        const hasOv = hasOwn(amountOverrides, pKey) && typeof amountOverrides[pKey] === 'string' && amountOverrides[pKey].trim().length > 0;
         items.push({
           key: pKey,
           name: p.name,
           amount: 1,
           unit: 'Packung',
           amountsByUnit: { Packung: 1 },
-          displayAmount: '1× nachkaufen',
+          calculatedDisplayAmount: calcAmt,
+          displayAmount: hasOv ? amountOverrides[pKey].trim() : calcAmt,
+          hasAmountOverride: hasOv,
+          sources: [],
           packHint: '',
           dept: DEPARTMENTS.includes(p.dept) ? p.dept : 'Trockenware & Konserven',
           pantryWarning: !isCheckedInCart ? (p.status === 'empty' ? 'Vorrat leer' : 'Wird knapp') : '',
@@ -2654,11 +2731,15 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
   });
 
   (profile.customShoppingItems || []).forEach(c => {
+    const amt = c.amount || '1×';
     items.push({
       key: 'custom_' + c.id,
       customId: c.id,
       name: c.name,
-      displayAmount: c.amount || '1×',
+      calculatedDisplayAmount: amt,
+      displayAmount: amt,
+      hasAmountOverride: false,
+      sources: [],
       packHint: '',
       dept: DEPARTMENTS.includes(c.dept) ? c.dept : 'Gewürze & Sonstiges',
       pantryWarning: '',
@@ -2676,7 +2757,7 @@ function buildShoppingList(profile, pantryOverride, poolOverride, rangeOverride)
     byDept[d].sort((a, b) => a.name.localeCompare(b.name, 'de'));
   });
 
-  return { items, deducted, byDept, rangeKey };
+  return { items, deducted, byDept, rangeKey, activeDayKeys, countedMealsCount };
 }
 
 function isDurablePantryDept(dept) {
@@ -2829,6 +2910,7 @@ function completeShopping(profile, pantryOverride, poolOverride, rangeOverride) 
   profile.checkedShopping = {};
   profile.shopSyncMeta = {};
   profile.shopForceBuy = {};
+  profile.shopAmountOverrides = {};
   return { syncedCount, checkedCount };
 }
 
@@ -3137,6 +3219,7 @@ function runFullIntegrationTests() {
     checkedShopping: {},
     shopSyncMeta: {},
     shopForceBuy: {},
+    shopAmountOverrides: {},
     customShoppingItems: []
   };
 
@@ -3365,6 +3448,7 @@ function runFullIntegrationTests() {
     checkedShopping: {},
     shopSyncMeta: {},
     shopForceBuy: {},
+    shopAmountOverrides: {},
     customShoppingItems: [],
     weekPlan: {
       mon: [{
@@ -3553,6 +3637,7 @@ function runFullIntegrationTests() {
       checkedShopping: {},
       shopSyncMeta: {},
       shopForceBuy: {},
+      shopAmountOverrides: {},
       customShoppingItems: [],
       weekPlan: {
         mon: [{
@@ -3626,6 +3711,7 @@ function runFullIntegrationTests() {
     checkedShopping: {},
     shopSyncMeta: {},
     shopForceBuy: {},
+    shopAmountOverrides: {},
     customShoppingItems: [],
     weekPlan: {
       mon: [{ slotId: 'dinner', slotLabel: 'Abend', category: 'main', share: 1, recipeId: 'qa_pr_1', multiplier: 1, isOut: false }]
@@ -3763,6 +3849,88 @@ function runFullIntegrationTests() {
   }
 
   s9.finish('Mehrwort-Matching, Pulver-Erkennung, Prototype-/Backup-Schutz, Notizen & Nährwert-Overrides bestanden.');
+
+  /* --- SUITE 10: v2.8.0 Einkaufs-Upgrade (Kalenderdaten, Freie Tage & Mengen-Overrides) --- */
+  const s10 = createSuite('10. v2.8.0 Einkaufs-Upgrade (Daten, Freie Tage & Mengen-Overrides)');
+  const refWed = new Date(2026, 11, 9, 10, 0, 0); // Mi 9.12.2026
+  const weekDates = DAYS.map(d => getCurrentWeekDateForDayKey(d.key, refWed));
+  s10.assert(weekDates.length === 7 && weekDates[0].getDay() === 1 && weekDates[6].getDay() === 0, 'Wochendaten starten nicht am Montag oder enden nicht am Sonntag');
+  let ascendingDates = true;
+  for (let i = 1; i < weekDates.length; i++) {
+    const diffDays = Math.round((weekDates[i].getTime() - weekDates[i - 1].getTime()) / 86400000);
+    if (diffDays !== 1) ascendingDates = false;
+  }
+  s10.assert(ascendingDates && formatShortDeDate(weekDates[0]) === '7.12.' && formatShortDeDate(weekDates[6]) === '13.12.', 'Wochendaten nicht aufsteigend oder falsches Kurzformat');
+
+  const customShopPool = [
+    {
+      id: 'qa_cd_mon', name: 'Montags-Bowl', category: 'main', diet: 'vegan',
+      timeBucket: 'normal', prepMinutes: 15, kcal: 700, protein: 30, carbs: 80, fat: 20,
+      ingredients: [{ name: 'Montags-Zutat', amount: 100, unit: 'g', dept: 'Obst & Gemüse' }],
+      steps: ['Test']
+    },
+    {
+      id: 'qa_cd_tue', name: 'Dienstags-Curry', category: 'main', diet: 'vegan',
+      timeBucket: 'normal', prepMinutes: 15, kcal: 700, protein: 30, carbs: 80, fat: 20,
+      ingredients: [{ name: 'Avocado', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }],
+      steps: ['Test']
+    },
+    {
+      id: 'qa_cd_thu', name: 'Donnerstags-Wrap', category: 'main', diet: 'vegan',
+      timeBucket: 'normal', prepMinutes: 15, kcal: 700, protein: 30, carbs: 80, fat: 20,
+      ingredients: [{ name: 'Avocado', amount: 1, unit: 'Stk', dept: 'Obst & Gemüse' }],
+      steps: ['Test']
+    }
+  ];
+  const customShopProf = {
+    ...JSON.parse(JSON.stringify(baseProfile)),
+    dayModes: { mon: 'normal', tue: 'normal', wed: 'out', thu: 'normal', fri: 'out', sat: 'out', sun: 'out' },
+    checkedShopping: {},
+    shopSyncMeta: {},
+    shopForceBuy: {},
+    shopAmountOverrides: {},
+    customShoppingItems: [],
+    weekPlan: {
+      mon: [{ slotId: 'dinner', slotLabel: 'Abend', category: 'main', share: 1, recipeId: 'qa_cd_mon', multiplier: 1, isOut: false }],
+      tue: [{ slotId: 'dinner', slotLabel: 'Abend', category: 'main', share: 1, recipeId: 'qa_cd_tue', multiplier: 1, isOut: false }],
+      thu: [{ slotId: 'dinner', slotLabel: 'Abend', category: 'main', share: 1, recipeId: 'qa_cd_thu', multiplier: 1, isOut: false }]
+    }
+  };
+  const customRes = buildShoppingList(customShopProf, [], customShopPool, 'custom', ['tue', 'thu']);
+  const avoItem = customRes.items.find(it => it.key === 'ing_avocado');
+  s10.assert(customRes.countedMealsCount === 2 && customRes.activeDayKeys.join(',') === 'tue,thu', 'Custom-Day-Filter zählte falsche Gerichte/Tage (' + customRes.countedMealsCount + ')');
+  s10.assert(!customRes.items.some(it => it.key === 'ing_montags-zutat'), 'Montags-Zutat landete trotz [tue,thu] auf der Liste');
+  s10.assert(!!avoItem && avoItem.sources.length === 2 && avoItem.sources[0].dayKey === 'tue' && avoItem.sources[1].dayKey === 'thu', 'Zutat-Quellen (sources) für [tue,thu] unvollständig');
+
+  const hostileAmtOv = Object.create(null);
+  hostileAmtOv['__proto__'] = 'evil';
+  hostileAmtOv['constructor'] = 'evil2';
+  hostileAmtOv['prototype'] = 'evil3';
+  hostileAmtOv['ing_avocado'] = '  1 Netz  ';
+  hostileAmtOv['ing_empty'] = '   ';
+  const amtSan = sanitizeState({
+    ...protoBackup,
+    shopRange: 'custom',
+    shopCustomDays: ['tue', 'invalid_day', 'thu'],
+    profiles: [{ ...customShopProf, shopAmountOverrides: hostileAmtOv }]
+  });
+  const sanProf10 = amtSan.profiles[0];
+  s10.assert(amtSan.shopRange === 'custom' && amtSan.shopCustomDays.join(',') === 'tue,thu', 'sanitizeState bereinigte shopRange/shopCustomDays nicht korrekt');
+  s10.assert(
+    !hasOwn(sanProf10.shopAmountOverrides, '__proto__') &&
+    !hasOwn(sanProf10.shopAmountOverrides, 'constructor') &&
+    !hasOwn(sanProf10.shopAmountOverrides, 'prototype') &&
+    !hasOwn(sanProf10.shopAmountOverrides, 'ing_empty') &&
+    sanProf10.shopAmountOverrides['ing_avocado'] === '1 Netz',
+    'sanitizeState bereinigte shopAmountOverrides nicht sauber'
+  );
+
+  const ovShop = buildShoppingList(sanProf10, [], customShopPool, 'custom', ['tue', 'thu']);
+  const ovAvo = ovShop.items.find(it => it.key === 'ing_avocado');
+  s10.assert(!!ovAvo && ovAvo.displayAmount === '1 Netz' && ovAvo.calculatedDisplayAmount === '2 Stk' && ovAvo.hasAmountOverride === true, 'shopAmountOverrides überschrieb displayAmount nicht korrekt');
+  completeShopping(sanProf10, [], customShopPool, 'all');
+  s10.assert(Object.keys(sanProf10.shopAmountOverrides).length === 0, 'completeShopping leerte shopAmountOverrides nicht');
+  s10.finish('Kalenderdaten (Mo–So), freie Tages-Auswahl, Quellen-Transparenz & Mengen-Overrides bestanden.');
 
   const durationMs = Math.max(1, Math.round(performance.now() - t0));
   const allPassed = passedAssertions === totalAssertions;

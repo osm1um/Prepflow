@@ -13,6 +13,7 @@ let loadingOverlaySecondsTimer = null;
 let lastLoadingQuoteIdx = -1;
 let planModalState = { recipeId: null, dayKeys: ['mon'], slotId: 'dinner', customMultiplier: 1, lockPortion: false };
 let remixModalState = { scope: 'week', dayKey: null };
+let shopAmountModalState = { key: null, calculatedDisplayAmount: '', isCustom: false, customId: null };
 let activeModalRecipe = {
   id: null,
   multiplier: 1,
@@ -2230,4 +2231,179 @@ function openProfileSwitcherModal() {
       <button type="button" onclick="openNewProfileModal()" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">+ Neues Profil anlegen</button>
     </div>
   `);
+}
+
+/*************************************************************************
+ * EINKAUFSLISTE: KOMPAKTES MENGEN- & HERKUNFTS-MODAL (v2.8.0)
+ *************************************************************************/
+function openShopAmountModalByEl(el) {
+  const key = el && el.getAttribute ? el.getAttribute('data-shop-key') : null;
+  if (!key) return;
+  openShopAmountModal(key);
+}
+
+function openShopAmountModal(key) {
+  const profile = getActiveProfile();
+  if (!profile || !key) return;
+  const shopData = buildShoppingList(profile);
+  const item = shopData.items.find(it => it.key === key);
+  if (!item) return;
+
+  shopAmountModalState = {
+    key: item.key,
+    calculatedDisplayAmount: item.calculatedDisplayAmount || item.displayAmount || '',
+    isCustom: !!item.isCustom,
+    customId: item.customId || null
+  };
+
+  const sources = Array.isArray(item.sources) ? item.sources : [];
+
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-brand-600 dark:text-brand-400">✏️ Menge anpassen</div>
+          <h2 class="text-base font-extrabold leading-snug mt-0.5 break-words">${escHtml(item.name)}</h2>
+          ${!item.isCustom ? `<div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Laut Plan: <strong>${escHtml(shopAmountModalState.calculatedDisplayAmount)}</strong></div>` : ''}
+        </div>
+        <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold shrink-0">✕</button>
+      </div>
+
+      ${sources.length ? `
+        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Gebraucht für</div>
+          <div class="space-y-1 max-h-32 overflow-y-auto">
+            ${sources.map(s => {
+              const dStr = formatShortDeDate(getCurrentWeekDateForDayKey(s.dayKey));
+              return `
+                <div class="text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-baseline gap-1.5">
+                  <span class="font-extrabold text-brand-700 dark:text-brand-400 shrink-0">${escHtml(s.dayShort)} ${escHtml(dStr)}</span>
+                  <span class="text-slate-400">·</span>
+                  <span class="truncate">${escHtml(s.recipeName)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="space-y-2">
+        <label for="shop-amount-override-input" class="text-xs font-bold text-slate-500 dark:text-slate-400">Menge für den Einkauf (auch Freitext wie „1 Netz“):</label>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="stepShopAmountInput(-1)" aria-label="Menge verringern" class="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-lg font-extrabold flex items-center justify-center shrink-0 active:scale-95 transition">−</button>
+          <input id="shop-amount-override-input" type="text" maxlength="40" value="${escHtml(item.displayAmount)}" placeholder="z. B. 2 Stk, 500 g, 1 Netz" class="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-extrabold text-center" />
+          <button type="button" onclick="stepShopAmountInput(1)" aria-label="Menge erhöhen" class="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-lg font-extrabold flex items-center justify-center shrink-0 active:scale-95 transition">+</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <button type="button" onclick="saveShopAmountFromModal()" class="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-extrabold shadow-sm">💾 Übernehmen</button>
+        <button type="button" onclick="closeModal()" class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">Abbrechen</button>
+        ${item.hasAmountOverride ? `<button type="button" onclick="resetShopAmountFromModal()" class="w-full sm:w-auto min-h-[44px] px-3.5 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold">↩️ Plan-Menge</button>` : ''}
+      </div>
+    </div>
+  `);
+
+  setTimeout(() => {
+    const inp = document.getElementById('shop-amount-override-input');
+    if (inp) {
+      inp.focus();
+      try { inp.select(); } catch (e) {}
+    }
+  }, 40);
+}
+
+function stepShopAmountInput(direction) {
+  const inp = document.getElementById('shop-amount-override-input');
+  if (!inp) return;
+  const raw = String(inp.value || '').trim();
+  const dir = direction > 0 ? 1 : -1;
+  const m = raw.match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+  if (!m) {
+    inp.value = dir > 0 ? '2 Stk' : '1 Stk';
+    triggerHaptic(8);
+    return;
+  }
+
+  const val = parseFloat(m[1].replace(',', '.'));
+  const rest = String(m[2] || '').trim();
+  const lowRest = rest.toLowerCase();
+  if (!isFinite(val)) {
+    inp.value = dir > 0 ? '2 Stk' : '1 Stk';
+    return;
+  }
+
+  let nextVal = val;
+  if (lowRest === 'g' || lowRest === 'ml') {
+    const step = (val < 100 || (dir < 0 && val <= 100)) ? 10 : 50;
+    nextVal = Math.max(10, Math.round((val + dir * step) * 100) / 100);
+  } else if (lowRest === 'kg' || lowRest === 'l' || lowRest === 'liter') {
+    nextVal = Math.max(0.25, Math.round((val + dir * 0.25) * 100) / 100);
+  } else {
+    nextVal = Math.max(1, Math.round(val + dir));
+  }
+
+  const numStr = String(nextVal).replace('.', ',');
+  if (!rest) {
+    inp.value = numStr;
+  } else if (rest.startsWith('×')) {
+    inp.value = numStr + rest;
+  } else {
+    inp.value = numStr + ' ' + rest;
+  }
+  triggerHaptic(8);
+}
+
+function saveShopAmountFromModal() {
+  const profile = getActiveProfile();
+  if (!profile || !shopAmountModalState || !shopAmountModalState.key) return;
+  const inp = document.getElementById('shop-amount-override-input');
+  const val = String(inp && inp.value != null ? inp.value : '').trim().slice(0, 40);
+
+  if (shopAmountModalState.isCustom && shopAmountModalState.customId) {
+    const cItem = (profile.customShoppingItems || []).find(c => c.id === shopAmountModalState.customId);
+    if (cItem) {
+      cItem.amount = val || '1×';
+    }
+    triggerHaptic(10);
+    saveState();
+    closeModal();
+    renderApp(true);
+    showToast('✏️ Menge gespeichert: ' + (val || '1×'), 'success', 1800);
+    return;
+  }
+
+  if (!profile.shopAmountOverrides || typeof profile.shopAmountOverrides !== 'object' || Array.isArray(profile.shopAmountOverrides)) {
+    profile.shopAmountOverrides = {};
+  }
+
+  const key = shopAmountModalState.key;
+  if (!val || val === shopAmountModalState.calculatedDisplayAmount) {
+    delete profile.shopAmountOverrides[key];
+    triggerHaptic(10);
+    saveState();
+    closeModal();
+    renderApp(true);
+    showToast('↩️ Plan-Menge wiederhergestellt', 'info', 1800);
+  } else {
+    profile.shopAmountOverrides[key] = val;
+    triggerHaptic(10);
+    saveState();
+    closeModal();
+    renderApp(true);
+    showToast('✏️ Menge angepasst: ' + val, 'success', 1800);
+  }
+}
+
+function resetShopAmountFromModal() {
+  const profile = getActiveProfile();
+  if (!profile || !shopAmountModalState || !shopAmountModalState.key) return;
+  if (profile.shopAmountOverrides && typeof profile.shopAmountOverrides === 'object') {
+    delete profile.shopAmountOverrides[shopAmountModalState.key];
+  }
+  triggerHaptic(10);
+  saveState();
+  closeModal();
+  renderApp(true);
+  showToast('↩️ Plan-Menge wiederhergestellt', 'info', 1800);
 }

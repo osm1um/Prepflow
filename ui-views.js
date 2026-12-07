@@ -787,6 +787,7 @@ function executeRemixWeek(pantryMode) {
   profile.checkedShopping = {};
   profile.shopSyncMeta = {};
   profile.shopForceBuy = {};
+  profile.shopAmountOverrides = {};
   saveState();
   renderApp(true);
 
@@ -1025,8 +1026,70 @@ function unblockRecipe(recipeId) {
 function setShopRange(rangeKey) {
   if (!hasOwn(SHOP_RANGES, rangeKey)) return;
   appState.shopRange = rangeKey;
+  appState.shopCustomDays = SHOP_RANGES[rangeKey].days.slice();
   saveState();
   renderApp(true);
+}
+
+function setShopRangeFromToday() {
+  const todayKey = getTodayDayKey();
+  const idx = DAYS.findIndex(d => d.key === todayKey);
+  const startIdx = idx >= 0 ? idx : 0;
+  appState.shopRange = 'custom';
+  appState.shopCustomDays = DAYS.slice(startIdx).map(d => d.key);
+  saveState();
+  renderApp(true);
+}
+
+function toggleShopDay(dayKey) {
+  if (!DAYS.some(d => d.key === dayKey)) return;
+  const current = getEffectiveShopDayKeys();
+  const set = new Set(current);
+  if (set.has(dayKey)) {
+    if (set.size <= 1) {
+      showToast('Mindestens 1 Tag muss gewählt bleiben.', 'info', 1800);
+      return;
+    }
+    set.delete(dayKey);
+  } else {
+    set.add(dayKey);
+  }
+  const ordered = DAYS.map(d => d.key).filter(k => set.has(k));
+  appState.shopRange = 'custom';
+  appState.shopCustomDays = ordered;
+  triggerHaptic(8);
+  saveState();
+  renderApp(true);
+}
+
+function formatShopDaysTransparencyText(activeDayKeys, countedMealsCount) {
+  const keys = Array.isArray(activeDayKeys) ? activeDayKeys : [];
+  const mealWord = countedMealsCount === 1 ? 'Gericht' : 'Gerichte';
+  if (keys.length === 0) {
+    return '📅 Kein Tag gewählt – tippe oben auf mindestens einen Wochentag';
+  }
+  if (keys.length === 7) {
+    const monDate = formatShortDeDate(getCurrentWeekDateForDayKey('mon'));
+    const sunDate = formatShortDeDate(getCurrentWeekDateForDayKey('sun'));
+    return '📅 Ganze Woche (' + monDate + '–' + sunDate + ' · ' + countedMealsCount + ' ' + mealWord + ')';
+  }
+  const parts = DAYS
+    .filter(d => keys.includes(d.key))
+    .map(d => d.short + ' ' + formatShortDeDate(getCurrentWeekDateForDayKey(d.key)));
+  return '📅 Zählt mit: ' + parts.join(', ') + ' (' + countedMealsCount + ' ' + mealWord + ')';
+}
+
+function formatShopRangeShortLabel(activeDayKeys, rangeKey) {
+  const keys = Array.isArray(activeDayKeys) ? activeDayKeys : [];
+  if (rangeKey !== 'custom' && hasOwn(SHOP_RANGES, rangeKey)) {
+    return SHOP_RANGES[rangeKey].label;
+  }
+  if (keys.length === 7) return 'Ganze Woche';
+  if (!keys.length) return 'Kein Tag';
+  return DAYS
+    .filter(d => keys.includes(d.key))
+    .map(d => d.short + ' ' + formatShortDeDate(getCurrentWeekDateForDayKey(d.key)))
+    .join(', ');
 }
 
 function renderShoppingTab(profile, shopData, skipAnim) {
@@ -1038,6 +1101,17 @@ function renderShoppingTab(profile, shopData, skipAnim) {
   const allChecked = total > 0 && doneCount === total;
   const hideChecked = !!appState.shopHideChecked;
   const activeRange = appState.shopRange || 'all';
+  const activeDayKeys = Array.isArray(shopData.activeDayKeys) ? shopData.activeDayKeys : getEffectiveShopDayKeys();
+  const activeDaySet = new Set(activeDayKeys);
+  const countedMealsCount = Number(shopData.countedMealsCount) || 0;
+  const todayKey = getTodayDayKey();
+  const todayIdx = Math.max(0, DAYS.findIndex(d => d.key === todayKey));
+  const fromTodayKeys = DAYS.slice(todayIdx).map(d => d.key);
+  const isFromTodayActive = activeRange === 'custom'
+    && activeDayKeys.length === fromTodayKeys.length
+    && fromTodayKeys.every((k, i) => activeDayKeys[i] === k);
+  const transparencyText = formatShopDaysTransparencyText(activeDayKeys, countedMealsCount);
+  const emptyRangeLabel = formatShopRangeShortLabel(activeDayKeys, activeRange);
 
   return `
     <div class="space-y-4 ${skipAnim ? '' : 'animate-in'}">
@@ -1057,14 +1131,44 @@ function renderShoppingTab(profile, shopData, skipAnim) {
           </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
-          ${Object.values(SHOP_RANGES).map(rg => `
-            <button type="button" onclick="setShopRange('${rg.id}')" class="py-2 rounded-lg text-xs font-extrabold transition ${
-              activeRange === rg.id
+        <div class="space-y-2">
+          <div class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            ${Object.values(SHOP_RANGES).map(rg => `
+              <button type="button" onclick="setShopRange('${rg.id}')" class="py-2 px-1 rounded-lg text-[11px] sm:text-xs font-extrabold transition truncate ${
+                activeRange === rg.id
+                  ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400'
+              }">${rg.label}</button>
+            `).join('')}
+            <button type="button" onclick="setShopRangeFromToday()" class="py-2 px-1 rounded-lg text-[11px] sm:text-xs font-extrabold transition truncate ${
+              isFromTodayActive
                 ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 shadow-sm'
                 : 'text-slate-500 dark:text-slate-400'
-            }">${rg.label}</button>
-          `).join('')}
+            }">Ab heute</button>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1">
+            ${DAYS.map(d => {
+              const on = activeDaySet.has(d.key);
+              const isToday = d.key === todayKey;
+              const dateStr = formatShortDeDate(getCurrentWeekDateForDayKey(d.key));
+              return `
+                <button type="button" onclick="toggleShopDay('${d.key}')" title="${d.label} ${dateStr} an-/abwählen" class="relative py-1.5 px-0.5 rounded-xl border text-center transition flex flex-col items-center justify-center gap-0.5 min-h-[44px] active:scale-95 ${
+                  on
+                    ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+                    : 'bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 border-slate-200/80 dark:border-slate-700/80'
+                }">
+                  <span class="text-[11px] font-extrabold leading-none">${d.short}</span>
+                  <span class="text-[10px] font-semibold leading-none ${on ? 'text-brand-100' : 'text-slate-400 dark:text-slate-500'}">${dateStr}</span>
+                  ${isToday ? `<span title="Heute" class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${on ? 'bg-white' : 'bg-brand-500'}"></span>` : ''}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 px-0.5 leading-snug">
+            ${escHtml(transparencyText)}
+          </div>
         </div>
 
         ${total > 0 ? `
@@ -1096,7 +1200,7 @@ function renderShoppingTab(profile, shopData, skipAnim) {
       ${total === 0 ? `
         <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
           <div class="text-3xl">🎉</div>
-          <div class="text-sm font-extrabold">Nichts einzukaufen (${escHtml((hasOwn(SHOP_RANGES, activeRange) ? SHOP_RANGES[activeRange] : SHOP_RANGES.all).label)})!</div>
+          <div class="text-sm font-extrabold">Nichts einzukaufen (${escHtml(emptyRangeLabel)})!</div>
           <p class="text-xs text-slate-500">Alle Mahlzeiten in diesem Zeitraum sind "Auswärts" oder bereits im Vorrat.</p>
         </div>
       ` : `
@@ -1168,6 +1272,10 @@ function renderShoppingTab(profile, shopData, skipAnim) {
 }
 
 function renderShopItemRow(it, checked) {
+  const badgeClasses = it.hasAmountOverride
+    ? 'bg-brand-100 hover:bg-brand-200/80 dark:bg-brand-900/50 dark:hover:bg-brand-900/70 text-brand-800 dark:text-brand-200 border border-brand-300 dark:border-brand-700'
+    : 'bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 border border-transparent ' + (checked ? 'text-slate-500 dark:text-slate-400' : '');
+
   return `
     <div class="py-2 flex items-center justify-between gap-2 min-h-[48px]">
       <button type="button" data-shop-key="${escHtml(it.key)}" onclick="toggleShopItemByEl(this)" class="flex items-center gap-3 flex-1 min-w-0 text-left py-1 select-none">
@@ -1185,7 +1293,9 @@ function renderShopItemRow(it, checked) {
         </div>
       </button>
       <div class="flex items-center gap-1.5 shrink-0">
-        <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 ${checked ? 'text-slate-500 dark:text-slate-400' : ''}">${escHtml(it.displayAmount)}</span>
+        <button type="button" data-shop-key="${escHtml(it.key)}" onclick="openShopAmountModalByEl(this)" title="Menge anpassen" class="text-xs font-extrabold px-2.5 py-1.5 min-h-[36px] rounded-lg inline-flex items-center gap-1 transition active:scale-95 ${badgeClasses}">
+          <span>${escHtml(it.displayAmount)}</span>${it.hasAmountOverride ? '<span class="text-[10px]">✏️</span>' : ''}
+        </button>
         ${it.isCustom ? `<button type="button" data-custom-id="${escHtml(it.customId)}" onclick="deleteCustomShopItemByEl(this)" class="p-2 text-slate-500 dark:text-slate-400 hover:text-red-500 text-xs">✕</button>` : ''}
       </div>
     </div>
@@ -1281,7 +1391,7 @@ function copyShoppingListWhatsApp() {
   if (!profile) return;
   const shopData = buildShoppingList(profile);
   const checkedMap = profile.checkedShopping || {};
-  const rangeLabel = (hasOwn(SHOP_RANGES, appState.shopRange) ? SHOP_RANGES[appState.shopRange] : SHOP_RANGES.all).label;
+  const rangeLabel = formatShopRangeShortLabel(shopData.activeDayKeys, shopData.rangeKey);
   const lines = ['🛒 *Einkaufsliste (' + profile.supermarket + ' • ' + rangeLabel + ')*', ''];
   let count = 0;
   DEPARTMENTS.forEach(dept => {
@@ -3032,6 +3142,7 @@ function handleTwoClickAction(actionType, btnEl, extraParam) {
     profile.checkedShopping = {};
     profile.shopSyncMeta = {};
     profile.shopForceBuy = {};
+    profile.shopAmountOverrides = {};
     saveState();
     renderApp(true);
     showToast('📅 Wochenplan & Einkaufs-Häkchen komplett geleert.', 'success');
